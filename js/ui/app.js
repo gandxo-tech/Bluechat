@@ -1,30 +1,27 @@
-import QRCode from 'qrcode';
-import { b64u, createIdentity, fromB64u, peerIdFromDhPub, textOf, utf8 } from '../core/crypto';
-import { Mesh } from '../core/mesh';
-import { createTransport } from '../core/transport';
-import * as store from '../core/store';
-
-type Screen = { name: 'home' } | { name: 'chat'; peerId: string };
+import { b64u, createIdentity, fromB64u, peerIdFromDhPub, textOf, utf8 } from '../core/crypto.js';
+import { Mesh } from '../core/mesh.js';
+import { createTransport } from '../core/transport/index.js';
+import * as store from '../core/store.js';
 
 const INVITE_PREFIX = 'blc1.';
 
-let self: store.SelfRow | null = null;
-let mesh: Mesh | null = null;
-let contacts: store.ContactRow[] = [];
-let peers: string[] = [];
-let info: string[] = [];
-let screen: Screen = { name: 'home' };
+let self = null;
+let mesh = null;
+let contacts = [];
+let peers = [];
+let info = [];
+let screen = { name: 'home' };
 let draft = '';
 let transportLabel = 'initialisation…';
 let sending = false;
 
-function host(): HTMLDivElement {
-  const root = document.querySelector<HTMLDivElement>('#app');
+const host = () => {
+  const root = document.querySelector('#app');
   if (!root) throw new Error('#app introuvable');
   return root;
-}
+};
 
-const escapeHtml = (value: string): string =>
+const escapeHtml = (value) =>
   value.replace(/[&<>"']/g, (character) => {
     switch (character) {
       case '&':
@@ -40,33 +37,23 @@ const escapeHtml = (value: string): string =>
     }
   });
 
-const shortId = (peerId: string): string =>
-  (peerId.match(/.{1,4}/g) ?? [peerId]).join(' ').toUpperCase();
+const shortId = (peerId) => (peerId.match(/.{1,4}/g) ?? [peerId]).join(' ').toUpperCase();
 
-const formatTime = (ts: number): string =>
+const formatTime = (ts) =>
   new Date(ts).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 
-const stateLabel = (state: store.MessageState): string => {
+const stateLabel = (state) => {
   if (state === 'delivered') return 'remis';
   if (state === 'received') return 'reçu';
   if (state === 'sending') return 'envoi…';
   return 'en attente';
 };
 
-const inviteCode = (row: store.SelfRow): string =>
+const inviteCode = (row) =>
   INVITE_PREFIX +
-  b64u(
-    utf8(
-      JSON.stringify({
-        v: 1,
-        a: row.alias,
-        x: b64u(row.dhPub),
-        e: b64u(row.signPub),
-      }),
-    ),
-  );
+  b64u(utf8(JSON.stringify({ v: 1, a: row.alias, x: b64u(row.dhPub), e: b64u(row.signPub) })));
 
-export async function boot(): Promise<void> {
+export async function boot() {
   const stored = await store.getSelf();
   if (stored) {
     self = stored;
@@ -75,7 +62,7 @@ export async function boot(): Promise<void> {
   render();
 }
 
-async function startMesh(): Promise<void> {
+async function startMesh() {
   if (!self) return;
   contacts = await store.listContacts();
   const transport = createTransport({ peerId: self.peerId, alias: self.alias });
@@ -97,7 +84,7 @@ async function startMesh(): Promise<void> {
   await mesh.start();
 }
 
-function render(): void {
+function render() {
   if (!self) {
     renderOnboarding();
     return;
@@ -106,7 +93,7 @@ function render(): void {
   else renderHome();
 }
 
-function renderOnboarding(): void {
+function renderOnboarding() {
   host().innerHTML = `
     <main class="onboarding">
       <div class="logo" aria-hidden="true">
@@ -128,15 +115,15 @@ function renderOnboarding(): void {
   `;
 
   host()
-    .querySelector<HTMLFormElement>('#create')
+    .querySelector('#create')
     ?.addEventListener('submit', (event) => {
       event.preventDefault();
-      const form = event.currentTarget as HTMLFormElement;
+      const form = event.currentTarget;
       const alias = String(new FormData(form).get('alias') ?? '').trim();
       if (!alias) return;
       void (async () => {
         const identity = await createIdentity();
-        const row: store.SelfRow = { id: 'self', alias: alias.slice(0, 24), ...identity };
+        const row = { id: 'self', alias: alias.slice(0, 24), ...identity };
         await store.putSelf(row);
         self = row;
         await startMesh();
@@ -145,7 +132,7 @@ function renderOnboarding(): void {
     });
 }
 
-function renderHome(): void {
+function renderHome() {
   const row = self;
   if (!row) return;
   const known = new Map(contacts.map((contact) => [contact.peerId, contact]));
@@ -233,20 +220,20 @@ function renderHome(): void {
   root.querySelector('#my-code')?.addEventListener('click', () => {
     void showCode();
   });
-  root.querySelector<HTMLFormElement>('#add-form')?.addEventListener('submit', (event) => {
+  root.querySelector('#add-form')?.addEventListener('submit', (event) => {
     event.preventDefault();
-    const form = event.currentTarget as HTMLFormElement;
+    const form = event.currentTarget;
     const code = String(new FormData(form).get('invite') ?? '');
     void addFromInvite(code).finally(() => {
       form.reset();
     });
   });
-  root.querySelectorAll<HTMLElement>('[data-open]').forEach((element) => {
-    element.addEventListener('click', () => openChat(element.dataset['open'] ?? ''));
+  root.querySelectorAll('[data-open]').forEach((element) => {
+    element.addEventListener('click', () => openChat(element.dataset.open ?? ''));
   });
 }
 
-function openChat(peerId: string): void {
+function openChat(peerId) {
   if (!peerId) return;
   if (!contacts.some((contact) => contact.peerId === peerId)) return;
   screen = { name: 'chat', peerId };
@@ -254,7 +241,7 @@ function openChat(peerId: string): void {
   render();
 }
 
-function renderChat(peerId: string): void {
+function renderChat(peerId) {
   const contact = contacts.find((candidate) => candidate.peerId === peerId);
   const online = peers.includes(peerId);
   const alias = contact?.alias ?? shortId(peerId);
@@ -294,14 +281,14 @@ function renderChat(peerId: string): void {
     void showCode();
   });
 
-  const input = root.querySelector<HTMLInputElement>('#msg');
+  const input = root.querySelector('#msg');
   input?.addEventListener('input', () => {
     draft = input.value;
   });
 
-  root.querySelector<HTMLFormElement>('#composer')?.addEventListener('submit', (event) => {
+  root.querySelector('#composer')?.addEventListener('submit', (event) => {
     event.preventDefault();
-    const current = root.querySelector<HTMLInputElement>('#msg');
+    const current = root.querySelector('#msg');
     const body = current?.value.trim() ?? '';
     if (!body || !mesh || !contact || sending) return;
     sending = true;
@@ -309,7 +296,7 @@ function renderChat(peerId: string): void {
     if (current) current.value = '';
     void mesh
       .sendText(contact, body)
-      .catch((error: unknown) => {
+      .catch((error) => {
         info = [`Envoi impossible : ${String(error)}`, ...info].slice(0, 3);
       })
       .finally(() => {
@@ -322,8 +309,8 @@ function renderChat(peerId: string): void {
   void fillThread(peerId);
 }
 
-async function fillThread(conv: string): Promise<void> {
-  const box = document.querySelector<HTMLDivElement>('#thread');
+async function fillThread(conv) {
+  const box = document.querySelector('#thread');
   if (!box) return;
   const rows = await store.getMessages(conv);
   const bubbles = await Promise.all(
@@ -345,22 +332,28 @@ async function fillThread(conv: string): Promise<void> {
   box.scrollTop = box.scrollHeight;
 }
 
-async function showCode(): Promise<void> {
+async function showCode() {
   if (!self) return;
-  const sheet = document.querySelector<HTMLDialogElement>('#sheet');
+  const sheet = document.querySelector('#sheet');
   if (!sheet) return;
   const code = inviteCode(self);
-  const image = await QRCode.toDataURL(code, {
-    margin: 1,
-    width: 260,
-    errorCorrectionLevel: 'M',
-    color: { dark: '#0b1220', light: '#ffffff' },
-  });
+
+  let image = '';
+  if (typeof globalThis.qrcode === 'function') {
+    try {
+      const qr = globalThis.qrcode(0, 'M');
+      qr.addData(code);
+      qr.make();
+      image = qr.createDataURL(5, 3);
+    } catch {
+      image = '';
+    }
+  }
 
   sheet.innerHTML = `
     <form method="dialog" class="sheet-close"><button class="ghost">Fermer</button></form>
     <h2>Mon invitation</h2>
-    <img class="qr" src="${image}" alt="QR de mon invitation Bluechat" />
+    ${image ? `<img class="qr" src="${image}" alt="QR de mon invitation Bluechat" />` : ''}
     <textarea id="invite-code" rows="3" readonly spellcheck="false">${escapeHtml(code)}</textarea>
     <button id="copy-code">Copier le code</button>
     <p class="hint">Fais scanner ce QR par la personne à ajouter. Rien ne passe par internet.</p>
@@ -369,7 +362,7 @@ async function showCode(): Promise<void> {
 
   sheet.querySelector('#copy-code')?.addEventListener('click', () => {
     void navigator.clipboard.writeText(code).then(() => {
-      const button = sheet.querySelector<HTMLButtonElement>('#copy-code');
+      const button = sheet.querySelector('#copy-code');
       if (button) button.textContent = 'Copié';
       window.setTimeout(() => {
         if (button) button.textContent = 'Copier le code';
@@ -378,7 +371,7 @@ async function showCode(): Promise<void> {
   });
 }
 
-async function addFromInvite(raw: string): Promise<void> {
+async function addFromInvite(raw) {
   if (!self) return;
   const code = raw.trim();
   if (!code) return;
@@ -386,7 +379,7 @@ async function addFromInvite(raw: string): Promise<void> {
   try {
     if (!code.startsWith(INVITE_PREFIX)) throw new Error('le code doit commencer par blc1.');
     const payloadJson = textOf(fromB64u(code.slice(INVITE_PREFIX.length)));
-    const payload = JSON.parse(payloadJson) as { a?: unknown; x?: unknown; e?: unknown };
+    const payload = JSON.parse(payloadJson);
     if (typeof payload.x !== 'string' || typeof payload.e !== 'string') {
       throw new Error('invitation incomplète');
     }
@@ -406,7 +399,7 @@ async function addFromInvite(raw: string): Promise<void> {
     info = [`${alias} ajouté`, ...info].slice(0, 3);
     render();
   } catch (error) {
-    info = [`Invitation refusée : ${(error as Error).message}`, ...info].slice(0, 3);
+    info = [`Invitation refusée : ${error.message}`, ...info].slice(0, 3);
     render();
   }
 }

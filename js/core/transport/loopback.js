@@ -1,11 +1,4 @@
-import { isEnvelope, type Envelope } from '../protocol';
-import type { Transport } from './types';
-
-interface Wire {
-  k: 'hello' | 'env';
-  from: string;
-  env?: Envelope;
-}
+import { isEnvelope } from '../protocol.js';
 
 // Démonstration et développement : deux onglets sur la même machine se voient
 // et s'échangent les mêmes enveloppes que le ferait le Bluetooth.
@@ -13,20 +6,20 @@ const CHANNEL = 'bluechat.loopback.v1';
 const HEARTBEAT_MS = 1500;
 const PRESENCE_TIMEOUT_MS = 6000;
 
-export class LoopbackTransport implements Transport {
-  readonly kind = 'loopback' as const;
-  readonly label = 'Démo locale — deux onglets';
+export class LoopbackTransport {
+  constructor(selfPeerId) {
+    this.kind = 'loopback';
+    this.label = 'Démo locale — deux onglets';
+    this.selfPeerId = selfPeerId;
+    this.channel = new BroadcastChannel(CHANNEL);
+    this.presence = new Map();
+    this.visible = [];
+    this.envelopeHandler = () => {};
+    this.peersHandler = () => {};
+    this.timer = undefined;
+  }
 
-  private readonly channel = new BroadcastChannel(CHANNEL);
-  private readonly presence = new Map<string, number>();
-  private visible: string[] = [];
-  private envelopeHandler: (env: Envelope) => void = () => {};
-  private peersHandler: (peers: string[]) => void = () => {};
-  private timer: number | undefined;
-
-  constructor(private readonly selfPeerId: string) {}
-
-  async start(): Promise<void> {
+  async start() {
     this.channel.addEventListener('message', this.onWire);
     this.announce();
     this.timer = window.setInterval(() => {
@@ -35,7 +28,7 @@ export class LoopbackTransport implements Transport {
     }, HEARTBEAT_MS);
   }
 
-  async stop(): Promise<void> {
+  async stop() {
     if (this.timer !== undefined) window.clearInterval(this.timer);
     this.channel.removeEventListener('message', this.onWire);
     this.channel.close();
@@ -44,24 +37,24 @@ export class LoopbackTransport implements Transport {
     this.peersHandler([]);
   }
 
-  async broadcast(env: Envelope): Promise<void> {
-    this.channel.postMessage({ k: 'env', from: this.selfPeerId, env } satisfies Wire);
+  async broadcast(env) {
+    this.channel.postMessage({ k: 'env', from: this.selfPeerId, env });
   }
 
-  onEnvelope(handler: (env: Envelope) => void): void {
+  onEnvelope(handler) {
     this.envelopeHandler = handler;
   }
 
-  onPeers(handler: (peers: string[]) => void): void {
+  onPeers(handler) {
     this.peersHandler = handler;
     handler(this.visible);
   }
 
-  private readonly announce = (): void => {
-    this.channel.postMessage({ k: 'hello', from: this.selfPeerId } satisfies Wire);
+  announce = () => {
+    this.channel.postMessage({ k: 'hello', from: this.selfPeerId });
   };
 
-  private readonly onWire = (event: MessageEvent<Wire>): void => {
+  onWire = (event) => {
     const wire = event.data;
     if (!wire || typeof wire.from !== 'string' || wire.from === this.selfPeerId) return;
     this.presence.set(wire.from, Date.now());
@@ -69,7 +62,7 @@ export class LoopbackTransport implements Transport {
     if (wire.k === 'env' && wire.env && isEnvelope(wire.env)) this.envelopeHandler(wire.env);
   };
 
-  private prune(): void {
+  prune() {
     const cutoff = Date.now() - PRESENCE_TIMEOUT_MS;
     let changed = false;
     for (const [peerId, seenAt] of this.presence) {
@@ -81,7 +74,7 @@ export class LoopbackTransport implements Transport {
     if (changed) this.emitPeers();
   }
 
-  private emitPeers(): void {
+  emitPeers() {
     this.visible = [...this.presence.keys()];
     this.peersHandler(this.visible);
   }

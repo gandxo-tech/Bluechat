@@ -1,4 +1,4 @@
-import { open as openSealed, seal } from './crypto';
+import { open as openSealed, seal } from './crypto.js';
 import {
   aadFor,
   DEFAULT_TTL,
@@ -7,17 +7,8 @@ import {
   isEnvelope,
   newId,
   OUTBOX_LIFETIME_MS,
-  type Envelope,
-} from './protocol';
-import * as store from './store';
-import type { Transport } from './transport/types';
-
-export interface MeshEvents {
-  onPeers?: (peers: string[]) => void;
-  onMessage?: (message: store.MessageRow) => void;
-  onMessageState?: (id: string, state: store.MessageState) => void;
-  onInfo?: (line: string) => void;
-}
+} from './protocol.js';
+import * as store from './store.js';
 
 const SEEN_LIMIT = 4000;
 const SEEN_TTL_MS = 15 * 60 * 1000;
@@ -25,18 +16,16 @@ const FLUSH_INTERVAL_MS = 8000;
 const RELAY_JITTER_MS = 340;
 
 export class Mesh {
-  events: MeshEvents = {};
+  constructor(self, transport) {
+    this.self = self;
+    this.transport = transport;
+    this.events = {};
+    this.seen = new Map();
+    this.decrypted = new Map();
+    this.timer = undefined;
+  }
 
-  private readonly seen = new Map<string, number>();
-  private readonly decrypted = new Map<string, string>();
-  private timer: number | undefined;
-
-  constructor(
-    private readonly self: store.SelfRow,
-    private readonly transport: Transport,
-  ) {}
-
-  async start(): Promise<void> {
+  async start() {
     this.transport.onEnvelope((env) => this.ingest(env));
     this.transport.onPeers((peers) => {
       this.events.onPeers?.(peers);
@@ -47,18 +36,18 @@ export class Mesh {
     void this.flushOutbox();
   }
 
-  async stop(): Promise<void> {
+  async stop() {
     if (this.timer !== undefined) window.clearInterval(this.timer);
     this.timer = undefined;
     await this.transport.stop();
   }
 
-  async sendText(contact: store.ContactRow, body: string): Promise<store.MessageRow | null> {
+  async sendText(contact, body) {
     const trimmed = body.trim();
     if (!trimmed) return null;
     if (trimmed.length > 2000) throw new Error('message trop long');
 
-    const base: Envelope = {
+    const base = {
       t: 'msg',
       id: newId(),
       from: this.self.peerId,
@@ -74,9 +63,9 @@ export class Mesh {
       aad: aadFor(base),
       plaintext,
     });
-    const envelope: Envelope = { ...base, p: sealed };
+    const envelope = { ...base, p: sealed };
 
-    const row: store.MessageRow = {
+    const row = {
       id: envelope.id,
       conv: contact.peerId,
       dir: 'out',
@@ -98,7 +87,7 @@ export class Mesh {
     return row;
   }
 
-  async readText(message: store.MessageRow): Promise<string | null> {
+  async readText(message) {
     const cached = this.decrypted.get(message.id);
     if (cached !== undefined) return cached;
     if (!message.env.p) return null;
@@ -120,12 +109,12 @@ export class Mesh {
       this.decrypted.set(message.id, payload.body);
       return payload.body;
     } catch (error) {
-      this.events.onInfo?.(`message illisible : ${(error as Error).message}`);
+      this.events.onInfo?.(`message illisible : ${error.message}`);
       return null;
     }
   }
 
-  private ingest(raw: Envelope): void {
+  ingest(raw) {
     if (!isEnvelope(raw)) return;
     if (this.seen.has(raw.id)) return;
     this.remember(raw.id);
@@ -136,7 +125,7 @@ export class Mesh {
     }
 
     if (raw.ttl <= 1) return;
-    const relay: Envelope = { ...raw, ttl: raw.ttl - 1 };
+    const relay = { ...raw, ttl: raw.ttl - 1 };
     window.setTimeout(() => {
       void this.transport.broadcast(relay).catch(() => {
         // Sans portée l'enveloppe repart au prochain passage de la file.
@@ -144,7 +133,7 @@ export class Mesh {
     }, 50 + Math.random() * RELAY_JITTER_MS);
   }
 
-  private remember(id: string): void {
+  remember(id) {
     this.seen.set(id, Date.now());
     if (this.seen.size <= SEEN_LIMIT) return;
     const cutoff = Date.now() - SEEN_TTL_MS;
@@ -158,7 +147,7 @@ export class Mesh {
     }
   }
 
-  private async deliver(env: Envelope): Promise<void> {
+  async deliver(env) {
     const contact = await store.getContact(env.from);
     if (!contact) {
       this.events.onInfo?.(`ignoré : contact inconnu ${env.from}`);
@@ -191,7 +180,7 @@ export class Mesh {
         return;
       }
 
-      const row: store.MessageRow = {
+      const row = {
         id: env.id,
         conv: env.from,
         dir: 'in',
@@ -204,12 +193,12 @@ export class Mesh {
       this.events.onMessage?.(row);
       await this.sendAck(env);
     } catch (error) {
-      this.events.onInfo?.(`message rejeté : ${(error as Error).message}`);
+      this.events.onInfo?.(`message rejeté : ${error.message}`);
     }
   }
 
-  private async sendAck(original: Envelope): Promise<void> {
-    const ack: Envelope = {
+  async sendAck(original) {
+    const ack = {
       t: 'ack',
       id: newId(),
       from: this.self.peerId,
@@ -221,7 +210,7 @@ export class Mesh {
     await this.transport.broadcast(ack);
   }
 
-  private async flushOutbox(): Promise<void> {
+  async flushOutbox() {
     const rows = await store.listOutbox();
     if (!rows.length) return;
     const now = Date.now();

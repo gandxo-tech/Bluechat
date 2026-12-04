@@ -5,29 +5,28 @@
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
-const X25519 = { name: 'X25519' } as Algorithm;
-const ED25519 = { name: 'Ed25519' } as Algorithm;
-
+const X25519 = { name: 'X25519' };
+const ED25519 = { name: 'Ed25519' };
 const PREFIX = 'bluechat/v1/msg';
 
-const toArrayBuffer = (bytes: Uint8Array): ArrayBuffer => {
+const toArrayBuffer = (bytes) => {
   const copy = new Uint8Array(bytes.length);
   copy.set(bytes);
   return copy.buffer;
 };
 
-export const utf8 = (value: string): Uint8Array => encoder.encode(value);
-export const textOf = (bytes: Uint8Array | ArrayBuffer): string => decoder.decode(bytes);
-export const randomBytes = (length: number): Uint8Array => crypto.getRandomValues(new Uint8Array(length));
+export const utf8 = (value) => encoder.encode(value);
+export const textOf = (bytes) => decoder.decode(bytes);
+export const randomBytes = (length) => crypto.getRandomValues(new Uint8Array(length));
 
-export function b64u(bytes: Uint8Array | ArrayBuffer): string {
+export function b64u(bytes) {
   const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   let binary = '';
   for (const byte of view) binary += String.fromCharCode(byte);
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-export function fromB64u(value: string): Uint8Array {
+export function fromB64u(value) {
   const normalized = value.replace(/-/g, '+').replace(/_/g, '/');
   const binary = atob(normalized + '='.repeat((4 - (normalized.length % 4)) % 4));
   const out = new Uint8Array(binary.length);
@@ -35,10 +34,10 @@ export function fromB64u(value: string): Uint8Array {
   return out;
 }
 
-export const hexOf = (bytes: Uint8Array): string =>
+export const hexOf = (bytes) =>
   Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 
-export function concatBytes(...parts: Uint8Array[]): Uint8Array {
+export function concatBytes(...parts) {
   const total = parts.reduce((sum, part) => sum + part.length, 0);
   const out = new Uint8Array(total);
   let offset = 0;
@@ -49,36 +48,28 @@ export function concatBytes(...parts: Uint8Array[]): Uint8Array {
   return out;
 }
 
-export async function sha256(bytes: Uint8Array): Promise<Uint8Array> {
+export async function sha256(bytes) {
   return new Uint8Array(await crypto.subtle.digest('SHA-256', toArrayBuffer(bytes)));
 }
 
-async function lockX25519(key: CryptoKey): Promise<CryptoKey> {
+async function lockX25519(key) {
   const pkcs8 = await crypto.subtle.exportKey('pkcs8', key);
   return crypto.subtle.importKey('pkcs8', pkcs8, X25519, false, ['deriveBits']);
 }
 
-async function lockEd25519(key: CryptoKey): Promise<CryptoKey> {
+async function lockEd25519(key) {
   const pkcs8 = await crypto.subtle.exportKey('pkcs8', key);
   return crypto.subtle.importKey('pkcs8', pkcs8, ED25519, false, ['sign']);
 }
 
-export interface Identity {
-  peerId: string;
-  dhPriv: CryptoKey;
-  dhPub: Uint8Array;
-  signPriv: CryptoKey;
-  signPub: Uint8Array;
-}
-
-export async function peerIdFromDhPub(dhPub: Uint8Array): Promise<string> {
+export async function peerIdFromDhPub(dhPub) {
   const digest = await sha256(dhPub);
   return hexOf(digest.slice(0, 8));
 }
 
-export async function createIdentity(): Promise<Identity> {
-  const dh = (await crypto.subtle.generateKey(X25519, true, ['deriveBits'])) as CryptoKeyPair;
-  const signing = (await crypto.subtle.generateKey(ED25519, true, ['sign', 'verify'])) as CryptoKeyPair;
+export async function createIdentity() {
+  const dh = await crypto.subtle.generateKey(X25519, true, ['deriveBits']);
+  const signing = await crypto.subtle.generateKey(ED25519, true, ['sign', 'verify']);
   const dhPub = new Uint8Array(await crypto.subtle.exportKey('raw', dh.publicKey));
   const signPub = new Uint8Array(await crypto.subtle.exportKey('raw', signing.publicKey));
 
@@ -91,15 +82,7 @@ export async function createIdentity(): Promise<Identity> {
   };
 }
 
-export interface Sealed {
-  v: 1;
-  eph: string;
-  iv: string;
-  ct: string;
-  sig: string;
-}
-
-async function messageKey(ikm: Uint8Array, salt: Uint8Array): Promise<CryptoKey> {
+async function messageKey(ikm, salt) {
   const base = await crypto.subtle.importKey('raw', toArrayBuffer(ikm), 'HKDF', false, ['deriveKey']);
   return crypto.subtle.deriveKey(
     { name: 'HKDF', hash: 'SHA-256', salt: toArrayBuffer(salt), info: toArrayBuffer(utf8(PREFIX)) },
@@ -110,62 +93,50 @@ async function messageKey(ikm: Uint8Array, salt: Uint8Array): Promise<CryptoKey>
   );
 }
 
-async function diffieHellman(privateKey: CryptoKey, publicKey: CryptoKey): Promise<Uint8Array> {
+async function diffieHellman(privateKey, publicKey) {
   const bits = await crypto.subtle.deriveBits(
-    { name: 'X25519', public: publicKey } as Algorithm,
+    { name: 'X25519', public: publicKey },
     privateKey,
     256,
   );
   return new Uint8Array(bits);
 }
 
-export async function seal(args: {
-  dhPriv: CryptoKey;
-  signPriv: CryptoKey;
-  recipientDhPub: Uint8Array;
-  aad: Uint8Array;
-  plaintext: Uint8Array;
-}): Promise<Sealed> {
-  const ephemeral = (await crypto.subtle.generateKey(X25519, true, ['deriveBits'])) as CryptoKeyPair;
+export async function seal({ dhPriv, signPriv, recipientDhPub, aad, plaintext }) {
+  const ephemeral = await crypto.subtle.generateKey(X25519, true, ['deriveBits']);
   const ephPub = new Uint8Array(await crypto.subtle.exportKey('raw', ephemeral.publicKey));
-  const recipient = await crypto.subtle.importKey('raw', toArrayBuffer(args.recipientDhPub), X25519, false, []);
+  const recipient = await crypto.subtle.importKey('raw', toArrayBuffer(recipientDhPub), X25519, false, []);
 
   const ikm = concatBytes(
     await diffieHellman(ephemeral.privateKey, recipient),
-    await diffieHellman(args.dhPriv, recipient),
+    await diffieHellman(dhPriv, recipient),
   );
-  const salt = await sha256(concatBytes(ephPub, args.recipientDhPub));
+  const salt = await sha256(concatBytes(ephPub, recipientDhPub));
   const key = await messageKey(ikm, salt);
   const iv = randomBytes(12);
 
   const ct = new Uint8Array(
     await crypto.subtle.encrypt(
-      { name: 'AES-GCM', iv: toArrayBuffer(iv), additionalData: toArrayBuffer(args.aad) },
+      { name: 'AES-GCM', iv: toArrayBuffer(iv), additionalData: toArrayBuffer(aad) },
       key,
-      toArrayBuffer(args.plaintext),
+      toArrayBuffer(plaintext),
     ),
   );
   const sig = new Uint8Array(
-    await crypto.subtle.sign(ED25519, args.signPriv, toArrayBuffer(concatBytes(args.aad, ct))),
+    await crypto.subtle.sign(ED25519, signPriv, toArrayBuffer(concatBytes(aad, ct))),
   );
 
   return { v: 1, eph: b64u(ephPub), iv: b64u(iv), ct: b64u(ct), sig: b64u(sig) };
 }
 
-export async function open(args: {
-  dhPriv: CryptoKey;
-  senderDhPub: Uint8Array;
-  senderSignPub: Uint8Array;
-  aad: Uint8Array;
-  sealed: Sealed;
-}): Promise<Uint8Array> {
-  const ephPub = fromB64u(args.sealed.eph);
-  const ct = fromB64u(args.sealed.ct);
-  const sig = fromB64u(args.sealed.sig);
+export async function open({ dhPriv, senderDhPub, senderSignPub, aad, sealed }) {
+  const ephPub = fromB64u(sealed.eph);
+  const ct = fromB64u(sealed.ct);
+  const sig = fromB64u(sealed.sig);
 
   const verifier = await crypto.subtle.importKey(
     'raw',
-    toArrayBuffer(args.senderSignPub),
+    toArrayBuffer(senderSignPub),
     ED25519,
     false,
     ['verify'],
@@ -174,26 +145,26 @@ export async function open(args: {
     ED25519,
     verifier,
     toArrayBuffer(sig),
-    toArrayBuffer(concatBytes(args.aad, ct)),
+    toArrayBuffer(concatBytes(aad, ct)),
   );
   if (!genuine) throw new Error('signature invalide : expéditeur non authentifié');
 
   const ephemeral = await crypto.subtle.importKey('raw', toArrayBuffer(ephPub), X25519, false, []);
-  const sender = await crypto.subtle.importKey('raw', toArrayBuffer(args.senderDhPub), X25519, false, []);
+  const sender = await crypto.subtle.importKey('raw', toArrayBuffer(senderDhPub), X25519, false, []);
 
   const ikm = concatBytes(
-    await diffieHellman(args.dhPriv, ephemeral),
-    await diffieHellman(args.dhPriv, sender),
+    await diffieHellman(dhPriv, ephemeral),
+    await diffieHellman(dhPriv, sender),
   );
-  const salt = await sha256(concatBytes(ephPub, args.senderDhPub));
+  const salt = await sha256(concatBytes(ephPub, senderDhPub));
   const key = await messageKey(ikm, salt);
 
   return new Uint8Array(
     await crypto.subtle.decrypt(
       {
         name: 'AES-GCM',
-        iv: toArrayBuffer(fromB64u(args.sealed.iv)),
-        additionalData: toArrayBuffer(args.aad),
+        iv: toArrayBuffer(fromB64u(sealed.iv)),
+        additionalData: toArrayBuffer(aad),
       },
       key,
       toArrayBuffer(ct),

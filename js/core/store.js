@@ -142,6 +142,9 @@ const DEFAULT_SETTINGS = {
   lockedUntil: 0,
   passkey: null,
   backup: false,
+  keybox: null,
+  visibility: 'visible',
+  notifications: true,
 };
 
 export async function getSettings() {

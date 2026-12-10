@@ -1,9 +1,9 @@
 // Pièces jointes : jamais sur un serveur. Les morceaux sont chiffrés au repos
 // avec une clé de fichier aléatoire, elle-même enveloppée par le coffre.
 // Petits fichiers en IndexedDB, gros fichiers en OPFS.
-import { b64u, concatBytes, hkdfBytes } from './crypto.js?v=4';
-import * as store from './store.js?v=4';
-import { unwrapFromVault, wrapForVault } from './vault.js?v=4';
+import { b64u, concatBytes, hkdfBytes } from './crypto.js?v=8';
+import * as store from './store.js?v=8';
+import { unwrapFromVault, wrapForVault } from './vault.js?v=8';
 
 export const CHUNK_BYTES = 1024;
 export const SMALL_FILE_BYTES = 256 * 1024;

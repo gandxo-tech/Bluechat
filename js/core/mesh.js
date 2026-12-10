@@ -8,7 +8,7 @@ import {
   textOf,
   utf8,
   verifyBytes,
-} from './crypto.js?v=4';
+} from './crypto.js?v=8';
 import {
   aadFor,
   aadForJoin,
@@ -18,10 +18,10 @@ import {
   isEnvelope,
   newId,
   OUTBOX_LIFETIME_MS,
-} from './protocol.js?v=4';
-import * as media from './media.js?v=4';
-import * as store from './store.js?v=4';
-import { isUnlocked, unwrapFromVault, wrapForVault } from './vault.js?v=4';
+} from './protocol.js?v=8';
+import * as media from './media.js?v=8';
+import * as store from './store.js?v=8';
+import { isUnlocked, unwrapFromVault, wrapForVault } from './vault.js?v=8';
 
 const SEEN_LIMIT = 4000;
 const SEEN_TTL_MS = 15 * 60 * 1000;

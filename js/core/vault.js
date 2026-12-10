@@ -1,8 +1,8 @@
 // Coffre local : un code à 6 chiffres dérive une clé (PBKDF2) qui n'existe
 // qu'en mémoire après déverrouillage. Elle protège les clés de fichiers et sert
 // de verrou d'affichage : sans elle, l'historique n'est pas déchiffré.
-import { b64u, fromB64u, hkdfBytes, textOf, utf8 } from './crypto.js?v=4';
-import * as store from './store.js?v=4';
+import { b64u, fromB64u, hkdfBytes, textOf, utf8 } from './crypto.js?v=8';
+import * as store from './store.js?v=8';
 
 const ITERATIONS = 600000;
 const PHRASE_ITERATIONS = 300000;
@@ -119,6 +119,84 @@ export async function unwrapFromVault(box) {
   return openWith(sessionKey, box);
 }
 
+// --- Clés d'identité gardées pour la sauvegarde --------------------------
+// Les clés privées ne sont exportables qu'à l'inscription. On en garde une
+// copie chiffrée par le coffre : le fichier de secours reste possible ensuite.
+export async function sealIdentity(raw) {
+  if (!sessionKey) throw new Error('coffre verrouillé');
+  const payload = {
+    dh: b64u(raw.dh),
+    sign: b64u(raw.sign),
+    dhPub: b64u(raw.dhPub),
+    signPub: b64u(raw.signPub),
+  };
+  return sealWith(sessionKey, utf8(JSON.stringify(payload)));
+}
+
+export async function readIdentityBox() {
+  const settings = await store.getSettings();
+  if (!settings.keybox) return null;
+  if (!sessionKey) throw new Error('coffre verrouillé');
+  const payload = JSON.parse(textOf(await openWith(sessionKey, settings.keybox)));
+  return {
+    dh: fromB64u(payload.dh),
+    sign: fromB64u(payload.sign),
+    dhPub: fromB64u(payload.dhPub),
+    signPub: fromB64u(payload.signPub),
+  };
+}
+
+// Change le code sans perdre l'historique : tout ce qui était scellé par
+// l'ancienne clé est rouvert puis rescellé par la nouvelle.
+export async function rekeyTo(newCode) {
+  if (!sessionKey) throw new Error('coffre verrouillé');
+  const oldKey = sessionKey;
+  const messages = await store.listAllMessages();
+  const mediaRows = await store.listAllMedia();
+  const current = await store.getSettings();
+  const texts = new Map();
+  const keys = new Map();
+  let identity = null;
+
+  for (const row of messages) {
+    if (!row.sealed) continue;
+    try {
+      texts.set(row.id, await openWith(oldKey, row.sealed));
+    } catch {
+      // Déjà illisible : on ne peut pas le sauver, on le laisse tel quel.
+    }
+  }
+  for (const record of mediaRows) {
+    if (!record.key) continue;
+    try {
+      keys.set(record.id, await openWith(oldKey, record.key));
+    } catch {
+      // Même chose pour une clé de fichier abîmée.
+    }
+  }
+  if (current.keybox) {
+    try {
+      identity = await openWith(oldKey, current.keybox);
+    } catch {
+      identity = null;
+    }
+  }
+
+  await setCode(newCode);
+  const fresh = sessionKey;
+
+  for (const row of messages) {
+    const plain = texts.get(row.id);
+    if (plain) await store.putMessage({ ...row, sealed: await sealWith(fresh, plain) });
+  }
+  for (const record of mediaRows) {
+    const key = keys.get(record.id);
+    if (key) await store.putMedia({ ...record, key: await sealWith(fresh, key) });
+  }
+  if (identity) await store.patchSettings({ keybox: await sealWith(fresh, identity) });
+  return true;
+}
+
 // --- Sauvegarde par phrase choisie ---------------------------------------
 export async function wrapWithPhrase(bytes, phrase) {
   if (!phrase || phrase.trim().length < 8) throw new Error('la phrase doit faire au moins 8 caractères');
@@ -161,7 +239,15 @@ async function passkeyKey(prfOutput) {
 export async function enrollPasskey(label) {
   if (!sessionSecret) throw new Error('coffre verrouillé');
   if (!(await passkeySupported())) return { ok: false, error: 'aucune empreinte disponible sur cet appareil' };
+  try {
+    return await createPasskey(label);
+  } catch {
+    // L'invite du téléphone a expiré ou a été refusée.
+    return { ok: false, error: 'empreinte non enregistrée : l’invite du téléphone a été refusée ou a expiré' };
+  }
+}
 
+async function createPasskey(label) {
   const created = await navigator.credentials.create({
     publicKey: {
       challenge: crypto.getRandomValues(new Uint8Array(32)),
@@ -204,11 +290,18 @@ export async function enrollPasskey(label) {
 export async function unlockWithPasskey() {
   const settings = await store.getSettings();
   if (!settings.passkey) return { ok: false, error: 'aucune empreinte enregistrée' };
+  try {
+    return await assertPasskey(settings.passkey);
+  } catch {
+    return { ok: false, error: 'empreinte refusée ou expirée' };
+  }
+}
 
+async function assertPasskey(stored) {
   const asserted = await navigator.credentials.get({
     publicKey: {
       challenge: crypto.getRandomValues(new Uint8Array(32)),
-      allowCredentials: [{ type: 'public-key', id: fromB64u(settings.passkey.id) }],
+      allowCredentials: [{ type: 'public-key', id: fromB64u(stored.id) }],
       userVerification: 'required',
       timeout: 60000,
       extensions: { prf: { eval: { first: PRF_SALT } } },
@@ -219,8 +312,8 @@ export async function unlockWithPasskey() {
 
   try {
     const secret = await openWith(await passkeyKey(first), {
-      iv: settings.passkey.iv,
-      ct: settings.passkey.ct,
+      iv: stored.iv,
+      ct: stored.ct,
     });
     sessionSecret = secret;
     sessionKey = await aesFrom(secret);

@@ -1040,3 +1040,308 @@ dialog:not([open]) {
 .install-card .conv-body small {
   color: var(--muted);
 }
+
+/* --- Onboarding : grandes scènes dessinées ------------------------------- */
+.slides {
+  gap: 8px;
+  padding: 6px 0 2px;
+}
+
+.slide {
+  flex: 1;
+  justify-content: center;
+  opacity: 0;
+  transform: translateY(12px);
+  transition: opacity 240ms ease, transform 240ms ease;
+}
+
+.slide.in {
+  opacity: 1;
+  transform: none;
+}
+
+.slide.leaving {
+  opacity: 0;
+  transform: translateY(-10px);
+}
+
+.slide .art {
+  position: relative;
+  padding: 2px 0 0;
+}
+
+.slide .art::before {
+  content: '';
+  position: absolute;
+  inset: 6% 8%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(59 130 246 / 0.18), transparent 78%);
+  pointer-events: none;
+}
+
+.slide .art svg {
+  position: relative;
+  width: 100%;
+  max-width: 340px;
+  height: auto;
+  overflow: visible;
+}
+
+.slide .step {
+  margin: 0;
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  color: #5f7093;
+  font-variant-numeric: tabular-nums;
+}
+
+.slide h1 {
+  margin: 0;
+  font-size: 30px;
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+}
+
+.slide .lede {
+  font-size: 14.5px;
+  max-width: 32ch;
+}
+
+.slide-actions .next {
+  min-width: 132px;
+}
+
+.onboarding.slides {
+  margin: 0;
+  flex: 1;
+  min-height: 0;
+}
+
+.scene svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.scene .win {
+  fill: currentColor;
+  stroke: none;
+  opacity: 0.3;
+}
+
+.scene .draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: bc-draw 900ms ease forwards;
+}
+
+.scene .rise {
+  opacity: 0;
+  animation: bc-rise 520ms ease forwards;
+  animation-delay: var(--d, 300ms);
+}
+
+.scene .soft {
+  opacity: 0.45;
+}
+
+.scene .trail {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-dasharray: 4 6;
+  opacity: 0.55;
+}
+
+.scene .paper {
+  fill: var(--bg);
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+.scene .paper-line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  opacity: 0.7;
+}
+
+.scene .paper-fill {
+  fill: rgb(59 130 246 / 0.12);
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+.scene .box {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+.scene .drawn {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+.scene .caret {
+  stroke: var(--blue-bright);
+  stroke-width: 2;
+  stroke-linecap: round;
+  animation: bc-caret 1.1s steps(1) infinite;
+}
+
+.scene .msg {
+  animation: bc-hop 4.4s ease-in-out infinite;
+  animation-delay: 900ms;
+}
+
+@keyframes bc-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes bc-rise {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes bc-hop {
+  0%,
+  10% {
+    transform: translate(0, 0);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  50% {
+    transform: translate(26px, -18px);
+    opacity: 1;
+  }
+  84% {
+    transform: translate(50px, 0);
+    opacity: 1;
+  }
+  94%,
+  100% {
+    transform: translate(50px, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes bc-caret {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slide,
+  .scene .draw,
+  .scene .rise,
+  .scene .msg,
+  .scene .caret {
+    animation: none !important;
+    transition: none !important;
+    opacity: 1;
+    transform: none;
+    stroke-dashoffset: 0;
+  }
+}
+
+/* --- Réglages : visibilité, interrupteur, lignes ------------------------- */
+.choice:has(input:checked) {
+  border-color: rgb(59 130 246 / 0.55);
+  background: rgb(59 130 246 / 0.1);
+}
+
+.choice input[type='radio'] {
+  accent-color: var(--blue-bright);
+}
+
+.switch {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  width: 46px;
+  height: 26px;
+}
+
+.switch input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.switch span {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--bg-soft);
+  pointer-events: none;
+  transition: background 160ms ease, border-color 160ms ease;
+}
+
+.switch span::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: transform 160ms ease, background 160ms ease;
+}
+
+.switch input:checked + span {
+  background: rgb(59 130 246 / 0.22);
+  border-color: rgb(59 130 246 / 0.5);
+}
+
+.switch input:checked + span::after {
+  transform: translateX(20px);
+  background: var(--blue-bright);
+}
+
+.switch input:focus-visible + span {
+  box-shadow: 0 0 0 3px rgb(59 130 246 / 0.18);
+}
+
+.setting-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.setting-line strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.card h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}

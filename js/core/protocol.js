@@ -1,4 +1,4 @@
-import { hexOf, randomBytes, textOf, utf8 } from './crypto.js?v=4';
+import { hexOf, randomBytes, textOf, utf8 } from './crypto.js?v=8';
 
 // Enveloppe relayée telle quelle par le mesh. Le contenu chiffré est dans `p` ;
 // l'en-tête ne transporte que le routage (destinataire, TTL, identifiant), jamais le texte.

@@ -1,4 +1,4 @@
-import { isEnvelope } from '../protocol.js?v=4';
+import { isEnvelope } from '../protocol.js?v=8';
 
 // Démonstration et développement : deux onglets sur la même machine se voient
 // et s'échangent les mêmes enveloppes que le ferait le Bluetooth.

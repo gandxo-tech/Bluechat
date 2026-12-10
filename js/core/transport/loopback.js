@@ -1,4 +1,4 @@
-import { isEnvelope } from '../protocol.js';
+import { isEnvelope } from '../protocol.js?v=4';
 
 // Démonstration et développement : deux onglets sur la même machine se voient
 // et s'échangent les mêmes enveloppes que le ferait le Bluetooth.
@@ -75,7 +75,11 @@ export class LoopbackTransport {
   }
 
   emitPeers() {
-    this.visible = [...this.presence.keys()];
-    this.peersHandler(this.visible);
+    const next = [...this.presence.keys()];
+    if (next.length === this.visible.length && next.every((peerId, index) => peerId === this.visible[index])) {
+      return;
+    }
+    this.visible = next;
+    this.peersHandler(next);
   }
 }

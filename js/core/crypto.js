@@ -102,6 +102,74 @@ async function diffieHellman(privateKey, publicKey) {
   return new Uint8Array(bits);
 }
 
+// --- Sauvegarde ------------------------------------------------------------
+// Les clés de travail restent non exportables. Pour une sauvegarde, on garde une
+// copie exportable en mémoire le temps de l'inscription : elle est chiffrée par la
+// phrase de l'utilisateur puis jetée. Sans sauvegarde, aucune copie ne subsiste.
+export async function createIdentityWithBackup() {
+  const dh = await crypto.subtle.generateKey(X25519, true, ['deriveBits']);
+  const signing = await crypto.subtle.generateKey(ED25519, true, ['sign', 'verify']);
+  const dhPub = new Uint8Array(await crypto.subtle.exportKey('raw', dh.publicKey));
+  const signPub = new Uint8Array(await crypto.subtle.exportKey('raw', signing.publicKey));
+
+  const identity = {
+    peerId: await peerIdFromDhPub(dhPub),
+    dhPriv: await lockX25519(dh.privateKey),
+    dhPub,
+    signPriv: await lockEd25519(signing.privateKey),
+    signPub,
+  };
+  const raw = {
+    dh: new Uint8Array(await crypto.subtle.exportKey('pkcs8', dh.privateKey)),
+    sign: new Uint8Array(await crypto.subtle.exportKey('pkcs8', signing.privateKey)),
+    dhPub,
+    signPub,
+  };
+  return { identity, raw };
+}
+
+export async function identityFromRaw(raw) {
+  const dhKey = await crypto.subtle.importKey('pkcs8', toArrayBuffer(raw.dh), X25519, true, ['deriveBits']);
+  const signKey = await crypto.subtle.importKey(
+    'pkcs8',
+    toArrayBuffer(raw.sign),
+    ED25519,
+    true,
+    ['sign', 'verify'],
+  );
+  const dhPub = new Uint8Array(raw.dhPub);
+  const signPub = new Uint8Array(raw.signPub);
+  if (dhPub.length !== 32 || signPub.length !== 32) throw new Error('sauvegarde incomplète');
+
+  return {
+    peerId: await peerIdFromDhPub(dhPub),
+    dhPriv: await lockX25519(dhKey),
+    dhPub,
+    signPriv: await lockEd25519(signKey),
+    signPub,
+  };
+}
+
+export async function signBytes(signPriv, bytes) {
+  return new Uint8Array(await crypto.subtle.sign(ED25519, signPriv, toArrayBuffer(bytes)));
+}
+
+export async function verifyBytes(signPub, signature, bytes) {
+  const verifier = await crypto.subtle.importKey('raw', toArrayBuffer(signPub), ED25519, false, ['verify']);
+  return crypto.subtle.verify(ED25519, verifier, toArrayBuffer(signature), toArrayBuffer(bytes));
+}
+
+export async function hkdfBytes(ikm, salt, info, length = 32) {
+  const base = await crypto.subtle.importKey('raw', toArrayBuffer(ikm), 'HKDF', false, ['deriveBits']);
+  return new Uint8Array(
+    await crypto.subtle.deriveBits(
+      { name: 'HKDF', hash: 'SHA-256', salt: toArrayBuffer(salt), info: toArrayBuffer(utf8(info)) },
+      base,
+      length * 8,
+    ),
+  );
+}
+
 export async function seal({ dhPriv, signPriv, recipientDhPub, aad, plaintext }) {
   const ephemeral = await crypto.subtle.generateKey(X25519, true, ['deriveBits']);
   const ephPub = new Uint8Array(await crypto.subtle.exportKey('raw', ephemeral.publicKey));
@@ -111,7 +179,9 @@ export async function seal({ dhPriv, signPriv, recipientDhPub, aad, plaintext })
     await diffieHellman(ephemeral.privateKey, recipient),
     await diffieHellman(dhPriv, recipient),
   );
-  const salt = await sha256(concatBytes(ephPub, recipientDhPub));
+  // Le sel ne dépend que de la clé éphémère publique : expéditeur et destinataire
+  // le recalculent à l'identique, sans se transmettre d'information en plus.
+  const salt = await sha256(ephPub);
   const key = await messageKey(ikm, salt);
   const iv = randomBytes(12);
 
@@ -156,7 +226,7 @@ export async function open({ dhPriv, senderDhPub, senderSignPub, aad, sealed }) 
     await diffieHellman(dhPriv, ephemeral),
     await diffieHellman(dhPriv, sender),
   );
-  const salt = await sha256(concatBytes(ephPub, senderDhPub));
+  const salt = await sha256(ephPub);
   const key = await messageKey(ikm, salt);
 
   return new Uint8Array(

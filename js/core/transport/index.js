@@ -1,5 +1,5 @@
-import { BleTransport, bleBridge } from './ble.js';
-import { LoopbackTransport } from './loopback.js';
+import { BleTransport, bleBridge } from './ble.js?v=4';
+import { LoopbackTransport } from './loopback.js?v=4';
 
 export function createTransport(self) {
   const bridge = bleBridge();

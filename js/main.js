@@ -1,4 +1,4 @@
-import { boot } from './ui/app.js?v=8';
+import { boot } from './ui/app.js?v=11';
 
 void boot().catch((error) => {
   const root = document.querySelector('#app');

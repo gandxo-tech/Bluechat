@@ -8,7 +8,7 @@ import {
   textOf,
   utf8,
   verifyBytes,
-} from './crypto.js?v=8';
+} from './crypto.js?v=11';
 import {
   aadFor,
   aadForJoin,
@@ -18,10 +18,10 @@ import {
   isEnvelope,
   newId,
   OUTBOX_LIFETIME_MS,
-} from './protocol.js?v=8';
-import * as media from './media.js?v=8';
-import * as store from './store.js?v=8';
-import { isUnlocked, unwrapFromVault, wrapForVault } from './vault.js?v=8';
+} from './protocol.js?v=11';
+import * as media from './media.js?v=11';
+import * as store from './store.js?v=11';
+import { isUnlocked, unwrapFromVault, wrapForVault } from './vault.js?v=11';
 
 const SEEN_LIMIT = 4000;
 const SEEN_TTL_MS = 15 * 60 * 1000;
@@ -29,6 +29,7 @@ const FLUSH_INTERVAL_MS = 8000;
 const RELAY_JITTER_MS = 340;
 const MAX_ATTEMPTS = 8;
 const PACE_MS = 5;
+const READ_BATCH = 80;
 
 const sleep = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms));
 
@@ -38,7 +39,8 @@ export class Mesh {
     this.transport = transport;
     this.events = {};
     this.seen = new Map();
-    this.decrypted = new Map();
+    this.decoded = new Map();
+    this.peers = [];
     this.pending = [];
     this.timer = undefined;
     this.busyMedia = false;
@@ -47,6 +49,7 @@ export class Mesh {
   async start() {
     this.transport.onEnvelope((env) => this.ingest(env));
     this.transport.onPeers((peers) => {
+      this.peers = peers;
       this.events.onPeers?.(peers);
       void this.flushOutbox();
       void this.resumeMedia();
@@ -66,7 +69,11 @@ export class Mesh {
     return room ? `room:${room.id}` : contact.peerId;
   }
 
-  async sendText(contact, body, room = null, echo = true) {
+  reachable(peerId) {
+    return this.peers.includes(peerId);
+  }
+
+  async sendText(contact, body, room = null, echo = true, reply = null) {
     const trimmed = body.trim();
     if (!trimmed) return null;
     if (trimmed.length > 2000) throw new Error('message trop long');
@@ -79,7 +86,12 @@ export class Mesh {
       ttl: DEFAULT_TTL,
       ts: Date.now(),
     };
-    const payload = { k: 'text', body: trimmed, ...(room ? { room: room.id } : {}) };
+    const payload = {
+      k: 'text',
+      body: trimmed,
+      ...(room ? { room: room.id } : {}),
+      ...(reply ? { re: reply } : {}),
+    };
     const sealed = await seal({
       dhPriv: this.self.dhPriv,
       signPriv: this.self.signPriv,
@@ -94,19 +106,21 @@ export class Mesh {
       conv: this.convOf(contact, room),
       dir: 'out',
       ts: envelope.ts,
-      state: 'sent',
+      // Sans porteur à portée, le message attend dans la file.
+      state: this.reachable(contact.peerId) ? 'sent' : 'queued',
       kind: 'text',
       read: 1,
       env: envelope,
       // Copie chiffrée pour soi : la clé éphémère du message n'existe plus,
       // donc l'expéditeur ne peut relire son texte qu'avec le coffre.
-      sealed: await wrapForVault(utf8(trimmed)),
+      sealed: await wrapForVault(utf8(JSON.stringify({ b: trimmed, re: reply ?? null }))),
     };
-    this.decrypted.set(envelope.id, trimmed);
+    this.decoded.set(envelope.id, { body: trimmed, reply: reply ?? null });
     if (echo) await store.putMessage(row);
-    if (!room && echo) {
+    if (echo) {
       await store.putOutbox({
         id: envelope.id,
+        conv: row.conv,
         to: contact.peerId,
         env: envelope,
         expiresAt: Date.now() + OUTBOX_LIFETIME_MS,
@@ -118,7 +132,7 @@ export class Mesh {
     return row;
   }
 
-  async sendRoomText(room, body) {
+  async sendRoomText(room, body, reply = null) {
     const members = await Promise.all(room.members.map((peerId) => store.getContact(peerId)));
     const known = members.filter(Boolean);
     if (!known.length) throw new Error("aucun membre joignable pour l'instant");
@@ -128,7 +142,7 @@ export class Mesh {
     // Une seule bulle locale : le reste est un envoi silencieux vers chaque membre.
     let last = null;
     for (let index = 0; index < known.length; index += 1) {
-      last = await this.sendText(known[index], trimmed, room, index === 0);
+      last = await this.sendText(known[index], trimmed, room, index === 0, reply);
     }
     return last;
   }
@@ -163,6 +177,7 @@ export class Mesh {
       size: record.size,
       chunks: record.chunks,
       key: b64u(fileKey),
+      duration: record.duration ?? 0,
       ...(room ? { room: room.id } : {}),
     });
     const row = {
@@ -271,18 +286,30 @@ export class Mesh {
     }
   }
 
-  // --- Réception ----------------------------------------------------------
-  async readText(message) {
+  // --- Lecture ------------------------------------------------------------
+  // Rend le texte et l'aperçu cité, sans laisser le clair dans le stockage.
+  async readMessage(message) {
+    if (message.deleted) return { body: 'Message supprimé', reply: null, deleted: true };
     if (!isUnlocked()) return null;
-    const cached = this.decrypted.get(message.id);
-    if (cached !== undefined) return cached;
+    const cached = this.decoded.get(message.id);
+    if (cached) return cached;
 
     if (message.dir === 'out') {
       if (!message.sealed) return null;
       try {
-        const body = textOf(await unwrapFromVault(message.sealed));
-        this.decrypted.set(message.id, body);
-        return body;
+        const raw = textOf(await unwrapFromVault(message.sealed));
+        let value;
+        try {
+          const parsed = JSON.parse(raw);
+          value =
+            parsed && typeof parsed.b === 'string'
+              ? { body: parsed.b, reply: parsed.re ?? null }
+              : { body: raw, reply: null };
+        } catch {
+          value = { body: raw, reply: null };
+        }
+        this.decoded.set(message.id, value);
+        return value;
       } catch {
         return null;
       }
@@ -291,9 +318,7 @@ export class Mesh {
     if (!message.env?.p) return null;
 
     const incoming = message.dir === 'in';
-    const contact = incoming
-      ? await store.getContact(message.sender ?? message.conv)
-      : null;
+    const contact = incoming ? await store.getContact(message.sender ?? message.conv) : null;
     if (incoming && !contact) return null;
     try {
       const plaintext = await openSealed({
@@ -305,12 +330,18 @@ export class Mesh {
       });
       const payload = decodePayload(plaintext);
       if (!payload || payload.k !== 'text') return null;
-      this.decrypted.set(message.id, payload.body);
-      return payload.body;
+      const value = { body: payload.body, reply: payload.re ?? null };
+      this.decoded.set(message.id, value);
+      return value;
     } catch (error) {
       this.events.onInfo?.(`message illisible : ${error.message}`);
       return null;
     }
+  }
+
+  async readText(message) {
+    const view = await this.readMessage(message);
+    return view?.body ?? null;
   }
 
   ingest(raw) {
@@ -347,8 +378,8 @@ export class Mesh {
     }
   }
 
-  // Un inconnu peut demander à entrer dans un salon public : il prouve son
-  // identité en signant, mais rien n'est chiffré (que des clés publiques).
+  // Un inconnu peut demander à entrer dans un salon : il prouve son identité
+  // en signant, mais rien n'est chiffré (que des clés publiques).
   async ingestJoin(env) {
     try {
       const dhPub = fromB64u(env.keys.dh);
@@ -365,6 +396,18 @@ export class Mesh {
       if (!room) return;
 
       const existing = await store.getContact(peerId);
+      const alias = String(payload.alias ?? 'Invité').slice(0, 24);
+
+      // Salon privé : le créateur garde la demande et décide.
+      if (room.visibility !== 'public' && room.owner === this.self.peerId && !existing) {
+        const pending = (room.pending ?? []).filter((item) => item.peerId !== peerId);
+        pending.push({ peerId, alias, dhPub: b64u(dhPub), signPub: b64u(signPub), at: Date.now() });
+        await store.putRoom({ ...room, pending });
+        this.events.onInfo?.(`demande d’entrée dans « ${room.name} »`);
+        this.events.onRooms?.();
+        return;
+      }
+
       const allowed = room.visibility === 'public' || Boolean(existing) || room.owner === this.self.peerId;
       if (!allowed) {
         this.events.onInfo?.(`entrée refusée dans « ${room.name} » : salon privé`);
@@ -372,24 +415,49 @@ export class Mesh {
       }
 
       if (!existing) {
-        await store.putContact({
-          peerId,
-          alias: String(payload.alias ?? 'Invité').slice(0, 24),
-          dhPub,
-          signPub,
-          at: Date.now(),
-        });
+        await store.putContact({ peerId, alias, dhPub, signPub, at: Date.now() });
       }
       if (!room.members.includes(peerId)) {
         const next = { ...room, members: [...room.members, peerId] };
         await store.putRoom(next);
-        await this.sendRoomInvite(next, { peerId, dhPub, signPub, alias: payload.alias });
+        await this.sendRoomInvite(next, { peerId, dhPub, signPub, alias });
       }
       this.events.onRooms?.();
       this.events.onContacts?.();
     } catch {
       // Demande d'entrée mal formée : on ignore.
     }
+  }
+
+  async acceptJoin(room, request) {
+    const dhPub = fromB64u(request.dhPub);
+    const signPub = fromB64u(request.signPub);
+    const existing = await store.getContact(request.peerId);
+    if (!existing) {
+      await store.putContact({ peerId: request.peerId, alias: request.alias, dhPub, signPub, at: Date.now() });
+    }
+    const members = room.members.includes(request.peerId) ? room.members : [...room.members, request.peerId];
+    const next = {
+      ...room,
+      members,
+      pending: (room.pending ?? []).filter((item) => item.peerId !== request.peerId),
+    };
+    await store.putRoom(next);
+    try {
+      await this.sendRoomInvite(next, { peerId: request.peerId, dhPub, signPub, alias: request.alias });
+    } catch {
+      // Le membre est accepté même si l'invitation ne part pas tout de suite.
+    }
+    this.events.onRooms?.();
+    this.events.onContacts?.();
+    return next;
+  }
+
+  async refuseJoin(room, peerId) {
+    const next = { ...room, pending: (room.pending ?? []).filter((item) => item.peerId !== peerId) };
+    await store.putRoom(next);
+    this.events.onRooms?.();
+    return next;
   }
 
   async handlePayload(payload, from, env) {
@@ -452,12 +520,37 @@ export class Mesh {
     }
 
     if (payload.k === 'ack') {
-      const messages = await store.getMessages(from);
-      const message = messages.find((row) => row.id === payload.ack && row.dir === 'out');
-      if (!message || message.state === 'delivered') return;
+      // L'identifiant de l'accusé suffit : il marche aussi pour un salon.
+      const message = await store.getMessage(payload.ack);
+      if (!message || message.dir !== 'out') return;
+      if (message.state === 'delivered' || message.state === 'read') return;
       await store.putMessage({ ...message, state: 'delivered' });
       await store.deleteOutbox(message.id);
       this.events.onMessageState?.(message.id, 'delivered');
+      return;
+    }
+
+    if (payload.k === 'read') {
+      const ids = Array.isArray(payload.ids) ? payload.ids.filter((id) => typeof id === 'string') : [];
+      let changed = false;
+      for (const id of ids.slice(0, READ_BATCH)) {
+        const message = await store.getMessage(id);
+        if (!message || message.dir !== 'out' || message.state === 'read') continue;
+        await store.putMessage({ ...message, state: 'read' });
+        changed = true;
+      }
+      if (changed) this.events.onMessageState?.();
+      return;
+    }
+
+    if (payload.k === 'delete') {
+      const message = await store.getMessage(payload.target);
+      if (message && message.dir === 'in') {
+        const next = { ...message, deleted: 1 };
+        await store.putMessage(next);
+        this.decoded.delete(payload.target);
+        this.events.onMessage?.(next);
+      }
       return;
     }
 
@@ -475,7 +568,7 @@ export class Mesh {
       read: 0,
       env,
     };
-    this.decrypted.set(env.id, payload.body);
+    this.decoded.set(env.id, { body: payload.body, reply: payload.re ?? null });
     await store.putMessage(row);
     this.events.onMessage?.(row);
     this.notify(contact?.alias ?? 'Quelqu\'un', payload.body);
@@ -545,6 +638,33 @@ export class Mesh {
     await this.transport.broadcast(envelope);
   }
 
+  // Suppression pour tous : l'auteur prévient chaque destinataire.
+  async deleteForAll(contact, message) {
+    const targets = [];
+    if (message.conv.startsWith('room:')) {
+      const room = await store.getRoom(message.conv.slice(5));
+      if (room) {
+        for (const peerId of room.members) {
+          const member = await store.getContact(peerId);
+          if (member) targets.push(member);
+        }
+      }
+    } else if (contact) {
+      targets.push(contact);
+    }
+    for (const target of targets) {
+      try {
+        const envelope = await this.sealedEnvelope(target, { k: 'delete', target: message.id });
+        await this.transport.broadcast(envelope);
+      } catch {
+        // Un destinataire hors de portée gardera sa copie.
+      }
+    }
+    await store.deleteMessage(message.id);
+    this.decoded.delete(message.id);
+    this.events.onMessage?.(message);
+  }
+
   async sendJoinRequest(room) {
     const owner = await store.getContact(room.owner);
     if (!owner) return false;
@@ -566,10 +686,34 @@ export class Mesh {
 
   async markRead(conv) {
     const rows = await store.getMessages(conv);
-    const pending = rows.filter((row) => row.dir === 'in' && !row.read);
+    const pending = rows.filter((row) => row.dir === 'in' && !row.read && !row.deleted);
     if (!pending.length) return;
     await store.markConvRead(conv);
     this.events.onUnread?.(await store.unreadCounts());
+
+    // Accusé de lecture : un seul envoi par expéditeur.
+    const groups = new Map();
+    for (const row of pending) {
+      const sender = row.sender ?? row.conv;
+      if (!sender) continue;
+      if (!groups.has(sender)) groups.set(sender, []);
+      groups.get(sender).push(row.id);
+    }
+    const room = conv.startsWith('room:') ? conv.slice(5) : '';
+    for (const [sender, ids] of groups) {
+      const contact = await store.getContact(sender);
+      if (!contact) continue;
+      try {
+        const envelope = await this.sealedEnvelope(contact, {
+          k: 'read',
+          ids: ids.slice(0, READ_BATCH),
+          ...(room ? { room } : {}),
+        });
+        await this.transport.broadcast(envelope);
+      } catch {
+        // L'accusé de lecture n'est pas indispensable au message.
+      }
+    }
   }
 
   async flushOutbox() {
@@ -577,19 +721,29 @@ export class Mesh {
     if (!rows.length) return;
     const now = Date.now();
     for (const row of rows) {
+      // Personne à portée : le message reste dans la file, sans perdre son délai.
+      if (!this.reachable(row.to)) continue;
       if (row.expiresAt <= now || row.attempts >= MAX_ATTEMPTS) {
         await store.deleteOutbox(row.id);
         const stored = await store.getMessage(row.id);
-        if (stored && stored.state !== 'delivered') {
+        if (stored && stored.state !== 'delivered' && stored.state !== 'read') {
           await store.putMessage({ ...stored, state: 'failed' });
           this.events.onMessageState?.(stored.id, 'failed');
         }
         continue;
       }
       await store.putOutbox({ ...row, attempts: row.attempts + 1 });
-      await this.transport.broadcast(row.env).catch(() => {
-        // Pas encore de portée : la prochaine passe réessaiera.
-      });
+      const delivered = await this.transport
+        .broadcast(row.env)
+        .then(() => true)
+        .catch(() => false);
+      if (!delivered) continue;
+      // Un porteur est là : le message quitte la file d'attente.
+      const stored = await store.getMessage(row.id);
+      if (stored && stored.state === 'queued') {
+        await store.putMessage({ ...stored, state: 'sent' });
+        this.events.onMessageState?.(stored.id, 'sent');
+      }
     }
   }
 }

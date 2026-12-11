@@ -1,9 +1,9 @@
 // Pièces jointes : jamais sur un serveur. Les morceaux sont chiffrés au repos
 // avec une clé de fichier aléatoire, elle-même enveloppée par le coffre.
 // Petits fichiers en IndexedDB, gros fichiers en OPFS.
-import { b64u, concatBytes, hkdfBytes } from './crypto.js?v=8';
-import * as store from './store.js?v=8';
-import { unwrapFromVault, wrapForVault } from './vault.js?v=8';
+import { b64u, concatBytes, hkdfBytes } from './crypto.js?v=11';
+import * as store from './store.js?v=11';
+import { unwrapFromVault, wrapForVault } from './vault.js?v=11';
 
 export const CHUNK_BYTES = 1024;
 export const SMALL_FILE_BYTES = 256 * 1024;
@@ -114,7 +114,7 @@ export async function assemble(record) {
   return new Blob([merged], { type: record.mime });
 }
 
-export async function createOutgoing(file, conv) {
+export async function createOutgoing(file, conv, meta = {}) {
   const bytes = new Uint8Array(await file.arrayBuffer());
   const id = `f_${crypto.getRandomValues(new Uint8Array(8)).reduce((acc, byte) => acc + byte.toString(16).padStart(2, '0'), '')}`;
   const fileKey = crypto.getRandomValues(new Uint8Array(32));
@@ -135,6 +135,7 @@ export async function createOutgoing(file, conv) {
     key: await wrapForVault(fileKey),
     have: 0,
     sent: 0,
+    ...meta,
   };
 
   for (let index = 0; index < chunks; index += 1) {
@@ -167,6 +168,7 @@ export async function createIncoming(payload, conv) {
     key: await wrapForVault(fileKey),
     have: 0,
     sent: 0,
+    duration: Number(payload.duration) || 0,
   };
   rememberFileKey(payload.mid, fileKey);
   await store.putMedia(record);

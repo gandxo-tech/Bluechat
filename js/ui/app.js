@@ -6,14 +6,14 @@ import {
   peerIdFromDhPub,
   textOf,
   utf8,
-} from '../core/crypto.js?v=8';
-import { Mesh } from '../core/mesh.js?v=8';
-import { createTransport } from '../core/transport/index.js?v=8';
-import * as media from '../core/media.js?v=8';
-import * as store from '../core/store.js?v=8';
-import * as vault from '../core/vault.js?v=8';
-import { icon } from './icons.js?v=8';
-import { renderOnboarding } from './onboarding.js?v=8';
+} from '../core/crypto.js?v=11';
+import { Mesh } from '../core/mesh.js?v=11';
+import { createTransport } from '../core/transport/index.js?v=11';
+import * as media from '../core/media.js?v=11';
+import * as store from '../core/store.js?v=11';
+import * as vault from '../core/vault.js?v=11';
+import { icon } from './icons.js?v=11';
+import { renderOnboarding } from './onboarding.js?v=11';
 
 const INVITE_PREFIX = 'blc1.';
 const ROOM_PREFIX = 'blc2.';
@@ -29,12 +29,18 @@ let previews = new Map();
 let info = [];
 let screen = { name: 'home' };
 let tab = 'chats';
-let draft = '';
 let settings = null;
 let transportLabel = 'initialisation…';
 let pendingRaw = null;
 let sending = false;
-let markedConv = null;
+let outbox = [];
+let queueItems = [];
+let threadRows = [];
+let chatSearch = '';
+let replyTo = null;
+let recorder = null;
+let recTimer = undefined;
+let toastTimer = undefined;
 const objectUrls = [];
 
 const host = () => {
@@ -80,6 +86,12 @@ async function refreshData() {
   contacts = await store.listContacts();
   rooms = await store.listRooms();
   unread = await store.unreadCounts();
+  outbox = await store.listOutbox();
+  queueItems = [];
+  for (const row of outbox) {
+    const message = await store.getMessage(row.id);
+    queueItems.push({ id: row.id, to: row.to, conv: row.conv, ts: message?.ts ?? row.expiresAt, state: message?.state ?? 'queued' });
+  }
 }
 
 function route() {
@@ -122,6 +134,7 @@ async function startMesh() {
     onPeers: (list) => {
       peers = list;
       if (screen.name !== 'chat') render();
+      else updateNetLine();
     },
     onMessage: () => void syncScreen(),
     onMessageState: () => void syncScreen(),
@@ -134,7 +147,8 @@ async function startMesh() {
       unread = counts;
       if (screen.name !== 'chat') render();
     },
-    onRooms: () => void refreshData().then(render),
+    onRooms: () =>
+      void refreshData().then(() => (screen.name === 'chat' ? refreshRoomScreen() : render())),
     onContacts: () => void refreshData().then(render),
     onNotify: ({ title, body }) => void pushNotification(title, body),
   };
@@ -143,10 +157,23 @@ async function startMesh() {
   await refreshHome();
 }
 
+// Le salon ouvert doit relire ses membres : une demande d'entrée arrive par le mesh.
+async function refreshRoomScreen() {
+  if (screen.room) {
+    const fresh = await store.getRoom(screen.room.id);
+    if (fresh) screen.room = fresh;
+  }
+  renderChat();
+}
+
 async function syncScreen() {
   if (screen.name === 'chat') {
+    const conv = currentConv();
+    // Un message arrivé dans la discussion ouverte est lu tout de suite.
+    await mesh?.markRead(conv);
     await refreshData();
-    await fillThread(currentConv());
+    await fillThread(conv);
+    updateNetLine();
     return;
   }
   await refreshHome();
@@ -155,13 +182,19 @@ async function syncScreen() {
 async function refreshHome() {
   await refreshData();
   previews = new Map();
-  for (const contact of contacts) {
-    const rows = await store.getMessages(contact.peerId);
+  const conversations = [
+    ...contacts.map((contact) => ({ conv: contact.peerId })),
+    ...rooms.map((room) => ({ conv: `room:${room.id}` })),
+  ];
+  for (const entry of conversations) {
+    const rows = await store.getMessages(entry.conv);
     const last = rows[rows.length - 1];
     if (!last) continue;
-    const body =
-      last.kind === 'media' ? 'Pièce jointe' : ((await mesh?.readText(last)) ?? 'Message chiffré');
-    previews.set(contact.peerId, { body, ts: last.ts });
+    let body;
+    if (last.deleted) body = 'Message supprimé';
+    else if (last.kind === 'media') body = (await store.getMedia(last.mediaId))?.name ?? 'Pièce jointe';
+    else body = (await mesh?.readText(last)) ?? 'Message chiffré';
+    previews.set(entry.conv, { body, ts: last.ts });
   }
   render();
 }
@@ -405,7 +438,7 @@ function renderProfile() {
         <div class="avatar-picker">
           <div id="avatar-preview">${avatarHtml(row, 'xl')}</div>
           <div class="stack">
-            <label class="ghost-label" for="photo">${icon('image')} Choisir une photo</label>
+            <label class="ghost-label" for="photo">${icon('photo')} Choisir une photo</label>
             <input id="photo" type="file" accept="image/*" hidden />
             <p class="hint">Recadrée en carré et réduite. Elle reste dans ce téléphone.</p>
           </div>
@@ -712,15 +745,17 @@ function renderHome() {
       <button class="tab ${tab === 'contacts' ? 'on' : ''}" data-tab="contacts">Contacts</button>
     </nav>
     <main class="home">
+      ${netCardHtml()}
       ${installed() ? '' : installCardHtml()}
+      ${queueCardHtml()}
       ${logHtml}
       ${tab === 'chats' ? chatsHtml(peers) : tab === 'rooms' ? roomsHtml() : contactsHtml()}
       <p class="hint center">${escapeHtml(transportLabel)}</p>
     </main>
     <div class="fab-row">
-      <button class="ghost icon" data-act="add-contact" aria-label="Ajouter un contact">${icon('usersPlus')}</button>
+      <button class="ghost icon" data-act="add-contact" aria-label="Ajouter un contact">${icon('contacts')}</button>
       <button class="ghost icon" data-act="my-code" aria-label="Mon invitation">${icon('qr')}</button>
-      <button data-act="new-room">${icon('plus')} Nouveau salon</button>
+      <button data-act="new-room">${icon('room')} Nouveau salon</button>
     </div>
     <dialog id="sheet"></dialog>
   `;
@@ -842,7 +877,7 @@ function roomsHtml() {
           <span class="avatar">${escapeHtml(room.name.slice(0, 1).toUpperCase())}</span>
           <span class="conv-body">
             <strong>${escapeHtml(room.name)}</strong>
-            <small>${room.members.length} membre${room.members.length > 1 ? 's' : ''} · ${room.visibility === 'public' ? 'public' : 'privé'}</small>
+            <small>${previews.get(`room:${room.id}`) ? escapeHtml(previews.get(`room:${room.id}`).body.slice(0, 46)) : `${room.members.length + 1} membre${room.members.length + 1 > 1 ? 's' : ''} · ${room.visibility === 'public' ? 'public' : 'privé'}`}</small>
           </span>
           ${count ? `<span class="badge">${count}</span>` : '<span class="dot"></span>'}
         </button>`;
@@ -918,10 +953,11 @@ function renderChat() {
   const online = room ? room.members.some((peerId) => peers.includes(peerId)) : peers.includes(contact.peerId);
   const title = room ? room.name : contact.alias;
   const subtitle = room
-    ? `${room.members.length} membre${room.members.length > 1 ? 's' : ''} · ${room.visibility === 'public' ? 'public' : 'privé'}`
+    ? `${room.members.length + 1} membre${room.members.length + 1 > 1 ? 's' : ''} · ${room.visibility === 'public' ? 'public' : 'privé'}`
     : online
       ? 'à portée'
       : 'hors de portée';
+  const waiting = outbox.filter((row) => row.conv === conv).length;
 
   objectUrls.splice(0).forEach((url) => URL.revokeObjectURL(url));
 
@@ -932,23 +968,49 @@ function renderChat() {
         <strong>${escapeHtml(title)}</strong>
         <span class="status"><span class="dot ${online ? 'on' : ''}"></span>${escapeHtml(subtitle)}</span>
       </div>
-      <button class="ghost icon" data-act="chat-invite" aria-label="Invitation">${icon('share')}</button>
+      <button class="ghost icon" data-act="chat-search" aria-label="Rechercher dans la conversation">${icon('search')}</button>
+      <button class="ghost icon" data-act="chat-invite" aria-label="Invitation">${icon('invite')}</button>
     </header>
     <main class="chat">
+      ${room ? requestsHtml(room) : ''}
+      <p class="net-line ${online ? '' : 'off'}" id="net-line">
+        ${icon(online ? 'wifi' : 'offline')}
+        <span>${online ? 'À portée : les messages partent directement.' : 'Hors ligne : les messages attendent un porteur.'}${waiting ? ` ${waiting} en attente.` : ''}</span>
+      </p>
+      <form id="searchbar" class="chat-search" ${chatSearch ? '' : 'hidden'}>
+        <input id="search-input" type="search" placeholder="Chercher dans la conversation" value="${escapeHtml(chatSearch)}" autocomplete="off" />
+        <span class="hint" id="search-count"></span>
+        <button type="button" class="ghost icon" data-act="search-close" aria-label="Fermer la recherche">${icon('close')}</button>
+      </form>
       <div id="thread" class="thread"><p class="empty">Chargement…</p></div>
+      <div id="reply-bar" class="reply-bar" ${replyTo ? '' : 'hidden'}>
+        <span class="reply-icon">${icon('reply')}</span>
+        <div class="reply-body"><strong id="reply-name">${escapeHtml(replyTo?.alias ?? '')}</strong><span id="reply-text">${escapeHtml(replyTo?.body ?? '')}</span></div>
+        <button type="button" class="ghost icon" data-act="reply-off" aria-label="Annuler la réponse">${icon('close')}</button>
+      </div>
+      <div id="rec-bar" class="rec-bar" hidden>
+        <span class="rec-dot"></span>
+        <span id="rec-time">0:00</span>
+        <span class="hint">Note vocale en cours…</span>
+        <button type="button" class="ghost icon" data-act="rec-cancel" aria-label="Annuler l’enregistrement">${icon('trash')}</button>
+        <button type="button" class="icon-solid" data-act="rec-stop" aria-label="Envoyer la note vocale">${icon('check')}</button>
+      </div>
       <form id="composer" class="composer">
-        <button type="button" class="ghost icon" data-act="attach" aria-label="Joindre un fichier">${icon('clip')}</button>
-        <input id="msg" placeholder="Message chiffré…" autocomplete="off" maxlength="2000" value="${escapeHtml(draft)}" />
+        <button type="button" class="ghost icon" data-act="attach" aria-label="Joindre une photo ou un fichier">${icon('attach')}</button>
+        <button type="button" class="ghost icon" data-act="record" aria-label="Note vocale">${icon('mic')}</button>
+        <textarea id="msg" rows="1" placeholder="Message chiffré…" maxlength="2000">${escapeHtml(storedDraft(conv))}</textarea>
         <button type="submit" aria-label="Envoyer">${icon('send')}</button>
       </form>
       <input id="file" type="file" hidden />
+      <input id="camera" type="file" accept="image/*" capture="environment" hidden />
     </main>
     <dialog id="sheet"></dialog>
   `;
 
   host().querySelector('[data-act="back"]')?.addEventListener('click', () => {
     screen = { name: 'home' };
-    draft = '';
+    replyTo = null;
+    chatSearch = '';
     void refreshHome();
   });
 
@@ -957,73 +1019,228 @@ function renderChat() {
     else void showMyCode();
   });
 
-  const input = host().querySelector('#msg');
-  input?.addEventListener('input', () => {
-    draft = input.value;
+  host().querySelector('[data-act="chat-search"]')?.addEventListener('click', () => {
+    const bar = host().querySelector('#searchbar');
+    if (!bar) return;
+    if (bar.hasAttribute('hidden')) {
+      bar.removeAttribute('hidden');
+      host().querySelector('#search-input')?.focus();
+      return;
+    }
+    chatSearch = '';
+    bar.setAttribute('hidden', '');
+    void fillThread(conv);
   });
 
-  host().querySelector('#composer')?.addEventListener('submit', (event) => {
+  host().querySelector('#search-input')?.addEventListener('input', (event) => {
+    chatSearch = event.target.value;
+    void fillThread(conv);
+  });
+
+  host().querySelector('[data-act="search-close"]')?.addEventListener('click', () => {
+    chatSearch = '';
+    const bar = host().querySelector('#searchbar');
+    if (bar) bar.setAttribute('hidden', '');
+    void fillThread(conv);
+  });
+
+  host().querySelector('[data-act="reply-off"]')?.addEventListener('click', () => {
+    replyTo = null;
+    showReplyBar();
+  });
+
+  const textarea = host().querySelector('#msg');
+  const form = host().querySelector('#composer');
+  const grow = () => {
+    if (!textarea) return;
+    textarea.style.height = 'auto';
+    textarea.style.height = `${Math.min(textarea.scrollHeight, 120)}px`;
+  };
+  grow();
+  textarea?.addEventListener('input', () => {
+    saveDraft(conv, textarea.value);
+    grow();
+  });
+  textarea?.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+      event.preventDefault();
+      form?.requestSubmit();
+    }
+  });
+
+  form?.addEventListener('submit', (event) => {
     event.preventDefault();
-    const body = host().querySelector('#msg')?.value.trim() ?? '';
+    const body = textarea?.value.trim() ?? '';
     if (!body || !mesh || sending) return;
+    if (room && !room.members.length) {
+      toast('Ce salon n’a pas encore de membre : invite quelqu’un avec le bouton d’invitation.');
+      return;
+    }
+    const quoted = replyTo;
     sending = true;
-    draft = '';
+    if (textarea) textarea.value = '';
+    saveDraft(conv, '');
+    grow();
+    replyTo = null;
+    showReplyBar();
     void (async () => {
       try {
-        if (room) await mesh.sendRoomText(room, body);
-        else await mesh.sendText(contact, body);
+        if (room) await mesh.sendRoomText(room, body, quoted);
+        else await mesh.sendText(contact, body, null, true, quoted);
       } catch (error) {
-        info = [`Envoi impossible : ${error.message ?? error}`, ...info].slice(0, 3);
+        if (textarea) textarea.value = body;
+        saveDraft(conv, body);
+        toast(`Envoi impossible : ${error.message ?? error}`);
       } finally {
         sending = false;
+        await refreshData();
+        updateNetLine();
         await fillThread(conv);
       }
     })();
   });
 
-  host().querySelector('[data-act="attach"]')?.addEventListener('click', () => {
-    if (room) {
-      info = ['Les pièces jointes passent pour l’instant par une discussion privée.', ...info].slice(0, 3);
-      render();
+  host().querySelector('[data-act="attach"]')?.addEventListener('click', () => openAttach());
+
+  host().querySelector('[data-act="record"]')?.addEventListener('click', () => {
+    if (recorder) {
+      try {
+        recorder.rec.stop();
+      } catch {
+        void stopRecording();
+      }
       return;
     }
-    host().querySelector('#file')?.click();
+    void startRecording();
   });
+  host().querySelector('[data-act="rec-stop"]')?.addEventListener('click', () => {
+    try {
+      recorder?.rec.stop();
+    } catch {
+      void stopRecording();
+    }
+  });
+  host().querySelector('[data-act="rec-cancel"]')?.addEventListener('click', () => cancelRecording());
 
   host().querySelector('#file')?.addEventListener('change', (event) => {
     const file = event.target.files?.[0];
-    if (file) void confirmMedia(file, contact);
     event.target.value = '';
+    if (file && contact) void confirmMedia(file, contact, {});
+  });
+  host().querySelector('#camera')?.addEventListener('change', (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (file && contact) void confirmMedia(file, contact, {});
   });
 
-  if (markedConv !== conv) {
-    markedConv = conv;
-    void mesh?.markRead(conv);
-  }
+  host().querySelector('#thread')?.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-act="msg-menu"]');
+    if (!button) return;
+    const row = threadRows.find((candidate) => candidate.id === button.dataset.id);
+    if (row) void openMessageMenu(row);
+  });
+
+  host().querySelectorAll('[data-act="accept-join"]').forEach((element) => {
+    element.addEventListener('click', () => {
+      void (async () => {
+        const fresh = room ? await store.getRoom(room.id) : null;
+        const request = fresh?.pending?.find((item) => item.peerId === element.dataset.peer);
+        if (!fresh || !request || !mesh) return;
+        const next = await mesh.acceptJoin(fresh, request);
+        screen = { name: 'chat', room: next };
+        await refreshData();
+        renderChat();
+      })();
+    });
+  });
+
+  host().querySelectorAll('[data-act="refuse-join"]').forEach((element) => {
+    element.addEventListener('click', () => {
+      void (async () => {
+        const fresh = room ? await store.getRoom(room.id) : null;
+        if (!fresh || !mesh) return;
+        const next = await mesh.refuseJoin(fresh, element.dataset.peer);
+        screen = { name: 'chat', room: next };
+        await refreshData();
+        renderChat();
+      })();
+    });
+  });
+
+  // Toujours marquer lu : un message arrivé pendant l'absence doit compter.
+  void mesh?.markRead(conv);
   void fillThread(conv);
+}
+
+const dayKey = (ts) => new Date(ts).toDateString();
+
+function formatDay(ts) {
+  if (dayKey(ts) === dayKey(Date.now())) return 'Aujourd’hui';
+  if (dayKey(ts) === dayKey(Date.now() - 86400000)) return 'Hier';
+  return new Date(ts).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+// Surligne sans laisser passer de HTML : chaque morceau est échappé.
+function highlight(text, query) {
+  const needle = query.trim();
+  if (!needle) return escapeHtml(text);
+  const pattern = new RegExp(needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+  let out = '';
+  let last = 0;
+  let match = pattern.exec(text);
+  while (match) {
+    out += escapeHtml(text.slice(last, match.index));
+    out += `<mark>${escapeHtml(match[0])}</mark>`;
+    last = match.index + match[0].length;
+    if (match.index === pattern.lastIndex) pattern.lastIndex += 1;
+    match = pattern.exec(text);
+  }
+  return out + escapeHtml(text.slice(last));
 }
 
 async function fillThread(conv) {
   const box = document.querySelector('#thread');
   if (!box) return;
+  const query = chatSearch.trim();
   const rows = await store.getMessages(conv);
+  threadRows = rows;
   const html = [];
+  let lastDay = '';
+  let matches = 0;
   for (const row of rows) {
     if (row.kind === 'media') {
       const record = await store.getMedia(row.mediaId);
+      const name = record?.name ?? 'Pièce jointe';
+      if (query && !name.toLowerCase().includes(query.toLowerCase())) continue;
+      if (query) matches += 1;
+      const day = dayKey(row.ts);
+      if (day !== lastDay) {
+        lastDay = day;
+        html.push(`<div class="day"><span>${formatDay(row.ts)}</span></div>`);
+      }
       html.push(`
-        <div class="bubble ${row.dir} media" data-media="${escapeHtml(row.mediaId)}" data-dir="${row.dir}">
+        <div class="bubble ${row.dir} media" data-media="${escapeHtml(row.mediaId)}" data-dir="${row.dir}" data-id="${row.id}">
           <div class="file-slot"><div class="bar"><i style="width:0%"></i></div><span class="media-state">en cours…</span></div>
           <span class="meta">${formatTime(row.ts)}${row.dir === 'out' ? ` · ${stateLabel(row.state)}` : ''}</span>
+          ${row.deleted ? '' : `<button type="button" class="bubble-menu" data-act="msg-menu" data-id="${row.id}" aria-label="Actions du message">${icon('more')}</button>`}
         </div>`);
-      if (record) updateMediaElement(row.mediaId, record);
       continue;
     }
-    const body = (await mesh?.readText(row)) ?? 'Message chiffré';
+    const view = row.deleted ? { body: 'Message supprimé', reply: null } : ((await mesh?.readMessage(row)) ?? null);
+    const body = view?.body ?? 'Message chiffré';
+    if (query && !body.toLowerCase().includes(query.toLowerCase())) continue;
+    if (query) matches += 1;
+    const day = dayKey(row.ts);
+    if (day !== lastDay) {
+      lastDay = day;
+      html.push(`<div class="day"><span>${formatDay(row.ts)}</span></div>`);
+    }
     html.push(`
-      <div class="bubble ${row.dir}" data-id="${row.id}">
-        <p>${escapeHtml(body)}</p>
+      <div class="bubble ${row.dir} ${row.deleted ? 'gone' : ''}" data-id="${row.id}">
+        ${view?.reply ? `<blockquote class="quoted"><strong>${escapeHtml(view.reply.alias ?? '')}</strong><span>${escapeHtml(view.reply.body ?? '')}</span></blockquote>` : ''}
+        <p>${row.deleted ? 'Message supprimé' : highlight(body, query)}</p>
         <span class="meta">${formatTime(row.ts)}${row.dir === 'out' ? ` · ${stateLabel(row.state)}` : ''}</span>
+        ${row.deleted ? '' : `<button type="button" class="bubble-menu" data-act="msg-menu" data-id="${row.id}" aria-label="Actions du message">${icon('more')}</button>`}
       </div>`);
   }
   // Un rendu a pu remplacer la liste pendant l'attente : on reprend l'élément vivant.
@@ -1031,13 +1248,19 @@ async function fillThread(conv) {
   if (!live) return;
   live.innerHTML = html.length
     ? html.join('')
-    : `<p class="empty">Aucun message.<br /><span class="hint">Écris le premier : il partira de téléphone en téléphone.</span></p>`;
+    : query
+      ? `<p class="empty">Aucun message ne contient « ${escapeHtml(query)} ».</p>`
+      : `<p class="empty">Aucun message.<br /><span class="hint">Écris le premier : il partira de téléphone en téléphone.</span></p>`;
   live.scrollTop = live.scrollHeight;
+  const count = document.querySelector('#search-count');
+  if (count) count.textContent = query ? `${matches} résultat${matches > 1 ? 's' : ''}` : '';
   await hydrateMedia();
 }
 
 function stateLabel(state) {
+  if (state === 'queued') return 'en attente d’un porteur';
   if (state === 'delivered') return 'remis';
+  if (state === 'read') return 'lu';
   if (state === 'received') return 'arrivé';
   if (state === 'sending') return 'envoi…';
   if (state === 'failed') return 'échec';
@@ -1084,16 +1307,17 @@ async function updateMediaElement(id, record) {
     const blob = await media.assemble(record);
     const url = URL.createObjectURL(blob);
     objectUrls.push(url);
+    const caption = `<div class="file-foot"><span class="file-name">${escapeHtml(record.name)}</span><span>${media.sizeLabel(record.size)}${record.duration ? ` · ${media.durationLabel(record.duration)}` : ''}</span></div>`;
     if (record.mime.startsWith('image/')) {
-      slot.innerHTML = `<img class="attach-img" src="${url}" alt="${escapeHtml(record.name)}" />`;
+      slot.innerHTML = `<img class="attach-img" src="${url}" alt="${escapeHtml(record.name)}" />${caption}`;
     } else if (record.mime.startsWith('video/')) {
-      slot.innerHTML = `<video class="attach-img" src="${url}" controls playsinline></video>`;
+      slot.innerHTML = `<video class="attach-img" src="${url}" controls playsinline></video>${caption}`;
     } else if (record.mime.startsWith('audio/')) {
-      slot.innerHTML = `<audio class="attach-audio" src="${url}" controls></audio>`;
+      slot.innerHTML = `<div class="voice"><span class="voice-badge">${icon('mic')}</span><audio class="attach-audio" src="${url}" controls></audio></div>${caption}`;
     } else {
       slot.innerHTML = `<a class="file-card" href="${url}" download="${escapeHtml(record.name)}">
         <div class="file-row">${icon('file')}<span>${escapeHtml(record.name)}</span></div>
-        <div class="file-foot"><span>${media.sizeLabel(record.size)}</span><span class="linkish">${icon('download')} ouvrir</span></div>
+        <div class="file-foot"><span>${media.sizeLabel(record.size)}</span><span class="linkish">${icon('backup')} ouvrir</span></div>
       </a>`;
     }
   } catch (error) {
@@ -1105,47 +1329,368 @@ function updateMediaUi(record) {
   void updateMediaElement(record.id, record);
 }
 
-async function confirmMedia(file, contact) {
+async function confirmMedia(file, contact, meta = {}) {
   const estimate = media.estimate(file.size);
   const sheet = document.querySelector('#sheet');
   if (!sheet) return;
+  const url = URL.createObjectURL(file);
+  const kind = file.type.startsWith('image/')
+    ? 'image'
+    : file.type.startsWith('audio/')
+      ? 'audio'
+      : file.type.startsWith('video/')
+        ? 'video'
+        : 'file';
+  const preview =
+    kind === 'image'
+      ? `<img class="attach-img preview" src="${url}" alt="${escapeHtml(file.name)}" />`
+      : kind === 'audio'
+        ? `<audio class="attach-audio" src="${url}" controls></audio>`
+        : kind === 'video'
+          ? `<video class="attach-img preview" src="${url}" controls playsinline></video>`
+          : '';
+  const duration = meta.duration ? ` · ${media.durationLabel(meta.duration)}` : '';
   sheet.innerHTML = `
     <form method="dialog" class="sheet-close"><button class="ghost icon" aria-label="Fermer">${icon('close')}</button></form>
-    <h2>Envoyer ce fichier</h2>
+    <h2>${meta.voice ? 'Envoyer cette note vocale' : 'Envoyer ce fichier'}</h2>
+    ${preview}
     <div class="file-card">
-      <div class="file-row">${icon(file.type.startsWith('image/') ? 'image' : 'file')}<span>${escapeHtml(file.name)}</span></div>
-      <div class="file-foot"><span>${media.sizeLabel(file.size)}</span><span>${estimate.chunks} morceaux</span></div>
+      <div class="file-row">${icon(kind === 'image' ? 'photo' : kind === 'audio' ? 'mic' : kind === 'video' ? 'camera' : 'file')}<span class="file-name">${escapeHtml(file.name)}</span></div>
+      <div class="file-foot"><span>${media.sizeLabel(file.size)}${duration}</span><span>${estimate.chunks} morceaux</span></div>
     </div>
-    <div class="warn">${icon('clock')}<p>Par Bluetooth, le transfert prend environ <strong>${estimate.label}</strong>. Les deux téléphones doivent rester à portée pendant l'envoi.</p></div>
+    ${meta.voice ? '' : `<div class="warn">${icon('clock')}<p>Par Bluetooth, le transfert prend environ <strong>${estimate.label}</strong>. Les deux téléphones doivent rester à portée pendant l’envoi.</p></div>`}
     <button id="send-media">Envoyer maintenant</button>
+    <p class="hint" id="media-msg"></p>
   `;
   sheet.showModal();
+  sheet.addEventListener('close', () => URL.revokeObjectURL(url), { once: true });
   sheet.querySelector('#send-media')?.addEventListener('click', () => {
-    sheet.close();
+    const button = sheet.querySelector('#send-media');
+    const message = sheet.querySelector('#media-msg');
+    if (button) {
+      button.disabled = true;
+      button.textContent = 'Préparation…';
+    }
     void (async () => {
       try {
-        const record = await media.createOutgoing(file, contact.peerId);
+        const record = await media.createOutgoing(file, contact.peerId, meta);
+        sheet.close();
         await mesh.sendMedia(contact, record);
+        await refreshData();
         await fillThread(contact.peerId);
+        updateNetLine();
       } catch (error) {
-        info = [`Pièce jointe refusée : ${error.message ?? error}`, ...info].slice(0, 3);
-        render();
+        const reason = `Pièce jointe refusée : ${error.message ?? error}`;
+        if (message) message.textContent = reason;
+        else info = [reason, ...info].slice(0, 3);
+        if (button) {
+          button.disabled = false;
+          button.textContent = 'Envoyer maintenant';
+        }
       }
     })();
   });
 }
 
+// --- Aides du chat -------------------------------------------------------
+function toast(text) {
+  let element = document.querySelector('#toast');
+  if (!element) {
+    element = document.createElement('div');
+    element.id = 'toast';
+    element.className = 'toast';
+    element.setAttribute('role', 'status');
+    document.body.append(element);
+  }
+  element.textContent = text;
+  element.classList.add('on');
+  window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => element.classList.remove('on'), 2600);
+}
+
+const draftKey = (conv) => `bluechat:draft:${conv}`;
+
+function storedDraft(conv) {
+  try {
+    return localStorage.getItem(draftKey(conv)) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+function saveDraft(conv, value) {
+  try {
+    if (value) localStorage.setItem(draftKey(conv), value);
+    else localStorage.removeItem(draftKey(conv));
+  } catch {
+    // Sans stockage local, le brouillon reste seulement à l'écran.
+  }
+}
+
+function netCardHtml() {
+  const reachable = peers.filter((peerId) => peerId !== self.peerId);
+  const waiting = outbox.length;
+  if (reachable.length) {
+    return `<section class="card net-card on">
+      <span class="net-icon">${icon('wifi')}</span>
+      <div class="conv-body"><strong>${reachable.length} téléphone${reachable.length > 1 ? 's' : ''} à portée</strong><small>${waiting ? `${waiting} message${waiting > 1 ? 's' : ''} en attente d’un porteur.` : 'Les messages partent directement.'}</small></div>
+    </section>`;
+  }
+  return `<section class="card net-card off">
+    <span class="net-icon">${icon('offline')}</span>
+    <div class="conv-body"><strong>Hors ligne</strong><small>${waiting ? `${waiting} message${waiting > 1 ? 's' : ''} gardé${waiting > 1 ? 's' : ''} ici. Rien n’est perdu : ils partiront dès qu’un autre téléphone passera à portée.` : 'Aucun autre téléphone à portée. Tu peux écrire : tout reste ici.'}</small></div>
+  </section>`;
+}
+
+function queueCardHtml() {
+  if (!queueItems.length) return '';
+  const rows = queueItems
+    .slice(0, 8)
+    .map((item) => {
+      const alias = contacts.find((contact) => contact.peerId === item.to)?.alias ?? shortId(item.to);
+      return `<div class="queue-row"><span class="queue-dot"></span><div class="conv-body"><strong>${escapeHtml(alias)}</strong><small>${formatTime(item.ts)} · ${stateLabel(item.state)}</small></div></div>`;
+    })
+    .join('');
+  return `<section class="card">
+    <div class="card-head"><h2>File d’attente</h2><span class="hint">${queueItems.length}</span></div>
+    ${rows}
+    <p class="hint">Ces messages restent chiffrés sur l’appareil jusqu’à leur remise.</p>
+  </section>`;
+}
+
+function requestsHtml(room) {
+  if (!room || room.owner !== self.peerId || !room.pending?.length) return '';
+  const rows = room.pending
+    .map(
+      (request) => `<div class="peer">
+        <span class="avatar">${escapeHtml(String(request.alias ?? '?').slice(0, 1).toUpperCase())}</span>
+        <div class="peer-id"><strong>${escapeHtml(request.alias)}</strong><code>${escapeHtml(shortId(request.peerId))}</code></div>
+        <div class="row-actions">
+          <button class="ghost" data-act="accept-join" data-peer="${escapeHtml(request.peerId)}">${icon('check')} Entrer</button>
+          <button class="ghost danger" data-act="refuse-join" data-peer="${escapeHtml(request.peerId)}" aria-label="Refuser">${icon('close')}</button>
+        </div>
+      </div>`,
+    )
+    .join('');
+  return `<section class="card requests">
+    <div class="card-head"><h2>Demandes d’entrée</h2><span class="hint">${room.pending.length}</span></div>
+    ${rows}
+  </section>`;
+}
+
+function updateNetLine() {
+  const line = document.querySelector('#net-line');
+  if (!line) return;
+  const room = screen.room;
+  const contact = screen.contact;
+  const conv = currentConv();
+  const online = room
+    ? room.members.some((peerId) => peers.includes(peerId))
+    : Boolean(contact && peers.includes(contact.peerId));
+  const waiting = outbox.filter((row) => row.conv === conv).length;
+  line.classList.toggle('off', !online);
+  line.innerHTML = `${icon(online ? 'wifi' : 'offline')}<span>${online ? 'À portée : les messages partent directement.' : 'Hors ligne : les messages attendent un porteur.'}${waiting ? ` ${waiting} en attente.` : ''}</span>`;
+}
+
+function showReplyBar() {
+  const bar = document.querySelector('#reply-bar');
+  if (!bar) return;
+  bar.hidden = !replyTo;
+  if (!replyTo) return;
+  const name = document.querySelector('#reply-name');
+  const text = document.querySelector('#reply-text');
+  if (name) name.textContent = replyTo.alias;
+  if (text) text.textContent = replyTo.body;
+}
+
+function senderName(row) {
+  if (row.dir === 'out') return self.alias;
+  return contacts.find((contact) => contact.peerId === row.sender)?.alias ?? 'Contact';
+}
+
+async function openMessageMenu(row) {
+  const sheet = document.querySelector('#sheet');
+  if (!sheet) return;
+  const view = row.kind === 'media' ? null : await mesh?.readMessage(row);
+  const body = row.deleted ? '' : (view?.body ?? '');
+  const label = row.kind === 'media' ? 'Pièce jointe' : body;
+  const options = [];
+  if (!row.deleted) options.push(`<button class="ghost" data-choice="reply">${icon('reply')} Répondre</button>`);
+  if (body) options.push(`<button class="ghost" data-choice="copy">${icon('copy')} Copier</button>`);
+  if (row.dir === 'out' && !row.deleted) {
+    options.push(`<button class="ghost danger" data-choice="all">${icon('trash')} Supprimer pour tous</button>`);
+  }
+  options.push(`<button class="ghost danger" data-choice="me">${icon('trash')} Supprimer pour moi</button>`);
+  sheet.innerHTML = `
+    <form method="dialog" class="sheet-close"><button class="ghost icon" aria-label="Fermer">${icon('close')}</button></form>
+    <h2>${row.dir === 'out' ? 'Ton message' : 'Message reçu'}</h2>
+    <p class="quote-line">${escapeHtml(label.slice(0, 140) || 'Message')}</p>
+    <div class="sheet-actions">${options.join('')}</div>
+  `;
+  sheet.showModal();
+  sheet.querySelectorAll('[data-choice]').forEach((element) => {
+    element.addEventListener('click', () => {
+      const choice = element.dataset.choice;
+      sheet.close();
+      void (async () => {
+        if (choice === 'reply') {
+          replyTo = { id: row.id, alias: senderName(row), body: label.slice(0, 120) };
+          showReplyBar();
+          document.querySelector('#msg')?.focus();
+          return;
+        }
+        if (choice === 'copy') {
+          try {
+            await navigator.clipboard.writeText(body);
+            toast('Message copié.');
+          } catch {
+            toast('Copie impossible dans ce navigateur.');
+          }
+          return;
+        }
+        if (choice === 'me') {
+          await store.deleteMessage(row.id);
+          threadRows = threadRows.filter((candidate) => candidate.id !== row.id);
+          await refreshData();
+          await fillThread(currentConv());
+          updateNetLine();
+          toast('Message supprimé pour toi.');
+          return;
+        }
+        if (choice === 'all') {
+          try {
+            await mesh.deleteForAll(screen.contact ?? null, row);
+            await refreshData();
+            await fillThread(currentConv());
+            updateNetLine();
+            toast('Message supprimé pour tous.');
+          } catch (error) {
+            toast(`Suppression impossible : ${error.message ?? error}`);
+          }
+        }
+      })();
+    });
+  });
+}
+
+function openAttach() {
+  if (!screen.contact) {
+    toast('Les pièces jointes passent par une discussion privée.');
+    return;
+  }
+  const sheet = document.querySelector('#sheet');
+  if (!sheet) return;
+  sheet.innerHTML = `
+    <form method="dialog" class="sheet-close"><button class="ghost icon" aria-label="Fermer">${icon('close')}</button></form>
+    <h2>Joindre</h2>
+    <div class="attach-grid">
+      <button class="ghost" data-pick="photo">${icon('photo')}<span>Photo</span></button>
+      <button class="ghost" data-pick="camera">${icon('camera')}<span>Caméra</span></button>
+      <button class="ghost" data-pick="file">${icon('file')}<span>Fichier</span></button>
+    </div>
+    <p class="hint">Choisis d’abord : tu vois un aperçu avant l’envoi. Le fichier est chiffré ici.</p>
+  `;
+  sheet.showModal();
+  sheet.querySelectorAll('[data-pick]').forEach((element) => {
+    element.addEventListener('click', () => {
+      const pick = element.dataset.pick;
+      sheet.close();
+      if (pick === 'camera') {
+        document.querySelector('#camera')?.click();
+        return;
+      }
+      const input = document.querySelector('#file');
+      if (!input) return;
+      input.accept = pick === 'photo' ? 'image/*' : '';
+      input.click();
+    });
+  });
+}
+
+const clockLabel = (seconds) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+
+async function startRecording() {
+  if (recorder) return;
+  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder !== 'function') {
+    toast('Ce navigateur ne sait pas enregistrer une note vocale.');
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const chunks = [];
+    const rec = new MediaRecorder(stream);
+    recorder = { rec, stream, chunks, started: Date.now(), cancelled: false };
+    rec.ondataavailable = (event) => {
+      if (event.data && event.data.size) chunks.push(event.data);
+    };
+    rec.onstop = () => void stopRecording();
+    rec.start();
+    const bar = document.querySelector('#rec-bar');
+    const composer = document.querySelector('#composer');
+    if (bar) bar.hidden = false;
+    if (composer) composer.classList.add('recording');
+    recTimer = window.setInterval(() => {
+      const element = document.querySelector('#rec-time');
+      if (element && recorder) element.textContent = clockLabel(Math.round((Date.now() - recorder.started) / 1000));
+    }, 500);
+  } catch (error) {
+    toast(`Micro indisponible : ${error.message ?? error}`);
+  }
+}
+
+async function stopRecording() {
+  const current = recorder;
+  if (!current) return;
+  recorder = null;
+  if (recTimer !== undefined) window.clearInterval(recTimer);
+  recTimer = undefined;
+  const bar = document.querySelector('#rec-bar');
+  const composer = document.querySelector('#composer');
+  if (bar) bar.hidden = true;
+  if (composer) composer.classList.remove('recording');
+  current.stream.getTracks().forEach((track) => track.stop());
+  if (current.cancelled) return;
+  const duration = Math.max(1, Math.round((Date.now() - current.started) / 1000));
+  if (!current.chunks.length) {
+    toast('Note vocale vide : rien n’a été envoyé.');
+    return;
+  }
+  const type = current.rec.mimeType || 'audio/webm';
+  const extension = type.includes('ogg') ? 'ogg' : type.includes('mp4') ? 'm4a' : 'webm';
+  const stamp = new Date().toISOString().slice(11, 19).replace(/:/g, '');
+  const file = new File(current.chunks, `note-vocale-${stamp}.${extension}`, { type });
+  const contact = screen.contact;
+  if (!contact) {
+    toast('Les notes vocales passent par une discussion privée.');
+    return;
+  }
+  await confirmMedia(file, contact, { duration, voice: true });
+}
+
+function cancelRecording() {
+  if (!recorder) return;
+  recorder.cancelled = true;
+  try {
+    recorder.rec.stop();
+  } catch {
+    void stopRecording();
+  }
+}
+
 const VISIBILITY = {
   visible: {
     label: 'Visible',
+    icon: 'visibility',
     hint: 'Ton pseudo part avec tes invitations et tes salons. Tes contacts te reconnaissent.',
   },
   invisible: {
     label: 'Invisible',
+    icon: 'visibilityOff',
     hint: 'Les liens et les salons portent le nom « Contact Bluechat ». Tu restes joignable, sans donner ton pseudo.',
   },
   anonyme: {
     label: 'Anonyme',
+    icon: 'profile',
     hint: 'Un nom neutre dérivé de ton identifiant te remplace : Anonyme XXXX. Tu changes de nom sans changer d’identité.',
   },
 };
@@ -1178,6 +1723,7 @@ function renderSettings() {
             .map(
               ([value, entry]) => `
             <label class="choice"><input type="radio" name="visibility" value="${value}" ${value === mode ? 'checked' : ''} />
+              <span class="choice-icon">${icon(entry.icon)}</span>
               <span><strong>${entry.label}</strong><small>${entry.hint}</small></span>
             </label>`,
             )
@@ -1196,7 +1742,7 @@ function renderSettings() {
 
       <section class="card">
         <div class="card-head"><h2>Sécurité</h2></div>
-        <button class="ghost" data-act="change-code">${icon('key')} Changer le code d’accès</button>
+        <button class="ghost" data-act="change-code">${icon('lock')} Changer le code d’accès</button>
         <button class="ghost" data-act="passkey">${icon('shield')} ${settings.passkey ? 'Empreinte activée' : 'Ajouter l’empreinte du téléphone'}</button>
         ${settings.passkey ? '<button class="ghost" data-act="drop-passkey">Retirer l’empreinte</button>' : ''}
         <button class="ghost" data-act="lock">${icon('lock')} Verrouiller maintenant</button>
@@ -1206,8 +1752,8 @@ function renderSettings() {
       <section class="card">
         <div class="card-head"><h2>Sauvegarde</h2></div>
         <p class="hint" id="backup-state">${settings.backup ? 'Un fichier de secours a déjà été créé. Tu peux en refaire un à tout moment.' : 'Aucune sauvegarde : si tu effaces les données, ton identité est perdue.'}</p>
-        <button class="ghost" data-act="backup-now">${icon('key')} Créer un fichier de secours</button>
-        <button class="ghost" data-act="restore-now">${icon('download')} Restaurer une sauvegarde</button>
+        <button class="ghost" data-act="backup-now">${icon('backup')} Créer un fichier de secours</button>
+        <button class="ghost" data-act="restore-now">${icon('restore')} Restaurer une sauvegarde</button>
       </section>
 
       <section class="card">
@@ -1575,7 +2121,7 @@ function renderProfileEdit() {
         <div class="avatar-picker">
           <div id="avatar-preview">${avatarHtml(self, 'xl')}</div>
           <div class="stack">
-            <label class="ghost-label" for="photo">${icon('image')} Changer la photo</label>
+            <label class="ghost-label" for="photo">${icon('photo')} Changer la photo</label>
             <input id="photo" type="file" accept="image/*" hidden />
             <p class="hint">Recadrée en carré et réduite. Elle reste dans ce téléphone.</p>
           </div>

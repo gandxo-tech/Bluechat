@@ -78,6 +78,8 @@ export async function getMessages(conv) {
 
 export const getMessage = (id) => run('messages', 'readonly', (store) => store.get(id));
 
+export const deleteMessage = (id) => run('messages', 'readwrite', (store) => store.delete(id));
+
 export async function listAllMessages() {
   return run('messages', 'readonly', (store) => store.getAll());
 }

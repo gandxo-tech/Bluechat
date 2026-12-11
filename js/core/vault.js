@@ -1,8 +1,8 @@
 // Coffre local : un code à 6 chiffres dérive une clé (PBKDF2) qui n'existe
 // qu'en mémoire après déverrouillage. Elle protège les clés de fichiers et sert
 // de verrou d'affichage : sans elle, l'historique n'est pas déchiffré.
-import { b64u, fromB64u, hkdfBytes, textOf, utf8 } from './crypto.js?v=8';
-import * as store from './store.js?v=8';
+import { b64u, fromB64u, hkdfBytes, textOf, utf8 } from './crypto.js?v=11';
+import * as store from './store.js?v=11';
 
 const ITERATIONS = 600000;
 const PHRASE_ITERATIONS = 300000;

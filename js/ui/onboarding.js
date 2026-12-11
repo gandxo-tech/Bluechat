@@ -1,4 +1,4 @@
-import { icon } from './icons.js?v=8';
+import { icon } from './icons.js?v=11';
 
 // Trois slides, au premier lancement, avant toute identité.
 // Chaque illustration est une scène dessinée dans le code, aux couleurs du projet.
@@ -118,7 +118,7 @@ export function renderOnboarding(host, done) {
         </div>
         <div class="slide-actions">
           ${index > 0 ? `<button class="ghost" data-slide="prev">${icon('back')} Retour</button>` : '<span></span>'}
-          <button class="next" data-slide="next">${last ? 'Créer mon pseudo' : 'Suivant'}</button>
+          <button class="next" data-slide="next">${last ? 'Créer mon pseudo' : `Suivant ${icon('next')}`}</button>
         </div>
       </main>
     `;

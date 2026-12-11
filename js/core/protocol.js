@@ -1,4 +1,4 @@
-import { hexOf, randomBytes, textOf, utf8 } from './crypto.js?v=8';
+import { hexOf, randomBytes, textOf, utf8 } from './crypto.js?v=11';
 
 // Enveloppe relayée telle quelle par le mesh. Le contenu chiffré est dans `p` ;
 // l'en-tête ne transporte que le routage (destinataire, TTL, identifiant), jamais le texte.
@@ -9,7 +9,7 @@ export const MAX_PAYLOAD_BYTES = 2048;
 // `join` est signé mais non chiffré : il ne transporte que des clés publiques,
 // ce qui permet d'accueillir un inconnu dans un salon sans le connaître d'avance.
 export const ENVELOPE_TYPES = ['msg', 'ack', 'join'];
-export const PAYLOAD_KINDS = ['text', 'ack', 'media', 'media-chunk', 'room', 'join'];
+export const PAYLOAD_KINDS = ['text', 'ack', 'media', 'media-chunk', 'room', 'join', 'delete', 'read'];
 
 export const newId = () => hexOf(randomBytes(8));
 

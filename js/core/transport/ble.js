@@ -1,4 +1,4 @@
-import { isEnvelope } from '../protocol.js?v=8';
+import { isEnvelope } from '../protocol.js?v=11';
 
 // Le Bluetooth n'existe pas dans un navigateur (pas d'émission périphérique, pas de relayage).
 // L'application encapsulée sur Android expose le plugin natif `BleMesh` sous window.Capacitor ;

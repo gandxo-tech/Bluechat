@@ -1,0 +1,70 @@
+name: APK Android
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Construire l'APK release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+
+      - name: Installer Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Installer Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.50.3'
+          cache: true
+
+      - name: Dépendances
+        working-directory: flutter
+        run: flutter pub get
+
+      - name: Analyse
+        working-directory: flutter
+        run: flutter analyze --no-fatal-infos
+
+      - name: Construire l'APK
+        working-directory: flutter
+        run: flutter build apk --release --build-name=1.0.0 --build-number=${GITHUB_RUN_NUMBER}
+
+      - name: Préparer le fichier
+        run: |
+          mkdir -p dist
+          cp flutter/build/app/outputs/flutter-apk/app-release.apk dist/bluechat.apk
+          ls -lh dist/bluechat.apk
+
+      - name: Garder l'APK en artefact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bluechat-apk
+          path: dist/bluechat.apk
+          if-no-files-found: error
+
+      - name: Publier dans la release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-latest
+          name: Bluechat APK (dernière version)
+          body: |
+            APK release construit automatiquement depuis le commit ${{ github.sha }}.
+
+            Installation : transfère `bluechat.apk` sur le téléphone, puis
+            `adb install -r bluechat.apk`.
+          files: dist/bluechat.apk
+          make_latest: true
+          overwrite_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

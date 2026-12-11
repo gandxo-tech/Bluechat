@@ -38,19 +38,32 @@ jobs:
 
       - name: Tests
         working-directory: flutter
-        run: flutter test
+        run: |
+          set +e
+          flutter test 2>&1 | tee /tmp/bluechat-test.log
+          code=${PIPESTATUS[0]}
+          if [ "$code" -ne 0 ]; then
+            grep -E "^[0-9]{2}:[0-9]{2} .*(\[E\]|Some tests failed)|Expected:|Actual:|EXCEPTION|The test description was" /tmp/bluechat-test.log | head -40 | while IFS= read -r line; do echo "::error::$line"; done
+            exit "$code"
+          fi
 
       # path_provider_android utilise un module natif : le NDK et CMake
       # doivent être présents avant que Gradle ne tente de les installer.
       - name: Installer le NDK et CMake
         run: |
+          set -u
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           if [ ! -x "$SDKMANAGER" ]; then
-            SDKMANAGER=$(find "$ANDROID_HOME" -name sdkmanager -type f | head -1)
+            SDKMANAGER=$(find "$ANDROID_HOME" -name sdkmanager -type f 2>/dev/null | head -1)
           fi
-          yes | "$SDKMANAGER" --licenses > /dev/null || true
-          "$SDKMANAGER" --install "ndk;28.2.13676358" "cmake;3.22.1" > /dev/null
-          ls "$ANDROID_HOME/ndk"
+          if [ -n "${SDKMANAGER:-}" ] && [ -x "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+            "$SDKMANAGER" --install "ndk;28.2.13676358" "cmake;3.22.1" > /dev/null 2>&1 || true
+          else
+            echo "sdkmanager introuvable, Gradle installera ce qui manque"
+          fi
+          ls "$ANDROID_HOME/ndk" 2>/dev/null || true
+          echo "NDK/CMake : étape non bloquante"
 
       - name: Construire l'APK
         working-directory: flutter

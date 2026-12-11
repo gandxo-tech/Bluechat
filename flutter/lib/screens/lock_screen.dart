@@ -395,7 +395,7 @@ class _CodeSetupScreenState extends State<CodeSetupScreen> {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  'Le code est enregistré sous forme d\'empreinte : l\'app ne connaît pas les chiffres eux-mêmes.',
+                  'Le code est enregistré sous forme brouillée : l\'app ne garde pas les chiffres eux-mêmes.',
                   style: TextStyle(fontSize: 11.5, color: Bc.muted, height: 1.5),
                 ),
               ],

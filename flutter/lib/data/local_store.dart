@@ -150,6 +150,14 @@ class LocalStore {
     _ready = false;
   }
 
+  /// Dossier des pièces jointes (photos, fichiers, notes vocales).
+  Future<String> attachmentsDir() async {
+    await init();
+    final Directory dir = Directory('${_documents.path}/files');
+    await dir.create(recursive: true);
+    return dir.path;
+  }
+
   /// Copie la photo choisie dans le dossier privé de l'app et renvoie son chemin.
   Future<String> keepPhoto(List<int> bytes, String extension) async {
     await init();

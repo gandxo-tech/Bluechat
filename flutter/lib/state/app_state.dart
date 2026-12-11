@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart' as hashing;
@@ -9,6 +11,35 @@ import '../data/local_store.dart';
 import '../data/models.dart';
 import '../nearby/mesh.dart';
 import '../nearby/nearby_transport.dart';
+
+class _IncomingTransfer {
+  _IncomingTransfer({
+    required this.id,
+    required this.partPath,
+    required this.total,
+    required this.name,
+    required this.kind,
+    required this.size,
+    required this.durationMs,
+    required this.roomId,
+    required this.msgId,
+    required this.contactId,
+    required this.endpointId,
+  });
+
+  final String id;
+  final String partPath;
+  final int total;
+  final String name;
+  final MessageKind kind;
+  final int size;
+  final int durationMs;
+  final String? roomId;
+  final String msgId;
+  final String contactId;
+  final String endpointId;
+  int received = 0;
+}
 
 /// État de l'application et protocole de bout en bout.
 ///
@@ -21,6 +52,8 @@ class AppState extends ChangeNotifier {
     mesh.addListener(_onMesh);
   }
 
+  static const int chunkSize = 24 * 1024;
+
   final LocalStore store;
   late final MeshController mesh;
 
@@ -28,6 +61,7 @@ class AppState extends ChangeNotifier {
   BcVisibility visibility = BcVisibility.visible;
   List<ChatMessage> messages = <ChatMessage>[];
   Map<String, NearbyContact> contacts = <String, NearbyContact>{};
+  List<Room> rooms = <Room>[];
   List<BackupEntry> backups = <BackupEntry>[];
   bool busy = false;
 
@@ -39,13 +73,34 @@ class AppState extends ChangeNotifier {
 
   Uint8List? _publicKey;
   SimpleKeyPair? _identity;
+  Uint8List? _identitySeed;
+
   final Map<String, String> _endpointContacts = <String, String>{};
   final Map<String, SecretKey> _sessionKeys = <String, SecretKey>{};
+  final Map<String, _IncomingTransfer> _incoming = <String, _IncomingTransfer>{};
+  final Map<String, Completer<bool>> _chunkWaiters = <String, Completer<bool>>{};
+  final Set<String> _activeTransfers = <String>{};
 
   bool get hasCode => _hash != null;
   bool get hasProfile => profile != null;
 
-  /// Empreinte courte de mon identité, montrée au diagnostic.
+  /// Nom montré aux autres appareils, selon la visibilité choisie.
+  String get displayName {
+    switch (visibility) {
+      case BcVisibility.visible:
+        final String pseudo = profile?.pseudo.trim() ?? '';
+        return pseudo.isEmpty ? 'Bluechat' : pseudo;
+      case BcVisibility.invisible:
+        return 'Contact Bluechat';
+      case BcVisibility.anonymous:
+        final String? tag = myFingerprint;
+        return 'Anonyme ${tag == null ? '0000' : tag.substring(0, 4)}';
+    }
+  }
+
+  /// Nom propre utilisé dans la liste des membres.
+  String get selfMemberName => displayName;
+
   String? get myFingerprint {
     final Uint8List? pub = _publicKey;
     if (pub == null) return null;
@@ -65,14 +120,14 @@ class AppState extends ChangeNotifier {
       _salt = lock?['salt'] as String?;
       _hash = lock?['hash'] as String?;
       final List<dynamic> rows = (snapshot['messages'] as List<dynamic>?) ?? <dynamic>[];
-      messages = rows
-          .map((dynamic row) => ChatMessage.fromJson(row as Map<String, dynamic>))
-          .toList();
+      messages = rows.map((dynamic row) => ChatMessage.fromJson(row as Map<String, dynamic>)).toList();
       final List<dynamic> people = (snapshot['contacts'] as List<dynamic>?) ?? <dynamic>[];
       contacts = <String, NearbyContact>{
         for (final dynamic row in people)
           (row as Map<String, dynamic>)['id'] as String: NearbyContact.fromJson(row),
       };
+      final List<dynamic> salons = (snapshot['rooms'] as List<dynamic>?) ?? <dynamic>[];
+      rooms = salons.map((dynamic row) => Room.fromJson(row as Map<String, dynamic>)).toList();
       final Map<String, dynamic>? identity = snapshot['identity'] as Map<String, dynamic>?;
       if (identity?['seed'] is String) {
         await _restoreIdentity(base64Decode(identity!['seed'] as String));
@@ -83,21 +138,17 @@ class AppState extends ChangeNotifier {
   }
 
   Map<String, dynamic> _snapshot() => <String, dynamic>{
-    'v': 2,
+    'v': 3,
     'profile': profile?.toJson(),
     'visibility': visibility.id,
     'lock': hasCode ? <String, dynamic>{'salt': _salt, 'hash': _hash} : null,
     'messages': messages.map((ChatMessage item) => item.toJson()).toList(),
     'contacts': contacts.values.map((NearbyContact item) => item.toJson()).toList(),
+    'rooms': rooms.map((Room item) => item.toJson()).toList(),
     'identity': _identity == null
         ? null
-        : <String, dynamic>{
-            'seed': base64Encode(_identitySeed!),
-            'pub': base64Encode(_publicKey!),
-          },
+        : <String, dynamic>{'seed': base64Encode(_identitySeed!), 'pub': base64Encode(_publicKey!)},
   };
-
-  Uint8List? _identitySeed;
 
   Future<void> _persist() async {
     await store.writeSnapshot(_snapshot());
@@ -105,7 +156,7 @@ class AppState extends ChangeNotifier {
   }
 
   // ---------------------------------------------------------------------------
-  // Profil et code d'accès
+  // Profil, visibilité et code d'accès
   // ---------------------------------------------------------------------------
 
   Future<void> saveProfile(Profile next) async {
@@ -116,13 +167,10 @@ class AppState extends ChangeNotifier {
   Future<void> setVisibility(BcVisibility value) async {
     visibility = value;
     await _persist();
+    if (mesh.advertising) await mesh.start();
   }
 
-  Future<void> createProfile({
-    required String pseudo,
-    required String bio,
-    String? photoPath,
-  }) async {
+  Future<void> createProfile({required String pseudo, required String bio, String? photoPath}) async {
     profile = Profile(
       pseudo: pseudo.trim(),
       bio: bio.trim(),
@@ -172,8 +220,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> _ensureIdentity() async {
     if (_identity != null) return;
-    final X25519 algorithm = X25519();
-    final SimpleKeyPair pair = await algorithm.newKeyPair();
+    final SimpleKeyPair pair = await X25519().newKeyPair();
     final List<int> seed = await pair.extractPrivateKeyBytes();
     await _restoreIdentity(Uint8List.fromList(seed));
   }
@@ -207,8 +254,7 @@ class AppState extends ChangeNotifier {
     return derived;
   }
 
-  /// Donnée associée stable des deux côtés : les deux identifiants de contact,
-  /// triés. Chaque appareil calcule le même texte.
+  /// Donnée associée stable des deux côtés : les deux identifiants triés.
   List<int> _aadFor(String contactId) {
     final List<String> ids = <String>[contactId, contactIdFor(_publicKey!)];
     ids.sort();
@@ -278,7 +324,7 @@ class AppState extends ChangeNotifier {
     final String hello = jsonEncode(<String, dynamic>{
       'v': 1,
       'k': 'hello',
-      'name': profile?.pseudo ?? 'Bluechat',
+      'name': displayName,
       'pub': base64Encode(_publicKey!),
       'reply': reply,
     });
@@ -315,6 +361,24 @@ class AppState extends ChangeNotifier {
         await _handleIncomingText(endpointId, contactId, inner);
       case 'ack':
         await _handleAck(inner);
+      case 'delete':
+        await _handleDelete(inner);
+      case 'roomInvite':
+        await _handleRoomInvite(contactId, inner);
+      case 'roomRequest':
+        await _handleRoomRequest(contactId, inner);
+      case 'roomState':
+        await _handleRoomState(inner);
+      case 'roomDenied':
+        await _handleRoomDenied(inner);
+      case 'fileStart':
+        await _handleFileStart(endpointId, contactId, inner);
+      case 'fileChunk':
+        await _handleFileChunk(contactId, inner);
+      case 'fileAck':
+        _completeChunkWaiter(inner);
+      case 'fileDone':
+        await _handleFileDone(inner);
       default:
         wireNotice = 'Type de message inconnu : ${inner['t']}';
         notifyListeners();
@@ -362,6 +426,139 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ---------------------------------------------------------------------------
+  // Messages : envoi, réception, états
+  // ---------------------------------------------------------------------------
+
+  List<MeshEndpoint> _recipientsFor(ChatMessage message) {
+    if (message.roomId != null) {
+      final Room? room = roomById(message.roomId!);
+      if (room == null) return <MeshEndpoint>[];
+      final List<MeshEndpoint> list = <MeshEndpoint>[];
+      for (final String memberId in room.members) {
+        final MeshEndpoint? endpoint = mesh.endpointForContact(memberId);
+        if (endpoint != null) list.add(endpoint);
+      }
+      return list;
+    }
+    final List<MeshEndpoint> connected = mesh.connectedEndpoints
+        .where((MeshEndpoint endpoint) => endpoint.contactId != null)
+        .toList();
+    return connected.isEmpty ? <MeshEndpoint>[] : <MeshEndpoint>[connected.first];
+  }
+
+  bool _appliesTo(ChatMessage message, String contactId) {
+    if (message.roomId == null) return true;
+    final Room? room = roomById(message.roomId!);
+    return room != null && room.members.contains(contactId);
+  }
+
+  Future<void> sendText(String text, {String? roomId, String? replyToId}) async {
+    final String clean = text.trim();
+    if (clean.isEmpty) return;
+    final ChatMessage? quoted = replyToId == null
+        ? null
+        : messages.where((ChatMessage item) => item.id == replyToId).firstOrNull;
+    final ChatMessage message = ChatMessage(
+      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      text: clean,
+      at: DateTime.now(),
+      outgoing: true,
+      roomId: roomId,
+      replyToId: quoted?.id,
+      replyText: quoted == null ? null : (quoted.text.isEmpty ? quoted.kindLabel : quoted.text),
+      replyName: quoted?.outgoing == true ? 'Moi' : contactName(quoted?.contactId),
+    );
+    messages = <ChatMessage>[...messages, message];
+    await _persist();
+    await _dispatch(message);
+  }
+
+  Future<void> sendAttachment({
+    required String path,
+    required String name,
+    required int size,
+    required MessageKind kind,
+    int durationMs = 0,
+  }) async {
+    final ChatMessage message = ChatMessage(
+      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      text: '',
+      at: DateTime.now(),
+      outgoing: true,
+      kind: kind,
+      filePath: path,
+      fileName: name,
+      fileSize: size,
+      durationMs: durationMs,
+      transferTotal: size == 0 ? 1 : (size / chunkSize).ceil(),
+    );
+    messages = <ChatMessage>[...messages, message];
+    await _persist();
+    await _dispatch(message);
+  }
+
+  Future<void> _dispatch(ChatMessage message) async {
+    final List<MeshEndpoint> recipients = _recipientsFor(message);
+    for (final MeshEndpoint endpoint in recipients) {
+      final String? contactId = endpoint.contactId;
+      if (contactId == null) continue;
+      await _deliver(message, endpoint.id, contactId);
+    }
+  }
+
+  Future<void> _deliver(ChatMessage message, String endpointId, String contactId) async {
+    if (message.kind == MessageKind.text) {
+      final String sealed = await _seal(contactId, <String, dynamic>{
+        't': 'msg',
+        'id': message.id,
+        'text': message.text,
+        'at': message.at.millisecondsSinceEpoch,
+        'room': message.roomId,
+        'reply': message.replyToId,
+        'replyText': message.replyText,
+        'replyName': message.replyName,
+      });
+      final bool sent = await mesh.sendTo(endpointId, Uint8List.fromList(utf8.encode(sealed)));
+      if (sent) {
+        // L'accusé peut revenir avant la fin de l'envoi : ne jamais reculer d'état.
+        await _updateMessage(
+          message.id,
+          (ChatMessage item) => item.copyWith(
+            state: item.state.index < MessageState.sent.index
+                ? MessageState.sent
+                : item.state,
+            contactId: item.contactId ?? contactId,
+          ),
+        );
+      }
+      return;
+    }
+    await _startTransfer(message, endpointId, contactId);
+  }
+
+  Future<void> _updateMessage(String id, ChatMessage Function(ChatMessage) update) async {
+    final int index = messages.indexWhere((ChatMessage item) => item.id == id);
+    if (index < 0) return;
+    messages = List<ChatMessage>.from(messages)..[index] = update(messages[index]);
+    await _persist();
+  }
+
+  /// Fait avancer l'état d'un message sans jamais reculer (envoyé, remis, lu).
+  Future<void> _advanceState(String messageId, MessageState next) async {
+    final int index = messages.indexWhere((ChatMessage item) => item.id == messageId);
+    if (index < 0) return;
+    if (next.index <= messages[index].state.index) return;
+    messages = List<ChatMessage>.from(messages)
+      ..[index] = messages[index].copyWith(state: next);
+    await _persist();
+  }
+
+  String? contactName(String? contactId) {
+    if (contactId == null) return null;
+    return contacts[contactId]?.name;
+  }
+
   Future<void> _handleIncomingText(
     String endpointId,
     String contactId,
@@ -370,6 +567,11 @@ class AppState extends ChangeNotifier {
     final String? id = inner['id'] as String?;
     final String? text = inner['text'] as String?;
     if (id == null || text == null || text.trim().isEmpty) return;
+
+    final String? roomId = inner['room'] as String?;
+    if (roomId != null) {
+      await _ensureRoomFromWire(roomId, inner, contactId);
+    }
 
     final bool known = messages.any((ChatMessage item) => item.id == id);
     if (!known) {
@@ -384,6 +586,10 @@ class AppState extends ChangeNotifier {
           outgoing: false,
           state: MessageState.delivered,
           contactId: contactId,
+          roomId: roomId,
+          replyToId: inner['reply'] as String?,
+          replyText: inner['replyText'] as String?,
+          replyName: inner['replyName'] as String?,
         ),
       ];
       await _persist();
@@ -394,29 +600,22 @@ class AppState extends ChangeNotifier {
   Future<void> _handleAck(Map<String, dynamic> inner) async {
     final String? id = inner['id'] as String?;
     if (id == null) return;
-    final MessageState next = MessageState.fromId(inner['s'] as String?);
     final int index = messages.indexWhere((ChatMessage item) => item.id == id);
-    if (index < 0) return;
-    if (!messages[index].outgoing) return;
-    await _advanceState(id, next);
+    if (index < 0 || !messages[index].outgoing) return;
+    await _advanceState(id, MessageState.fromId(inner['s'] as String?));
   }
 
-  /// Fait avancer l'état d'un message sans jamais reculer (envoyé, remis, lu).
-  Future<void> _advanceState(String messageId, MessageState next) async {
-    final int index = messages.indexWhere((ChatMessage item) => item.id == messageId);
+  Future<void> _handleDelete(Map<String, dynamic> inner) async {
+    final String? id = inner['id'] as String?;
+    if (id == null) return;
+    final int index = messages.indexWhere((ChatMessage item) => item.id == id);
     if (index < 0) return;
-    final ChatMessage message = messages[index];
-    if (next.index <= message.state.index) return;
-    messages = List<ChatMessage>.from(messages)..[index] = message.copyWith(state: next);
+    messages = List<ChatMessage>.from(messages)
+      ..[index] = messages[index].copyWith(deleted: true, filePath: null);
     await _persist();
   }
 
-  Future<void> _sendAck(
-    String endpointId,
-    String contactId,
-    String messageId,
-    MessageState state,
-  ) async {
+  Future<void> _sendAck(String endpointId, String contactId, String messageId, MessageState state) async {
     final String sealed = await _seal(contactId, <String, dynamic>{
       't': 'ack',
       'id': messageId,
@@ -425,78 +624,33 @@ class AppState extends ChangeNotifier {
     await mesh.sendTo(endpointId, Uint8List.fromList(utf8.encode(sealed)));
   }
 
-  // ---------------------------------------------------------------------------
-  // Messages
-  // ---------------------------------------------------------------------------
-
-  Future<void> sendText(String text) async {
-    final String clean = text.trim();
-    if (clean.isEmpty) return;
-    final ChatMessage message = ChatMessage(
-      id: DateTime.now().microsecondsSinceEpoch.toString(),
-      text: clean,
-      at: DateTime.now(),
-      outgoing: true,
-    );
-    messages = <ChatMessage>[...messages, message];
-    await _persist();
-    await _deliverPending();
-  }
-
-  /// Envoie la file d'attente au premier contact connecté.
-  Future<void> _deliverPending() async {
-    final MeshEndpoint? endpoint = mesh.connectedEndpoints.isEmpty
-        ? null
-        : mesh.connectedEndpoints.first;
-    if (endpoint == null) return;
-    final String? contactId = _endpointContacts[endpoint.id];
-    if (contactId == null) return;
-    await flushQueue(endpoint.id);
-  }
-
   Future<void> flushQueue(String endpointId) async {
     final String? contactId = _endpointContacts[endpointId];
     if (contactId == null) return;
     final List<ChatMessage> queue = messages
-        .where((ChatMessage item) => item.outgoing && item.state == MessageState.queued)
+        .where((ChatMessage item) =>
+            item.state == MessageState.queued && _appliesTo(item, contactId))
         .toList();
     for (final ChatMessage message in queue) {
-      final String sealed = await _seal(contactId, <String, dynamic>{
-        't': 'msg',
-        'id': message.id,
-        'text': message.text,
-        'at': message.at.millisecondsSinceEpoch,
-      });
-      final bool sent = await mesh.sendTo(
-        endpointId,
-        Uint8List.fromList(utf8.encode(sealed)),
-      );
-      if (!sent) break;
-      final int index = messages.indexWhere((ChatMessage item) => item.id == message.id);
-      if (index < 0) continue;
-      final ChatMessage current = messages[index];
-      if (current.contactId != contactId) {
-        messages = List<ChatMessage>.from(messages)
-          ..[index] = current.copyWith(contactId: contactId);
-        await _persist();
-      }
-      // Un accusé a pu arriver avant cette écriture : on ne recule jamais.
-      await _advanceState(message.id, MessageState.sent);
+      await _deliver(message, endpointId, contactId);
     }
   }
 
   /// Marque les messages reçus comme lus et prévient l'expéditeur.
-  Future<void> markConversationRead() async {
+  Future<void> markConversationRead({String? roomId}) async {
     final List<ChatMessage> unread = messages
-        .where((ChatMessage item) => !item.outgoing && item.state != MessageState.read)
+        .where((ChatMessage item) =>
+            !item.outgoing &&
+            item.roomId == roomId &&
+            item.state != MessageState.read)
         .toList();
     if (unread.isEmpty) return;
     messages = messages
-        .map(
-          (ChatMessage item) => !item.outgoing && item.state != MessageState.read
-              ? item.copyWith(state: MessageState.read)
-              : item,
-        )
+        .map((ChatMessage item) => !item.outgoing &&
+                item.roomId == roomId &&
+                item.state != MessageState.read
+            ? item.copyWith(state: MessageState.read)
+            : item)
         .toList();
     await _persist();
     for (final ChatMessage message in unread) {
@@ -505,6 +659,527 @@ class AppState extends ChangeNotifier {
       final MeshEndpoint? endpoint = mesh.endpointForContact(contactId);
       if (endpoint == null) continue;
       await _sendAck(endpoint.id, contactId, message.id, MessageState.read);
+    }
+  }
+
+  Future<void> deleteForMe(String messageId) async {
+    messages = messages.where((ChatMessage item) => item.id != messageId).toList();
+    await _persist();
+  }
+
+  Future<void> deleteForAll(String messageId) async {
+    final ChatMessage? message =
+        messages.where((ChatMessage item) => item.id == messageId).firstOrNull;
+    if (message == null || !message.outgoing) return;
+    messages = messages
+        .map((ChatMessage item) =>
+            item.id == messageId ? item.copyWith(deleted: true, filePath: null) : item)
+        .toList();
+    await _persist();
+    final Iterable<MeshEndpoint> targets = message.roomId == null
+        ? mesh.connectedEndpoints
+        : _recipientsFor(message);
+    for (final MeshEndpoint endpoint in targets) {
+      final String? contactId = endpoint.contactId;
+      if (contactId == null) continue;
+      final String sealed = await _seal(contactId, <String, dynamic>{
+        't': 'delete',
+        'id': messageId,
+        'room': message.roomId,
+      });
+      await mesh.sendTo(endpoint.id, Uint8List.fromList(utf8.encode(sealed)));
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Salons
+  // ---------------------------------------------------------------------------
+
+  Room? roomById(String id) =>
+      rooms.where((Room room) => room.id == id).firstOrNull;
+
+  List<Room> get activeRooms =>
+      rooms.where((Room room) => room.status == RoomStatus.active).toList();
+
+  List<Room> get invitations =>
+      rooms.where((Room room) => room.status == RoomStatus.invited).toList();
+
+  Future<void> _saveRoom(Room room) async {
+    final int index = rooms.indexWhere((Room item) => item.id == room.id);
+    if (index < 0) {
+      rooms = <Room>[...rooms, room];
+    } else {
+      rooms = List<Room>.from(rooms)..[index] = room;
+    }
+    await _persist();
+  }
+
+  Future<Room> createRoom(String name, List<String> contactIds) async {
+    final DateTime now = DateTime.now();
+    final Room room = Room(
+      id: 'room-${now.microsecondsSinceEpoch}',
+      name: name.trim().isEmpty ? 'Salon' : name.trim(),
+      ownerId: 'me',
+      members: List<String>.from(contactIds),
+      memberNames: <String, String>{
+        for (final String id in contactIds)
+          if (contacts[id] != null) id: contacts[id]!.name,
+      },
+      createdAt: now,
+    );
+    await _saveRoom(room);
+    for (final String contactId in contactIds) {
+      await _sendRoomInvite(room, contactId);
+    }
+    return room;
+  }
+
+  Future<void> _sendRoomInvite(Room room, String contactId) async {
+    final MeshEndpoint? endpoint = mesh.endpointForContact(contactId);
+    if (endpoint == null) return;
+    final String sealed = await _seal(contactId, <String, dynamic>{
+      't': 'roomInvite',
+      'roomId': room.id,
+      'roomName': room.name,
+      'owner': displayName,
+    });
+    await mesh.sendTo(endpoint.id, Uint8List.fromList(utf8.encode(sealed)));
+  }
+
+  Future<void> _broadcastRoom(Room room) async {
+    for (final String memberId in room.members) {
+      final MeshEndpoint? endpoint = mesh.endpointForContact(memberId);
+      if (endpoint == null) continue;
+      final String sealed = await _seal(memberId, <String, dynamic>{
+        't': 'roomState',
+        'roomId': room.id,
+        'roomName': room.name,
+        'owner': displayName,
+        'members': room.members
+            .map((String id) => <String, dynamic>{
+                  'id': id,
+                  'name': room.memberNames[id] ?? contacts[id]?.name ?? 'Appareil',
+                })
+            .toList(),
+      });
+      await mesh.sendTo(endpoint.id, Uint8List.fromList(utf8.encode(sealed)));
+    }
+  }
+
+  Future<void> inviteToRoom(String roomId, String contactId) async {
+    final Room? room = roomById(roomId);
+    if (room == null) return;
+    final Map<String, String> names = Map<String, String>.from(room.memberNames)
+      ..[contactId] = contacts[contactId]?.name ?? 'Appareil';
+    final Room updated = room.copyWith(
+      members: <String>[...room.members, if (!room.members.contains(contactId)) contactId],
+      memberNames: names,
+    );
+    await _saveRoom(updated);
+    await _sendRoomInvite(updated, contactId);
+    await _broadcastRoom(updated);
+  }
+
+  Future<void> requestJoin(String roomId) async {
+    final Room? room = roomById(roomId);
+    if (room == null) return;
+    await _saveRoom(room.copyWith(status: RoomStatus.requested));
+    final MeshEndpoint? endpoint = mesh.endpointForContact(room.ownerId);
+    if (endpoint == null) return;
+    final String sealed = await _seal(room.ownerId, <String, dynamic>{
+      't': 'roomRequest',
+      'roomId': room.id,
+      'roomName': room.name,
+      'name': displayName,
+    });
+    await mesh.sendTo(endpoint.id, Uint8List.fromList(utf8.encode(sealed)));
+  }
+
+  Future<void> acceptJoin(String roomId, String contactId) async {
+    final Room? room = roomById(roomId);
+    if (room == null) return;
+    final String name =
+        room.requests.where((RoomRequest item) => item.contactId == contactId).firstOrNull?.name ??
+            contacts[contactId]?.name ??
+            'Appareil';
+    final Room updated = room.copyWith(
+      members: <String>[...room.members, if (!room.members.contains(contactId)) contactId],
+      memberNames: <String, String>{...room.memberNames, contactId: name},
+      requests: room.requests.where((RoomRequest item) => item.contactId != contactId).toList(),
+    );
+    await _saveRoom(updated);
+    await _broadcastRoom(updated);
+    final MeshEndpoint? endpoint = mesh.endpointForContact(contactId);
+    if (endpoint != null) {
+      final String sealed = await _seal(contactId, <String, dynamic>{
+        't': 'roomState',
+        'roomId': updated.id,
+        'roomName': updated.name,
+        'owner': displayName,
+        'members': updated.members
+            .map((String id) => <String, dynamic>{
+                  'id': id,
+                  'name': updated.memberNames[id] ?? contacts[id]?.name ?? 'Appareil',
+                })
+            .toList(),
+      });
+      await mesh.sendTo(endpoint.id, Uint8List.fromList(utf8.encode(sealed)));
+    }
+  }
+
+  Future<void> refuseJoin(String roomId, String contactId) async {
+    final Room? room = roomById(roomId);
+    if (room == null) return;
+    await _saveRoom(
+      room.copyWith(
+        requests: room.requests.where((RoomRequest item) => item.contactId != contactId).toList(),
+      ),
+    );
+    final MeshEndpoint? endpoint = mesh.endpointForContact(contactId);
+    if (endpoint == null) return;
+    final String sealed = await _seal(contactId, <String, dynamic>{
+      't': 'roomDenied',
+      'roomId': room.id,
+    });
+    await mesh.sendTo(endpoint.id, Uint8List.fromList(utf8.encode(sealed)));
+  }
+
+  Future<void> leaveRoom(String roomId) async {
+    final Room? room = roomById(roomId);
+    if (room == null) return;
+    final Room updated = room.copyWith(status: RoomStatus.denied);
+    await _saveRoom(updated);
+    if (room.isOwner) return;
+    final String ownerId = room.ownerId;
+    final MeshEndpoint? endpoint = mesh.endpointForContact(ownerId);
+    if (endpoint == null) return;
+    final String sealed = await _seal(ownerId, <String, dynamic>{
+      't': 'roomDenied',
+      'roomId': room.id,
+    });
+    await mesh.sendTo(endpoint.id, Uint8List.fromList(utf8.encode(sealed)));
+  }
+
+  Future<void> _handleRoomInvite(String contactId, Map<String, dynamic> inner) async {
+    final String? roomId = inner['roomId'] as String?;
+    if (roomId == null) return;
+    final Room? existing = roomById(roomId);
+    if (existing != null && existing.status == RoomStatus.active) return;
+    final Room room = Room(
+      id: roomId,
+      name: (inner['roomName'] as String?) ?? 'Salon',
+      ownerId: contactId,
+      members: <String>[contactId],
+      memberNames: <String, String>{contactId: (inner['owner'] as String?) ?? 'Appareil'},
+      status: RoomStatus.invited,
+      createdAt: DateTime.now(),
+    );
+    await _saveRoom(room);
+  }
+
+  Future<void> _handleRoomRequest(String contactId, Map<String, dynamic> inner) async {
+    final String? roomId = inner['roomId'] as String?;
+    if (roomId == null) return;
+    Room? room = roomById(roomId);
+    if (room == null) {
+      room = Room(
+        id: roomId,
+        name: (inner['roomName'] as String?) ?? 'Salon',
+        ownerId: 'me',
+        createdAt: DateTime.now(),
+      );
+    }
+    final String name = (inner['name'] as String?) ?? contacts[contactId]?.name ?? 'Appareil';
+    final Room updated = room.copyWith(
+      requests: <RoomRequest>[
+        ...room.requests.where((RoomRequest item) => item.contactId != contactId),
+        RoomRequest(contactId: contactId, name: name),
+      ],
+    );
+    await _saveRoom(updated);
+  }
+
+  Future<void> _handleRoomState(Map<String, dynamic> inner) async {
+    final String? roomId = inner['roomId'] as String?;
+    if (roomId == null) return;
+    final List<dynamic> raw = (inner['members'] as List<dynamic>?) ?? <dynamic>[];
+    final List<String> ids = <String>[];
+    final Map<String, String> names = <String, String>{};
+    for (final dynamic item in raw) {
+      final Map<String, dynamic> row = item as Map<String, dynamic>;
+      final String id = (row['id'] as String?) ?? '';
+      if (id.isEmpty) continue;
+      ids.add(id);
+      names[id] = (row['name'] as String?) ?? 'Appareil';
+    }
+    final Room? existing = roomById(roomId);
+    final Room room = (existing ??
+            Room(
+              id: roomId,
+              name: (inner['roomName'] as String?) ?? 'Salon',
+              ownerId: '',
+              createdAt: DateTime.now(),
+            ))
+        .copyWith(
+      status: RoomStatus.active,
+      members: ids,
+      memberNames: names,
+    );
+    await _saveRoom(room);
+  }
+
+  Future<void> _handleRoomDenied(Map<String, dynamic> inner) async {
+    final String? roomId = inner['roomId'] as String?;
+    if (roomId == null) return;
+    final Room? room = roomById(roomId);
+    if (room == null) return;
+    await _saveRoom(room.copyWith(status: RoomStatus.denied));
+  }
+
+  Future<void> _ensureRoomFromWire(
+    String roomId,
+    Map<String, dynamic> inner,
+    String contactId,
+  ) async {
+    final Room? existing = roomById(roomId);
+    if (existing != null) return;
+    await _saveRoom(
+      Room(
+        id: roomId,
+        name: (inner['roomName'] as String?) ?? 'Salon',
+        ownerId: contactId,
+        members: <String>[contactId],
+        memberNames: <String, String>{contactId: contacts[contactId]?.name ?? 'Appareil'},
+        createdAt: DateTime.now(),
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Pièces jointes : envoi par morceaux, reprise, progression
+  // ---------------------------------------------------------------------------
+
+  Future<void> _sendControl(String endpointId, String contactId, Map<String, dynamic> payload) async {
+    final String sealed = await _seal(contactId, payload);
+    await mesh.sendTo(endpointId, Uint8List.fromList(utf8.encode(sealed)));
+  }
+
+  Future<void> _startTransfer(ChatMessage message, String endpointId, String contactId) async {
+    if (_activeTransfers.contains(message.id)) return;
+    final String? path = message.filePath;
+    if (path == null) return;
+    final File file = File(path);
+    if (!await file.exists()) {
+      wireNotice = 'Fichier introuvable : ${message.fileName}';
+      notifyListeners();
+      return;
+    }
+    _activeTransfers.add(message.id);
+    try {
+      final int total = message.transferTotal > 0
+          ? message.transferTotal
+          : max(1, (message.fileSize / chunkSize).ceil());
+      await _sendControl(endpointId, contactId, <String, dynamic>{
+        't': 'fileStart',
+        'tid': message.id,
+        'msgId': message.id,
+        'name': message.fileName,
+        'size': message.fileSize,
+        'kind': message.kind.name,
+        'dur': message.durationMs,
+        'room': message.roomId,
+      });
+      // Le destinataire prépare son fichier et répond fileAck last=-1.
+      await _waitForChunkAck(message.id, -1);
+      int acked = message.transferAcked.clamp(0, total);
+      final RandomAccessFile handle = await file.open();
+      try {
+        while (acked < total) {
+          await handle.setPosition(acked * chunkSize);
+          final Uint8List bytes = await handle.read(chunkSize);
+          await _sendControl(endpointId, contactId, <String, dynamic>{
+            't': 'fileChunk',
+            'tid': message.id,
+            'idx': acked,
+            'data': base64Encode(bytes),
+          });
+          final bool ok = await _waitForChunkAck(message.id, acked);
+          if (!ok) break;
+          acked += 1;
+          await _updateMessage(
+            message.id,
+            (ChatMessage item) => item.copyWith(
+              transferAcked: acked,
+              transferTotal: total,
+              state: MessageState.sent,
+              contactId: item.contactId ?? contactId,
+            ),
+          );
+        }
+      } finally {
+        await handle.close();
+      }
+    } on Object catch (error) {
+      wireNotice = 'Transfert interrompu : $error';
+      notifyListeners();
+    } finally {
+      _activeTransfers.remove(message.id);
+    }
+  }
+
+  Future<bool> _waitForChunkAck(String tid, int index) async {
+    final String key = '$tid:$index';
+    final Completer<bool> completer = Completer<bool>();
+    _chunkWaiters[key] = completer;
+    try {
+      return await completer.future.timeout(const Duration(seconds: 25), onTimeout: () => false);
+    } finally {
+      _chunkWaiters.remove(key);
+    }
+  }
+
+  void _completeChunkWaiter(Map<String, dynamic> inner) {
+    final String? tid = inner['tid'] as String?;
+    final int? last = inner['last'] as int?;
+    if (tid == null || last == null) return;
+    final String key = '$tid:$last';
+    final Completer<bool>? waiter = _chunkWaiters[key];
+    if (waiter != null && !waiter.isCompleted) waiter.complete(true);
+  }
+
+  Future<void> _handleFileStart(
+    String endpointId,
+    String contactId,
+    Map<String, dynamic> inner,
+  ) async {
+    final String? tid = inner['tid'] as String?;
+    if (tid == null) return;
+    final String dir = await store.attachmentsDir();
+    final _IncomingTransfer transfer = _IncomingTransfer(
+      id: tid,
+      partPath: '$dir/$tid.part',
+      total: max(1, (((inner['size'] as int?) ?? 0) / chunkSize).ceil()),
+      name: (inner['name'] as String?) ?? 'fichier',
+      kind: MessageKind.fromId(inner['kind'] as String?),
+      size: (inner['size'] as int?) ?? 0,
+      durationMs: (inner['dur'] as int?) ?? 0,
+      roomId: inner['room'] as String?,
+      msgId: (inner['msgId'] as String?) ?? tid,
+      contactId: contactId,
+      endpointId: endpointId,
+    );
+    _incoming[tid] = transfer;
+    await File(transfer.partPath).writeAsBytes(<int>[], flush: true);
+    await _sendControl(endpointId, contactId, <String, dynamic>{
+      't': 'fileAck',
+      'tid': tid,
+      'last': -1,
+    });
+  }
+
+  Future<void> _handleFileChunk(String contactId, Map<String, dynamic> inner) async {
+    final String? tid = inner['tid'] as String?;
+    final int? index = inner['idx'] as int?;
+    final String? data = inner['data'] as String?;
+    if (tid == null || index == null || data == null) return;
+    final _IncomingTransfer? transfer = _incoming[tid];
+    if (transfer == null) return;
+    final String endpointId = transfer.endpointId;
+
+    if (index > transfer.received) {
+      // Un morceau manque : on redemande à partir du dernier reçu.
+      await _sendControl(endpointId, contactId, <String, dynamic>{
+        't': 'fileAck',
+        'tid': tid,
+        'last': transfer.received - 1,
+      });
+      return;
+    }
+    if (index < transfer.received) {
+      await _sendControl(endpointId, contactId, <String, dynamic>{
+        't': 'fileAck',
+        'tid': tid,
+        'last': index,
+      });
+      return;
+    }
+
+    final Uint8List bytes = base64Decode(data);
+    final File part = File(transfer.partPath);
+    await part.writeAsBytes(bytes, mode: FileMode.append, flush: true);
+    transfer.received += 1;
+
+    await _sendControl(endpointId, contactId, <String, dynamic>{
+      't': 'fileAck',
+      'tid': tid,
+      'last': transfer.received - 1,
+    });
+
+    if (transfer.received >= transfer.total) {
+      await _finishIncoming(transfer, part);
+    }
+  }
+
+  Future<void> _finishIncoming(_IncomingTransfer transfer, File part) async {
+    final String dir = await store.attachmentsDir();
+    final String safeName = transfer.name.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+    final String finalPath = '$dir/${transfer.id}-$safeName';
+    await part.copy(finalPath);
+    await part.delete();
+
+    messages = <ChatMessage>[
+      ...messages,
+      ChatMessage(
+        id: transfer.msgId,
+        text: '',
+        at: DateTime.now(),
+        outgoing: false,
+        kind: transfer.kind,
+        filePath: finalPath,
+        fileName: transfer.name,
+        fileSize: transfer.size,
+        durationMs: transfer.durationMs,
+        roomId: transfer.roomId,
+        contactId: transfer.contactId,
+        state: MessageState.delivered,
+        transferTotal: transfer.total,
+        transferAcked: transfer.total,
+      ),
+    ];
+    await _persist();
+    await _sendControl(transfer.endpointId, transfer.contactId, <String, dynamic>{
+      't': 'fileDone',
+      'tid': transfer.id,
+      'msgId': transfer.msgId,
+    });
+    _incoming.remove(transfer.id);
+  }
+
+  Future<void> _handleFileDone(Map<String, dynamic> inner) async {
+    final String? msgId = inner['msgId'] as String? ?? inner['tid'] as String?;
+    if (msgId == null) return;
+    await _advanceState(msgId, MessageState.delivered);
+  }
+
+  Future<void> resumeTransfers() async {
+    for (final ChatMessage message in messages.where((ChatMessage item) =>
+        item.outgoing &&
+        item.isIncomingTransfer &&
+        item.state != MessageState.delivered &&
+        item.state != MessageState.read)) {
+      final Room? room = message.roomId == null ? null : roomById(message.roomId!);
+      MeshEndpoint? endpoint;
+      if (room != null) {
+        for (final String memberId in room.members) {
+          endpoint = mesh.endpointForContact(memberId);
+          if (endpoint != null) break;
+        }
+      }
+      endpoint ??= mesh.connectedEndpoints.isEmpty ? null : mesh.connectedEndpoints.first;
+      if (endpoint == null) continue;
+      final String? contactId = endpoint.contactId;
+      if (contactId == null) continue;
+      await _startTransfer(message, endpoint.id, contactId);
     }
   }
 
@@ -539,7 +1214,9 @@ class AppState extends ChangeNotifier {
     visibility = BcVisibility.visible;
     messages = <ChatMessage>[];
     contacts = <String, NearbyContact>{};
+    rooms = <Room>[];
     backups = <BackupEntry>[];
+    _incoming.clear();
     _salt = null;
     _hash = null;
     _identity = null;
@@ -557,4 +1234,13 @@ class AppState extends ChangeNotifier {
     mesh.dispose();
     super.dispose();
   }
+}
+
+extension on ChatMessage {
+  String get kindLabel => switch (kind) {
+    MessageKind.photo => 'Photo',
+    MessageKind.file => fileName ?? 'Fichier',
+    MessageKind.audio => 'Note vocale',
+    _ => text,
+  };
 }

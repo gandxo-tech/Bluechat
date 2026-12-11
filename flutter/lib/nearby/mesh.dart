@@ -3,7 +3,6 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
-import '../data/models.dart';
 import '../state/app_state.dart';
 import 'nearby_transport.dart';
 
@@ -140,11 +139,8 @@ class MeshController extends ChangeNotifier {
         return;
       }
 
-      final Profile? profile = _owner?.profile;
-      final BcVisibility visibility = _owner?.visibility ?? BcVisibility.visible;
-      advertisingName = visibility == BcVisibility.visible
-          ? (profile?.pseudo.trim().isNotEmpty == true ? profile!.pseudo.trim() : 'Bluechat')
-          : 'Appareil';
+      // Le nom diffusé suit la visibilité choisie.
+      advertisingName = _owner?.displayName ?? 'Bluechat';
       await transport.start(advertisingName);
       advertising = true;
       discovering = true;

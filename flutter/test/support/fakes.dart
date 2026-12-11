@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -25,6 +26,12 @@ class MemoryStore extends LocalStore {
 
   @override
   Future<List<BackupEntry>> listBackups() async => <BackupEntry>[];
+
+  @override
+  Future<String> attachmentsDir() async {
+    final Directory dir = Directory.systemTemp.createTempSync('bluechat-files');
+    return dir.path;
+  }
 }
 
 /// Transport Bluetooth simulé : deux appareils reliés en mémoire.

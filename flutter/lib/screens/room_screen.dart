@@ -1,0 +1,298 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../data/models.dart';
+import '../state/app_state.dart';
+import '../theme/bc_theme.dart';
+import '../theme/bc_widgets.dart';
+import '../widgets/message_bubble.dart';
+
+class RoomScreen extends StatefulWidget {
+  const RoomScreen({required this.state, required this.roomId, super.key});
+
+  final AppState state;
+  final String roomId;
+
+  @override
+  State<RoomScreen> createState() => _RoomScreenState();
+}
+
+class _RoomScreenState extends State<RoomScreen> {
+  final TextEditingController _field = TextEditingController();
+  final ScrollController _scroll = ScrollController();
+  ChatMessage? _replyingTo;
+  bool _markingRead = false;
+
+  AppState get _state => widget.state;
+  Room? get _room => _state.roomById(widget.roomId);
+
+  List<ChatMessage> get _messages =>
+      _state.messages.where((ChatMessage item) => item.roomId == widget.roomId).toList();
+
+  @override
+  void initState() {
+    super.initState();
+    _state.addListener(_onState);
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await _state.markConversationRead(roomId: widget.roomId);
+      if (_scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent);
+    });
+  }
+
+  @override
+  void dispose() {
+    _state.removeListener(_onState);
+    _field.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _onState() {
+    if (!mounted) return;
+    setState(() {});
+    final bool unread = _messages.any(
+      (ChatMessage item) => !item.outgoing && item.state != MessageState.read,
+    );
+    if (unread && !_markingRead) {
+      _markingRead = true;
+      _state
+          .markConversationRead(roomId: widget.roomId)
+          .whenComplete(() => _markingRead = false);
+    }
+  }
+
+  Future<void> _send() async {
+    final String text = _field.text.trim();
+    if (text.isEmpty) return;
+    final String? replyId = _replyingTo?.id;
+    _field.clear();
+    setState(() => _replyingTo = null);
+    await _state.sendText(text, roomId: widget.roomId, replyToId: replyId);
+    if (!mounted) return;
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    if (!mounted || !_scroll.hasClients) return;
+    _scroll.animateTo(
+      _scroll.position.maxScrollExtent,
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOut,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final Room? room = _room;
+    if (room == null) {
+      return const Scaffold(body: Center(child: Text('Salon introuvable')));
+    }
+    final List<ChatMessage> messages = _messages;
+
+    return Scaffold(
+      body: GridBackground(
+        opacity: 0.04,
+        child: SafeArea(
+          bottom: false,
+          child: Column(
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 8, 16, 4),
+                child: Row(
+                  children: <Widget>[
+                    IconButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      tooltip: 'Retour',
+                      icon: const BcIcon(name: BcIconName.back, color: Bc.muted),
+                    ),
+                    Expanded(
+                      child: BcTitle(room.name, size: 22, depth: 0),
+                    ),
+                    const SizedBox(width: 8),
+                    BcPill(label: '${room.members.length + 1} MEMBRES'),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: <Widget>[
+                        BcPill(label: 'TOI · ${_state.selfMemberName}', active: true),
+                        for (final String id in room.members)
+                          BcPill(
+                            label: room.memberNames[id] ?? _state.contactName(id) ?? 'Appareil',
+                            dot: _state.mesh.endpointForContact(id) != null,
+                          ),
+                      ],
+                    ),
+                    if (room.isOwner && room.requests.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: 12),
+                      const BcSectionTitle('Demandes d\'entrée'),
+                      const SizedBox(height: 8),
+                      for (final RoomRequest request in room.requests)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: BcCard(
+                            padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+                            child: Row(
+                              children: <Widget>[
+                                const BcPastille(size: 6),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    request.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 13.5),
+                                  ),
+                                ),
+                                TextButton(
+                                  onPressed: () =>
+                                      _state.acceptJoin(room.id, request.contactId),
+                                  child: const Text('Accepter', style: TextStyle(fontSize: 12.5)),
+                                ),
+                                TextButton(
+                                  onPressed: () =>
+                                      _state.refuseJoin(room.id, request.contactId),
+                                  child: const Text(
+                                    'Refuser',
+                                    style: TextStyle(fontSize: 12.5, color: Bc.red),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
+                    const SizedBox(height: 6),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: messages.isEmpty
+                    ? const Padding(
+                        padding: EdgeInsets.all(28),
+                        child: Text(
+                          'Aucun message dans ce salon. Ce que tu écris ici part à tous les membres connectés.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 12.5, color: Bc.muted, height: 1.6),
+                        ),
+                      )
+                    : ListView.builder(
+                        controller: _scroll,
+                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+                        itemCount: messages.length,
+                        itemBuilder: (BuildContext context, int index) {
+                          final ChatMessage message = messages[index];
+                          return MessageBubble(
+                            message: message,
+                            senderName: message.outgoing
+                                ? null
+                                : (_state.contactName(message.contactId) ?? 'Membre'),
+                            onReply: () => setState(() => _replyingTo = message),
+                            onCopy: () async {
+                              await Clipboard.setData(ClipboardData(text: message.text));
+                              if (!mounted) return;
+                              ScaffoldMessenger.of(context)
+                                ..clearSnackBars()
+                                ..showSnackBar(const SnackBar(content: Text('Texte copié.')));
+                            },
+                            onDelete: () => _state.deleteForMe(message.id),
+                            onDeleteForAll: () => _state.deleteForAll(message.id),
+                          );
+                        },
+                      ),
+              ),
+              if (_replyingTo != null)
+                Container(
+                  margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+                  decoration: BoxDecoration(
+                    color: Bc.surface,
+                    borderRadius: BorderRadius.circular(10),
+                    border: const Border(left: BorderSide(color: Bc.blueSoft, width: 2)),
+                  ),
+                  child: Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: Text(
+                          _replyingTo!.text.isEmpty ? 'Pièce jointe' : _replyingTo!.text,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 12, color: Bc.muted),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => setState(() => _replyingTo = null),
+                        icon: const BcIcon(name: BcIconName.close, size: 16, color: Bc.muted),
+                      ),
+                    ],
+                  ),
+                ),
+              Container(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 14),
+                decoration: const BoxDecoration(
+                  color: Bc.bg,
+                  border: Border(top: BorderSide(color: Bc.line)),
+                ),
+                child: SafeArea(
+                  top: false,
+                  child: Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: TextField(
+                          controller: _field,
+                          minLines: 1,
+                          maxLines: 4,
+                          onSubmitted: (_) => _send(),
+                          style: const TextStyle(fontSize: 14.5),
+                          decoration: InputDecoration(
+                            hintText: 'Écris au salon',
+                            contentPadding:
+                                const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(999),
+                              borderSide: const BorderSide(color: Bc.line),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(999),
+                              borderSide: const BorderSide(color: Bc.line),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(999),
+                              borderSide: const BorderSide(color: Bc.blueSoft),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      SizedBox(
+                        width: 48,
+                        height: 48,
+                        child: TextButton(
+                          onPressed: _send,
+                          style: TextButton.styleFrom(
+                            padding: EdgeInsets.zero,
+                            backgroundColor: Bc.white,
+                            shape: const CircleBorder(),
+                          ),
+                          child: const BcIcon(
+                            name: BcIconName.send,
+                            size: 20,
+                            color: Bc.bg,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -318,6 +318,15 @@ enum BcIconName {
   check,
   kid,
   key,
+  attach,
+  mic,
+  users,
+  play,
+  pause,
+  file,
+  more,
+  copy,
+  plus,
 }
 
 /// Icônes dessinées au trait fin, sans emoji.
@@ -530,6 +539,91 @@ class _BcIconPainter extends CustomPainter {
         canvas.drawCircle(pt(0.32, 0.36), w * 0.15, p);
         canvas.drawLine(pt(0.43, 0.47), pt(0.82, 0.86), p);
         canvas.drawLine(pt(0.66, 0.7), pt(0.76, 0.6), p);
+      case BcIconName.attach:
+        final Path path = Path()
+          ..moveTo(0.68 * w, 0.44 * h)
+          ..cubicTo(0.68 * w, 0.66 * h, 0.5 * w, 0.82 * h, 0.34 * w, 0.72 * h)
+          ..cubicTo(0.18 * w, 0.6 * h, 0.28 * w, 0.4 * h, 0.44 * w, 0.32 * h)
+          ..lineTo(0.7 * w, 0.22 * h);
+        canvas.drawPath(path, p);
+        canvas.drawLine(pt(0.44, 0.34), pt(0.5, 0.66), p);
+      case BcIconName.mic:
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(0.38 * w, 0.14 * h, 0.24 * w, 0.42 * h),
+            Radius.circular(0.12 * w),
+          ),
+          p,
+        );
+        canvas.drawArc(
+          Rect.fromLTWH(0.28 * w, 0.36 * h, 0.44 * w, 0.3 * h),
+          0,
+          math.pi,
+          false,
+          p,
+        );
+        canvas.drawLine(pt(0.5, 0.66), pt(0.5, 0.8), p);
+        canvas.drawLine(pt(0.38, 0.8), pt(0.62, 0.8), p);
+      case BcIconName.users:
+        canvas.drawCircle(pt(0.36, 0.34), w * 0.13, p);
+        canvas.drawArc(
+          Rect.fromLTWH(0.14 * w, 0.56 * h, 0.44 * w, 0.4 * h),
+          math.pi,
+          math.pi,
+          false,
+          p,
+        );
+        canvas.drawCircle(pt(0.72, 0.38), w * 0.1, p);
+        canvas.drawArc(
+          Rect.fromLTWH(0.54 * w, 0.56 * h, 0.34 * w, 0.34 * h),
+          math.pi,
+          math.pi,
+          false,
+          p,
+        );
+      case BcIconName.play:
+        final Path path = Path()
+          ..moveTo(0.34 * w, 0.2 * h)
+          ..lineTo(0.82 * w, 0.5 * h)
+          ..lineTo(0.34 * w, 0.8 * h)
+          ..close();
+        canvas.drawPath(path, fill..style = PaintingStyle.fill);
+      case BcIconName.pause:
+        canvas.drawRect(Rect.fromLTWH(0.32 * w, 0.24 * h, 0.1 * w, 0.52 * h), fill);
+        canvas.drawRect(Rect.fromLTWH(0.58 * w, 0.24 * h, 0.1 * w, 0.52 * h), fill);
+      case BcIconName.file:
+        final Path path = Path()
+          ..moveTo(0.26 * w, 0.12 * h)
+          ..lineTo(0.58 * w, 0.12 * h)
+          ..lineTo(0.74 * w, 0.3 * h)
+          ..lineTo(0.74 * w, 0.88 * h)
+          ..lineTo(0.26 * w, 0.88 * h)
+          ..close();
+        canvas.drawPath(path, p);
+        canvas.drawLine(pt(0.58, 0.12), pt(0.58, 0.3), p);
+        canvas.drawLine(pt(0.58, 0.3), pt(0.74, 0.3), p);
+      case BcIconName.more:
+        for (final double x in <double>[0.3, 0.5, 0.7]) {
+          canvas.drawCircle(pt(x, 0.5), w * 0.045, fill);
+        }
+      case BcIconName.copy:
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(0.16 * w, 0.16 * h, 0.5 * w, 0.5 * h),
+            Radius.circular(0.05 * w),
+          ),
+          p,
+        );
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(0.34 * w, 0.34 * h, 0.5 * w, 0.5 * h),
+            Radius.circular(0.05 * w),
+          ),
+          p,
+        );
+      case BcIconName.plus:
+        canvas.drawLine(pt(0.24, 0.5), pt(0.76, 0.5), p);
+        canvas.drawLine(pt(0.5, 0.24), pt(0.5, 0.76), p);
     }
   }
 

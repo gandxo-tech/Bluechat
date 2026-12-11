@@ -216,13 +216,17 @@ class BcPill extends StatelessWidget {
             BcPastille(size: 6),
             const SizedBox(width: 6),
           ],
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 0.5,
-              color: active ? Bc.white : Bc.muted,
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.5,
+                color: active ? Bc.white : Bc.muted,
+              ),
             ),
           ),
         ],

@@ -58,7 +58,7 @@ class _ChatScreenState extends State<ChatScreen> {
     if (!mounted) return;
     setState(() => _canSend = false);
     await Future<void>.delayed(const Duration(milliseconds: 60));
-    if (!mounted) return;
+    if (!mounted || !_scroll.hasClients) return;
     _scroll.animateTo(
       _scroll.position.maxScrollExtent,
       duration: const Duration(milliseconds: 220),
@@ -92,11 +92,19 @@ class _ChatScreenState extends State<ChatScreen> {
                   children: <Widget>[
                     const BcPastille(),
                     const SizedBox(width: 10),
-                    const BcTitle('Bluechat', size: 24),
+                    const Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: BcTitle('Bluechat', size: 24),
+                      ),
+                    ),
                     const Spacer(),
-                    BcPill(
-                      label: widget.state.visibility.label.toUpperCase(),
-                      dot: true,
+                    Flexible(
+                      child: BcPill(
+                        label: widget.state.visibility.label.toUpperCase(),
+                        dot: true,
+                      ),
                     ),
                     const SizedBox(width: 6),
                     IconButton(
@@ -175,13 +183,17 @@ class _WaitingBanner extends StatelessWidget {
                   children: <Widget>[
                     const BcPastille(size: 6),
                     const SizedBox(width: 7),
-                    Text(
-                      'EN ATTENTE D\'UN CONTACT',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 1.2,
-                        color: Bc.white.withValues(alpha: 0.9),
+                    Expanded(
+                      child: Text(
+                        'EN ATTENTE D\'UN CONTACT',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1.2,
+                          color: Bc.white.withValues(alpha: 0.9),
+                        ),
                       ),
                     ),
                   ],

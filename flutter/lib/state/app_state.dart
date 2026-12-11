@@ -69,6 +69,8 @@ class AppState extends ChangeNotifier {
   BcThemeMode themeMode = BcThemeMode.system;
   BcTextSize textSize = BcTextSize.normal;
   bool notifications = true;
+  DateTime? termsAcceptedAt;
+  List<String> recentEmojis = <String>[];
   Map<String, ChatPrefs> prefs = <String, ChatPrefs>{};
 
   /// Dernier incident du protocole, affiché dans le diagnostic.
@@ -83,8 +85,10 @@ class AppState extends ChangeNotifier {
 
   final Map<String, String> _endpointContacts = <String, String>{};
   final Map<String, SecretKey> _sessionKeys = <String, SecretKey>{};
-  final Map<String, _IncomingTransfer> _incoming = <String, _IncomingTransfer>{};
-  final Map<String, Completer<bool>> _chunkWaiters = <String, Completer<bool>>{};
+  final Map<String, _IncomingTransfer> _incoming =
+      <String, _IncomingTransfer>{};
+  final Map<String, Completer<bool>> _chunkWaiters =
+      <String, Completer<bool>>{};
   final Set<String> _activeTransfers = <String>{};
 
   bool get hasCode => _hash != null;
@@ -119,25 +123,48 @@ class AppState extends ChangeNotifier {
     await store.init();
     final Map<String, dynamic>? snapshot = await store.readSnapshot();
     if (snapshot != null) {
-      final Map<String, dynamic>? rawProfile = snapshot['profile'] as Map<String, dynamic>?;
+      final Map<String, dynamic>? rawProfile =
+          snapshot['profile'] as Map<String, dynamic>?;
       if (rawProfile != null) profile = Profile.fromJson(rawProfile);
       visibility = BcVisibility.fromId(snapshot['visibility'] as String?);
-      final Map<String, dynamic>? lock = snapshot['lock'] as Map<String, dynamic>?;
+      final Map<String, dynamic>? lock =
+          snapshot['lock'] as Map<String, dynamic>?;
       _salt = lock?['salt'] as String?;
       _hash = lock?['hash'] as String?;
-      final List<dynamic> rows = (snapshot['messages'] as List<dynamic>?) ?? <dynamic>[];
-      messages = rows.map((dynamic row) => ChatMessage.fromJson(row as Map<String, dynamic>)).toList();
-      final List<dynamic> people = (snapshot['contacts'] as List<dynamic>?) ?? <dynamic>[];
+      final List<dynamic> rows =
+          (snapshot['messages'] as List<dynamic>?) ?? <dynamic>[];
+      messages = rows
+          .map(
+            (dynamic row) => ChatMessage.fromJson(row as Map<String, dynamic>),
+          )
+          .toList();
+      final List<dynamic> people =
+          (snapshot['contacts'] as List<dynamic>?) ?? <dynamic>[];
       contacts = <String, NearbyContact>{
         for (final dynamic row in people)
-          (row as Map<String, dynamic>)['id'] as String: NearbyContact.fromJson(row),
+          (row as Map<String, dynamic>)['id'] as String: NearbyContact.fromJson(
+            row,
+          ),
       };
-      final List<dynamic> salons = (snapshot['rooms'] as List<dynamic>?) ?? <dynamic>[];
-      rooms = salons.map((dynamic row) => Room.fromJson(row as Map<String, dynamic>)).toList();
+      final List<dynamic> salons =
+          (snapshot['rooms'] as List<dynamic>?) ?? <dynamic>[];
+      rooms = salons
+          .map((dynamic row) => Room.fromJson(row as Map<String, dynamic>))
+          .toList();
       themeMode = BcThemeMode.fromId(snapshot['appearance'] as String?);
       textSize = BcTextSize.fromId(snapshot['textSize'] as String?);
       notifications = snapshot['notifications'] != false;
-      final Map<String, dynamic>? rawPrefs = snapshot['prefs'] as Map<String, dynamic>?;
+      final int? accepted = snapshot['termsAt'] as int?;
+      if (accepted != null) {
+        termsAcceptedAt = DateTime.fromMillisecondsSinceEpoch(accepted);
+      }
+      recentEmojis =
+          ((snapshot['recentEmojis'] as List<dynamic>?) ?? <dynamic>[])
+              .map((dynamic item) => item.toString())
+              .where((String item) => item.isNotEmpty)
+              .toList();
+      final Map<String, dynamic>? rawPrefs =
+          snapshot['prefs'] as Map<String, dynamic>?;
       if (rawPrefs != null) {
         prefs = rawPrefs.map(
           (String key, dynamic value) => MapEntry<String, ChatPrefs>(
@@ -146,7 +173,8 @@ class AppState extends ChangeNotifier {
           ),
         );
       }
-      final Map<String, dynamic>? identity = snapshot['identity'] as Map<String, dynamic>?;
+      final Map<String, dynamic>? identity =
+          snapshot['identity'] as Map<String, dynamic>?;
       if (identity?['seed'] is String) {
         await _restoreIdentity(base64Decode(identity!['seed'] as String));
       }
@@ -156,20 +184,30 @@ class AppState extends ChangeNotifier {
   }
 
   Map<String, dynamic> _snapshot() => <String, dynamic>{
-    'v': 4,
+    'v': 5,
     'profile': profile?.toJson(),
     'visibility': visibility.id,
     'lock': hasCode ? <String, dynamic>{'salt': _salt, 'hash': _hash} : null,
     'messages': messages.map((ChatMessage item) => item.toJson()).toList(),
-    'contacts': contacts.values.map((NearbyContact item) => item.toJson()).toList(),
+    'contacts': contacts.values
+        .map((NearbyContact item) => item.toJson())
+        .toList(),
     'rooms': rooms.map((Room item) => item.toJson()).toList(),
     'appearance': themeMode.name,
     'textSize': textSize.name,
     'notifications': notifications,
-    'prefs': prefs.map((String key, ChatPrefs value) => MapEntry<String, dynamic>(key, value.toJson())),
+    'termsAt': termsAcceptedAt?.millisecondsSinceEpoch,
+    'recentEmojis': recentEmojis,
+    'prefs': prefs.map(
+      (String key, ChatPrefs value) =>
+          MapEntry<String, dynamic>(key, value.toJson()),
+    ),
     'identity': _identity == null
         ? null
-        : <String, dynamic>{'seed': base64Encode(_identitySeed!), 'pub': base64Encode(_publicKey!)},
+        : <String, dynamic>{
+            'seed': base64Encode(_identitySeed!),
+            'pub': base64Encode(_publicKey!),
+          },
   };
 
   Future<void> _persist() async {
@@ -201,13 +239,32 @@ class AppState extends ChangeNotifier {
     await _persist();
   }
 
+  /// Les deux cases de l'entrée sont obligatoires : l'accord est gardé ici.
+  Future<void> acceptTerms() async {
+    termsAcceptedAt = DateTime.now();
+    await _persist();
+  }
+
+  Future<void> rememberEmoji(String char) async {
+    if (char.trim().isEmpty) return;
+    recentEmojis = <String>[
+      char,
+      ...recentEmojis.where((String item) => item != char),
+    ].take(24).toList();
+    await _persist();
+  }
+
   Future<void> setVisibility(BcVisibility value) async {
     visibility = value;
     await _persist();
     if (mesh.advertising) await mesh.start();
   }
 
-  Future<void> createProfile({required String pseudo, required String bio, String? photoPath}) async {
+  Future<void> createProfile({
+    required String pseudo,
+    required String bio,
+    String? photoPath,
+  }) async {
     profile = Profile(
       pseudo: pseudo.trim(),
       bio: bio.trim(),
@@ -226,9 +283,10 @@ class AppState extends ChangeNotifier {
 
   Future<void> setCode(String code) async {
     final Random random = Random.secure();
-    _salt = List<int>.generate(16, (_) => random.nextInt(256))
-        .map((int byte) => byte.toRadixString(16).padLeft(2, '0'))
-        .join();
+    _salt = List<int>.generate(
+      16,
+      (_) => random.nextInt(256),
+    ).map((int byte) => byte.toRadixString(16).padLeft(2, '0')).join();
     _hash = _hashOf(code);
     await _persist();
   }
@@ -282,11 +340,12 @@ class AppState extends ChangeNotifier {
       keyPair: _identity!,
       remotePublicKey: peer,
     );
-    final SecretKey derived = await Hkdf(hmac: Hmac.sha256(), outputLength: 32).deriveKey(
-      secretKey: shared,
-      nonce: const <int>[],
-      info: utf8.encode('bluechat/v1/session'),
-    );
+    final SecretKey derived = await Hkdf(hmac: Hmac.sha256(), outputLength: 32)
+        .deriveKey(
+          secretKey: shared,
+          nonce: const <int>[],
+          info: utf8.encode('bluechat/v1/session'),
+        );
     _sessionKeys[contact.id] = derived;
     return derived;
   }
@@ -313,7 +372,10 @@ class AppState extends ChangeNotifier {
     });
   }
 
-  Future<Map<String, dynamic>?> _open(String contactId, Map<String, dynamic> envelope) async {
+  Future<Map<String, dynamic>?> _open(
+    String contactId,
+    Map<String, dynamic> envelope,
+  ) async {
     try {
       final NearbyContact? contact = contacts[contactId];
       if (contact == null) return null;
@@ -423,7 +485,10 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  Future<void> _handleHello(String endpointId, Map<String, dynamic> hello) async {
+  Future<void> _handleHello(
+    String endpointId,
+    Map<String, dynamic> hello,
+  ) async {
     final String? pubB64 = hello['pub'] as String?;
     if (pubB64 == null) return;
     Uint8List publicKey;
@@ -487,7 +552,9 @@ class AppState extends ChangeNotifier {
     final List<MeshEndpoint> connected = mesh.connectedEndpoints
         .where((MeshEndpoint endpoint) => endpoint.contactId != null)
         .toList();
-    return connected.isEmpty ? <MeshEndpoint>[] : <MeshEndpoint>[connected.first];
+    return connected.isEmpty
+        ? <MeshEndpoint>[]
+        : <MeshEndpoint>[connected.first];
   }
 
   bool _appliesTo(ChatMessage message, String contactId) {
@@ -496,12 +563,19 @@ class AppState extends ChangeNotifier {
     return room != null && room.members.contains(contactId);
   }
 
-  Future<void> sendText(String text, {String? contactId, String? roomId, String? replyToId}) async {
+  Future<void> sendText(
+    String text, {
+    String? contactId,
+    String? roomId,
+    String? replyToId,
+  }) async {
     final String clean = text.trim();
     if (clean.isEmpty) return;
     final ChatMessage? quoted = replyToId == null
         ? null
-        : messages.where((ChatMessage item) => item.id == replyToId).firstOrNull;
+        : messages
+              .where((ChatMessage item) => item.id == replyToId)
+              .firstOrNull;
     final ChatMessage message = ChatMessage(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
       text: clean,
@@ -510,8 +584,12 @@ class AppState extends ChangeNotifier {
       contactId: contactId,
       roomId: roomId,
       replyToId: quoted?.id,
-      replyText: quoted == null ? null : (quoted.text.isEmpty ? quoted.kindLabel : quoted.text),
-      replyName: quoted?.outgoing == true ? 'Moi' : contactName(quoted?.contactId),
+      replyText: quoted == null
+          ? null
+          : (quoted.text.isEmpty ? quoted.kindLabel : quoted.text),
+      replyName: quoted?.outgoing == true
+          ? 'Moi'
+          : contactName(quoted?.contactId),
     );
     messages = <ChatMessage>[...messages, message];
     if (contactId != null) {
@@ -562,7 +640,11 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  Future<void> _deliver(ChatMessage message, String endpointId, String contactId) async {
+  Future<void> _deliver(
+    ChatMessage message,
+    String endpointId,
+    String contactId,
+  ) async {
     if (message.kind == MessageKind.text) {
       final String sealed = await _seal(contactId, <String, dynamic>{
         't': 'msg',
@@ -574,7 +656,10 @@ class AppState extends ChangeNotifier {
         'replyText': message.replyText,
         'replyName': message.replyName,
       });
-      final bool sent = await mesh.sendTo(endpointId, Uint8List.fromList(utf8.encode(sealed)));
+      final bool sent = await mesh.sendTo(
+        endpointId,
+        Uint8List.fromList(utf8.encode(sealed)),
+      );
       if (sent) {
         // L'accusé peut revenir avant la fin de l'envoi : ne jamais reculer d'état.
         await _updateMessage(
@@ -592,16 +677,22 @@ class AppState extends ChangeNotifier {
     await _startTransfer(message, endpointId, contactId);
   }
 
-  Future<void> _updateMessage(String id, ChatMessage Function(ChatMessage) update) async {
+  Future<void> _updateMessage(
+    String id,
+    ChatMessage Function(ChatMessage) update,
+  ) async {
     final int index = messages.indexWhere((ChatMessage item) => item.id == id);
     if (index < 0) return;
-    messages = List<ChatMessage>.from(messages)..[index] = update(messages[index]);
+    messages = List<ChatMessage>.from(messages)
+      ..[index] = update(messages[index]);
     await _persist();
   }
 
   /// Fait avancer l'état d'un message sans jamais reculer (envoyé, remis, lu).
   Future<void> _advanceState(String messageId, MessageState next) async {
-    final int index = messages.indexWhere((ChatMessage item) => item.id == messageId);
+    final int index = messages.indexWhere(
+      (ChatMessage item) => item.id == messageId,
+    );
     if (index < 0) return;
     if (next.index <= messages[index].state.index) return;
     messages = List<ChatMessage>.from(messages)
@@ -629,22 +720,35 @@ class AppState extends ChangeNotifier {
 
   bool isBlocked(String contactId) => prefsForKey('direct:$contactId').blocked;
 
-  List<NearbyContact> get blockedContacts => contacts.values
-      .where((NearbyContact item) => isBlocked(item.id))
-      .toList()
-    ..sort((NearbyContact a, NearbyContact b) => contactName(a.id)!.compareTo(contactName(b.id)!));
+  List<NearbyContact> get blockedContacts =>
+      contacts.values.where((NearbyContact item) => isBlocked(item.id)).toList()
+        ..sort(
+          (NearbyContact a, NearbyContact b) =>
+              contactName(a.id)!.compareTo(contactName(b.id)!),
+        );
 
-  Future<void> updatePrefs(String key, ChatPrefs Function(ChatPrefs) update) async {
-    prefs = Map<String, ChatPrefs>.from(prefs)..[key] = update(prefsForKey(key));
+  Future<void> updatePrefs(
+    String key,
+    ChatPrefs Function(ChatPrefs) update,
+  ) async {
+    prefs = Map<String, ChatPrefs>.from(prefs)
+      ..[key] = update(prefsForKey(key));
     await _persist();
   }
 
   Future<void> setPinned({String? contactId, String? roomId}) async {
     final String key = conversationKey(contactId: contactId, roomId: roomId);
-    await updatePrefs(key, (ChatPrefs item) => item.copyWith(pinned: !item.pinned));
+    await updatePrefs(
+      key,
+      (ChatPrefs item) => item.copyWith(pinned: !item.pinned),
+    );
   }
 
-  Future<void> setArchived({String? contactId, String? roomId, bool? value}) async {
+  Future<void> setArchived({
+    String? contactId,
+    String? roomId,
+    bool? value,
+  }) async {
     final String key = conversationKey(contactId: contactId, roomId: roomId);
     await updatePrefs(
       key,
@@ -652,17 +756,32 @@ class AppState extends ChangeNotifier {
     );
   }
 
-  Future<void> setMuted({String? contactId, String? roomId, bool? value}) async {
+  Future<void> setMuted({
+    String? contactId,
+    String? roomId,
+    bool? value,
+  }) async {
     final String key = conversationKey(contactId: contactId, roomId: roomId);
-    await updatePrefs(key, (ChatPrefs item) => item.copyWith(muted: value ?? !item.muted));
+    await updatePrefs(
+      key,
+      (ChatPrefs item) => item.copyWith(muted: value ?? !item.muted),
+    );
   }
 
-  Future<void> setUnread({String? contactId, String? roomId, bool value = true}) async {
+  Future<void> setUnread({
+    String? contactId,
+    String? roomId,
+    bool value = true,
+  }) async {
     final String key = conversationKey(contactId: contactId, roomId: roomId);
     await updatePrefs(key, (ChatPrefs item) => item.copyWith(unread: value));
   }
 
-  Future<void> setDraft({String? contactId, String? roomId, required String draft}) async {
+  Future<void> setDraft({
+    String? contactId,
+    String? roomId,
+    required String draft,
+  }) async {
     final String key = conversationKey(contactId: contactId, roomId: roomId);
     await updatePrefs(key, (ChatPrefs item) => item.copyWith(draft: draft));
   }
@@ -670,53 +789,75 @@ class AppState extends ChangeNotifier {
   Future<void> renameContact(String contactId, String alias) async {
     await updatePrefs(
       'direct:$contactId',
-      (ChatPrefs item) => item.copyWith(alias: alias.trim().isEmpty ? null : alias.trim()),
+      (ChatPrefs item) =>
+          item.copyWith(alias: alias.trim().isEmpty ? null : alias.trim()),
     );
   }
 
   Future<void> setBlocked(String contactId, bool value) async {
-    await updatePrefs('direct:$contactId', (ChatPrefs item) => item.copyWith(blocked: value));
+    await updatePrefs(
+      'direct:$contactId',
+      (ChatPrefs item) => item.copyWith(blocked: value),
+    );
   }
 
   Future<void> togglePinMessage(String messageId) async {
     messages = messages
-        .map((ChatMessage item) =>
-            item.id == messageId ? item.copyWith(pinned: !item.pinned) : item)
+        .map(
+          (ChatMessage item) =>
+              item.id == messageId ? item.copyWith(pinned: !item.pinned) : item,
+        )
         .toList();
     await _persist();
   }
 
   Future<void> deleteMessages(List<String> ids) async {
     final Set<String> set = ids.toSet();
-    messages = messages.where((ChatMessage item) => !set.contains(item.id)).toList();
+    messages = messages
+        .where((ChatMessage item) => !set.contains(item.id))
+        .toList();
     await _persist();
   }
 
   Future<void> deleteConversation({String? contactId, String? roomId}) async {
     messages = messages
-        .where((ChatMessage item) => roomId != null
-            ? item.roomId != roomId
-            : item.roomId != null || item.contactId != contactId)
+        .where(
+          (ChatMessage item) => roomId != null
+              ? item.roomId != roomId
+              : item.roomId != null || item.contactId != contactId,
+        )
         .toList();
     final String key = conversationKey(contactId: contactId, roomId: roomId);
     prefs = Map<String, ChatPrefs>.from(prefs)
-      ..[key] = prefsForKey(key).copyWith(hidden: true, pinned: false, unread: false);
+      ..[key] = prefsForKey(key)
+          .copyWith(hidden: true, pinned: false, unread: false);
     await _persist();
   }
 
   List<ChatMessage> messagesFor({String? contactId, String? roomId}) {
     if (roomId != null) {
-      return messages.where((ChatMessage item) => item.roomId == roomId).toList();
+      return messages
+          .where((ChatMessage item) => item.roomId == roomId)
+          .toList();
     }
     return messages
-        .where((ChatMessage item) => item.roomId == null && item.contactId == contactId)
+        .where(
+          (ChatMessage item) =>
+              item.roomId == null && item.contactId == contactId,
+        )
         .toList();
   }
 
   int unreadFor({String? contactId, String? roomId}) {
-    final List<ChatMessage> thread = messagesFor(contactId: contactId, roomId: roomId);
+    final List<ChatMessage> thread = messagesFor(
+      contactId: contactId,
+      roomId: roomId,
+    );
     final int count = thread
-        .where((ChatMessage item) => !item.outgoing && item.state != MessageState.read)
+        .where(
+          (ChatMessage item) =>
+              !item.outgoing && item.state != MessageState.read,
+        )
         .length;
     final bool manual = prefsFor(contactId: contactId, roomId: roomId).unread;
     return count > 0 ? count : (manual ? 1 : 0);
@@ -732,7 +873,10 @@ class AppState extends ChangeNotifier {
   }
 
   ChatMessage? lastMessageFor({String? contactId, String? roomId}) {
-    final List<ChatMessage> thread = messagesFor(contactId: contactId, roomId: roomId);
+    final List<ChatMessage> thread = messagesFor(
+      contactId: contactId,
+      roomId: roomId,
+    );
     return thread.isEmpty ? null : thread.last;
   }
 
@@ -762,7 +906,10 @@ class AppState extends ChangeNotifier {
           muted: pref.muted,
           draft: pref.draft,
           online: mesh.endpointForContact(id)?.connected == true,
-          pending: last != null && last.outgoing && last.state == MessageState.queued,
+          pending:
+              last != null &&
+              last.outgoing &&
+              last.state == MessageState.queued,
         ),
       );
     }
@@ -861,7 +1008,12 @@ class AppState extends ChangeNotifier {
     await _persist();
   }
 
-  Future<void> _sendAck(String endpointId, String contactId, String messageId, MessageState state) async {
+  Future<void> _sendAck(
+    String endpointId,
+    String contactId,
+    String messageId,
+    MessageState state,
+  ) async {
     final String sealed = await _seal(contactId, <String, dynamic>{
       't': 'ack',
       'id': messageId,
@@ -874,8 +1026,10 @@ class AppState extends ChangeNotifier {
     final String? contactId = _endpointContacts[endpointId];
     if (contactId == null) return;
     final List<ChatMessage> queue = messages
-        .where((ChatMessage item) =>
-            item.state == MessageState.queued && _appliesTo(item, contactId))
+        .where(
+          (ChatMessage item) =>
+              item.state == MessageState.queued && _appliesTo(item, contactId),
+        )
         .toList();
     for (final ChatMessage message in queue) {
       await _deliver(message, endpointId, contactId);
@@ -889,20 +1043,27 @@ class AppState extends ChangeNotifier {
       await updatePrefs(key, (ChatPrefs item) => item.copyWith(unread: false));
     }
     final List<ChatMessage> unread = messages
-        .where((ChatMessage item) =>
-            !item.outgoing &&
-            item.state != MessageState.read &&
-            (roomId != null ? item.roomId == roomId : item.roomId == null && item.contactId == contactId))
+        .where(
+          (ChatMessage item) =>
+              !item.outgoing &&
+              item.state != MessageState.read &&
+              (roomId != null
+                  ? item.roomId == roomId
+                  : item.roomId == null && item.contactId == contactId),
+        )
         .toList();
     if (unread.isEmpty) return;
     messages = messages
-        .map((ChatMessage item) => !item.outgoing &&
-                item.state != MessageState.read &&
-                (roomId != null
-                    ? item.roomId == roomId
-                    : item.roomId == null && item.contactId == contactId)
-            ? item.copyWith(state: MessageState.read)
-            : item)
+        .map(
+          (ChatMessage item) =>
+              !item.outgoing &&
+                  item.state != MessageState.read &&
+                  (roomId != null
+                      ? item.roomId == roomId
+                      : item.roomId == null && item.contactId == contactId)
+              ? item.copyWith(state: MessageState.read)
+              : item,
+        )
         .toList();
     await _persist();
     for (final ChatMessage message in unread) {
@@ -915,17 +1076,23 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> deleteForMe(String messageId) async {
-    messages = messages.where((ChatMessage item) => item.id != messageId).toList();
+    messages = messages
+        .where((ChatMessage item) => item.id != messageId)
+        .toList();
     await _persist();
   }
 
   Future<void> deleteForAll(String messageId) async {
-    final ChatMessage? message =
-        messages.where((ChatMessage item) => item.id == messageId).firstOrNull;
+    final ChatMessage? message = messages
+        .where((ChatMessage item) => item.id == messageId)
+        .firstOrNull;
     if (message == null || !message.outgoing) return;
     messages = messages
-        .map((ChatMessage item) =>
-            item.id == messageId ? item.copyWith(deleted: true, filePath: null) : item)
+        .map(
+          (ChatMessage item) => item.id == messageId
+              ? item.copyWith(deleted: true, filePath: null)
+              : item,
+        )
         .toList();
     await _persist();
     final Iterable<MeshEndpoint> targets = message.roomId == null
@@ -1008,10 +1175,13 @@ class AppState extends ChangeNotifier {
         'roomName': room.name,
         'owner': displayName,
         'members': room.members
-            .map((String id) => <String, dynamic>{
-                  'id': id,
-                  'name': room.memberNames[id] ?? contacts[id]?.name ?? 'Appareil',
-                })
+            .map(
+              (String id) => <String, dynamic>{
+                'id': id,
+                'name':
+                    room.memberNames[id] ?? contacts[id]?.name ?? 'Appareil',
+              },
+            )
             .toList(),
       });
       await mesh.sendTo(endpoint.id, Uint8List.fromList(utf8.encode(sealed)));
@@ -1024,7 +1194,10 @@ class AppState extends ChangeNotifier {
     final Map<String, String> names = Map<String, String>.from(room.memberNames)
       ..[contactId] = contacts[contactId]?.name ?? 'Appareil';
     final Room updated = room.copyWith(
-      members: <String>[...room.members, if (!room.members.contains(contactId)) contactId],
+      members: <String>[
+        ...room.members,
+        if (!room.members.contains(contactId)) contactId,
+      ],
       memberNames: names,
     );
     await _saveRoom(updated);
@@ -1051,13 +1224,21 @@ class AppState extends ChangeNotifier {
     final Room? room = roomById(roomId);
     if (room == null) return;
     final String name =
-        room.requests.where((RoomRequest item) => item.contactId == contactId).firstOrNull?.name ??
-            contacts[contactId]?.name ??
-            'Appareil';
+        room.requests
+            .where((RoomRequest item) => item.contactId == contactId)
+            .firstOrNull
+            ?.name ??
+        contacts[contactId]?.name ??
+        'Appareil';
     final Room updated = room.copyWith(
-      members: <String>[...room.members, if (!room.members.contains(contactId)) contactId],
+      members: <String>[
+        ...room.members,
+        if (!room.members.contains(contactId)) contactId,
+      ],
       memberNames: <String, String>{...room.memberNames, contactId: name},
-      requests: room.requests.where((RoomRequest item) => item.contactId != contactId).toList(),
+      requests: room.requests
+          .where((RoomRequest item) => item.contactId != contactId)
+          .toList(),
     );
     await _saveRoom(updated);
     await _broadcastRoom(updated);
@@ -1069,10 +1250,13 @@ class AppState extends ChangeNotifier {
         'roomName': updated.name,
         'owner': displayName,
         'members': updated.members
-            .map((String id) => <String, dynamic>{
-                  'id': id,
-                  'name': updated.memberNames[id] ?? contacts[id]?.name ?? 'Appareil',
-                })
+            .map(
+              (String id) => <String, dynamic>{
+                'id': id,
+                'name':
+                    updated.memberNames[id] ?? contacts[id]?.name ?? 'Appareil',
+              },
+            )
             .toList(),
       });
       await mesh.sendTo(endpoint.id, Uint8List.fromList(utf8.encode(sealed)));
@@ -1084,7 +1268,9 @@ class AppState extends ChangeNotifier {
     if (room == null) return;
     await _saveRoom(
       room.copyWith(
-        requests: room.requests.where((RoomRequest item) => item.contactId != contactId).toList(),
+        requests: room.requests
+            .where((RoomRequest item) => item.contactId != contactId)
+            .toList(),
       ),
     );
     final MeshEndpoint? endpoint = mesh.endpointForContact(contactId);
@@ -1112,7 +1298,10 @@ class AppState extends ChangeNotifier {
     await mesh.sendTo(endpoint.id, Uint8List.fromList(utf8.encode(sealed)));
   }
 
-  Future<void> _handleRoomInvite(String contactId, Map<String, dynamic> inner) async {
+  Future<void> _handleRoomInvite(
+    String contactId,
+    Map<String, dynamic> inner,
+  ) async {
     final String? roomId = inner['roomId'] as String?;
     if (roomId == null) return;
     final Room? existing = roomById(roomId);
@@ -1122,14 +1311,19 @@ class AppState extends ChangeNotifier {
       name: (inner['roomName'] as String?) ?? 'Salon',
       ownerId: contactId,
       members: <String>[contactId],
-      memberNames: <String, String>{contactId: (inner['owner'] as String?) ?? 'Appareil'},
+      memberNames: <String, String>{
+        contactId: (inner['owner'] as String?) ?? 'Appareil',
+      },
       status: RoomStatus.invited,
       createdAt: DateTime.now(),
     );
     await _saveRoom(room);
   }
 
-  Future<void> _handleRoomRequest(String contactId, Map<String, dynamic> inner) async {
+  Future<void> _handleRoomRequest(
+    String contactId,
+    Map<String, dynamic> inner,
+  ) async {
     final String? roomId = inner['roomId'] as String?;
     if (roomId == null) return;
     Room? room = roomById(roomId);
@@ -1141,10 +1335,13 @@ class AppState extends ChangeNotifier {
         createdAt: DateTime.now(),
       );
     }
-    final String name = (inner['name'] as String?) ?? contacts[contactId]?.name ?? 'Appareil';
+    final String name =
+        (inner['name'] as String?) ?? contacts[contactId]?.name ?? 'Appareil';
     final Room updated = room.copyWith(
       requests: <RoomRequest>[
-        ...room.requests.where((RoomRequest item) => item.contactId != contactId),
+        ...room.requests.where(
+          (RoomRequest item) => item.contactId != contactId,
+        ),
         RoomRequest(contactId: contactId, name: name),
       ],
     );
@@ -1154,7 +1351,8 @@ class AppState extends ChangeNotifier {
   Future<void> _handleRoomState(Map<String, dynamic> inner) async {
     final String? roomId = inner['roomId'] as String?;
     if (roomId == null) return;
-    final List<dynamic> raw = (inner['members'] as List<dynamic>?) ?? <dynamic>[];
+    final List<dynamic> raw =
+        (inner['members'] as List<dynamic>?) ?? <dynamic>[];
     final List<String> ids = <String>[];
     final Map<String, String> names = <String, String>{};
     for (final dynamic item in raw) {
@@ -1165,18 +1363,19 @@ class AppState extends ChangeNotifier {
       names[id] = (row['name'] as String?) ?? 'Appareil';
     }
     final Room? existing = roomById(roomId);
-    final Room room = (existing ??
-            Room(
-              id: roomId,
-              name: (inner['roomName'] as String?) ?? 'Salon',
-              ownerId: '',
-              createdAt: DateTime.now(),
-            ))
-        .copyWith(
-      status: RoomStatus.active,
-      members: ids,
-      memberNames: names,
-    );
+    final Room room =
+        (existing ??
+                Room(
+                  id: roomId,
+                  name: (inner['roomName'] as String?) ?? 'Salon',
+                  ownerId: '',
+                  createdAt: DateTime.now(),
+                ))
+            .copyWith(
+              status: RoomStatus.active,
+              members: ids,
+              memberNames: names,
+            );
     await _saveRoom(room);
   }
 
@@ -1201,7 +1400,9 @@ class AppState extends ChangeNotifier {
         name: (inner['roomName'] as String?) ?? 'Salon',
         ownerId: contactId,
         members: <String>[contactId],
-        memberNames: <String, String>{contactId: contacts[contactId]?.name ?? 'Appareil'},
+        memberNames: <String, String>{
+          contactId: contacts[contactId]?.name ?? 'Appareil',
+        },
         createdAt: DateTime.now(),
       ),
     );
@@ -1211,12 +1412,20 @@ class AppState extends ChangeNotifier {
   // Pièces jointes : envoi par morceaux, reprise, progression
   // ---------------------------------------------------------------------------
 
-  Future<void> _sendControl(String endpointId, String contactId, Map<String, dynamic> payload) async {
+  Future<void> _sendControl(
+    String endpointId,
+    String contactId,
+    Map<String, dynamic> payload,
+  ) async {
     final String sealed = await _seal(contactId, payload);
     await mesh.sendTo(endpointId, Uint8List.fromList(utf8.encode(sealed)));
   }
 
-  Future<void> _startTransfer(ChatMessage message, String endpointId, String contactId) async {
+  Future<void> _startTransfer(
+    ChatMessage message,
+    String endpointId,
+    String contactId,
+  ) async {
     if (_activeTransfers.contains(message.id)) return;
     final String? path = message.filePath;
     if (path == null) return;
@@ -1284,7 +1493,10 @@ class AppState extends ChangeNotifier {
     final Completer<bool> completer = Completer<bool>();
     _chunkWaiters[key] = completer;
     try {
-      return await completer.future.timeout(const Duration(seconds: 25), onTimeout: () => false);
+      return await completer.future.timeout(
+        const Duration(seconds: 25),
+        onTimeout: () => false,
+      );
     } finally {
       _chunkWaiters.remove(key);
     }
@@ -1329,7 +1541,10 @@ class AppState extends ChangeNotifier {
     });
   }
 
-  Future<void> _handleFileChunk(String contactId, Map<String, dynamic> inner) async {
+  Future<void> _handleFileChunk(
+    String contactId,
+    Map<String, dynamic> inner,
+  ) async {
     final String? tid = inner['tid'] as String?;
     final int? index = inner['idx'] as int?;
     final String? data = inner['data'] as String?;
@@ -1374,7 +1589,10 @@ class AppState extends ChangeNotifier {
 
   Future<void> _finishIncoming(_IncomingTransfer transfer, File part) async {
     final String dir = await store.attachmentsDir();
-    final String safeName = transfer.name.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+    final String safeName = transfer.name.replaceAll(
+      RegExp(r'[^A-Za-z0-9._-]'),
+      '_',
+    );
     final String finalPath = '$dir/${transfer.id}-$safeName';
     await part.copy(finalPath);
     await part.delete();
@@ -1399,11 +1617,15 @@ class AppState extends ChangeNotifier {
       ),
     ];
     await _persist();
-    await _sendControl(transfer.endpointId, transfer.contactId, <String, dynamic>{
-      't': 'fileDone',
-      'tid': transfer.id,
-      'msgId': transfer.msgId,
-    });
+    await _sendControl(
+      transfer.endpointId,
+      transfer.contactId,
+      <String, dynamic>{
+        't': 'fileDone',
+        'tid': transfer.id,
+        'msgId': transfer.msgId,
+      },
+    );
     _incoming.remove(transfer.id);
   }
 
@@ -1414,12 +1636,16 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> resumeTransfers() async {
-    for (final ChatMessage message in messages.where((ChatMessage item) =>
-        item.outgoing &&
-        item.isIncomingTransfer &&
-        item.state != MessageState.delivered &&
-        item.state != MessageState.read)) {
-      final Room? room = message.roomId == null ? null : roomById(message.roomId!);
+    for (final ChatMessage message in messages.where(
+      (ChatMessage item) =>
+          item.outgoing &&
+          item.isIncomingTransfer &&
+          item.state != MessageState.delivered &&
+          item.state != MessageState.read,
+    )) {
+      final Room? room = message.roomId == null
+          ? null
+          : roomById(message.roomId!);
       MeshEndpoint? endpoint;
       if (room != null) {
         for (final String memberId in room.members) {
@@ -1427,7 +1653,9 @@ class AppState extends ChangeNotifier {
           if (endpoint != null) break;
         }
       }
-      endpoint ??= mesh.connectedEndpoints.isEmpty ? null : mesh.connectedEndpoints.first;
+      endpoint ??= mesh.connectedEndpoints.isEmpty
+          ? null
+          : mesh.connectedEndpoints.first;
       if (endpoint == null) continue;
       final String? contactId = endpoint.contactId;
       if (contactId == null) continue;

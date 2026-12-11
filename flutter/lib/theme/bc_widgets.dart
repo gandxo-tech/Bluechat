@@ -62,7 +62,10 @@ class BcPastille extends StatelessWidget {
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(color: color ?? Bc.blue, shape: BoxShape.circle),
+      decoration: BoxDecoration(
+        color: color ?? Bc.blue,
+        shape: BoxShape.circle,
+      ),
     );
   }
 }
@@ -105,7 +108,10 @@ class BcBar extends StatelessWidget {
               SizedBox(
                 width: 16,
                 height: 16,
-                child: CircularProgressIndicator(strokeWidth: 2, color: Bc.outgoingText),
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Bc.outgoingText,
+                ),
               )
             else if (icon != null)
               BcIcon(name: icon!, size: 20, color: Bc.outgoingText),
@@ -152,7 +158,9 @@ class BcGhost extends StatelessWidget {
     final Color tone = danger ? Bc.red : Bc.white;
     final Widget content = Row(
       mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
-      mainAxisAlignment: expand ? MainAxisAlignment.center : MainAxisAlignment.start,
+      mainAxisAlignment: expand
+          ? MainAxisAlignment.center
+          : MainAxisAlignment.start,
       children: <Widget>[
         if (icon != null) ...<Widget>[
           BcIcon(name: icon!, size: 18, color: tone),
@@ -177,11 +185,15 @@ class BcGhost extends StatelessWidget {
       onPressed: onPressed,
       style: TextButton.styleFrom(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        minimumSize: expand ? const Size(double.infinity, 46) : const Size(0, 44),
+        minimumSize: expand
+            ? const Size(double.infinity, 46)
+            : const Size(0, 44),
         backgroundColor: Bc.surfaceSoft,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(10),
-          side: BorderSide(color: danger ? Bc.red.withValues(alpha: 0.5) : Bc.line),
+          side: BorderSide(
+            color: danger ? Bc.red.withValues(alpha: 0.5) : Bc.line,
+          ),
         ),
       ),
       child: content,
@@ -214,10 +226,7 @@ class BcPill extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          if (dot) ...<Widget>[
-            BcPastille(size: 6),
-            const SizedBox(width: 6),
-          ],
+          if (dot) ...<Widget>[BcPastille(size: 6), const SizedBox(width: 6)],
           Flexible(
             child: Text(
               label,
@@ -259,10 +268,7 @@ class BcSectionTitle extends StatelessWidget {
         ),
         const SizedBox(width: 10),
         Expanded(child: Container(height: 1, color: Bc.line)),
-        if (trailing != null) ...<Widget>[
-          const SizedBox(width: 10),
-          trailing!,
-        ],
+        if (trailing != null) ...<Widget>[const SizedBox(width: 10), trailing!],
       ],
     );
   }
@@ -330,6 +336,23 @@ enum BcIconName {
   sun,
   moon,
   userX,
+  smile,
+  paw,
+  cup,
+  ball,
+  car,
+  bulb,
+  hash,
+  backspace,
+  done,
+  doneAll,
+  clock,
+  radioOn,
+  radioOff,
+  mix,
+  shield,
+  doc,
+  refresh,
 }
 
 /// Icônes dessinées au trait fin, sans emoji.
@@ -353,7 +376,11 @@ class BcIcon extends StatelessWidget {
       width: size,
       height: size,
       child: CustomPaint(
-        painter: _BcIconPainter(name: name, color: color ?? Bc.white, stroke: stroke),
+        painter: _BcIconPainter(
+          name: name,
+          color: color ?? Bc.white,
+          stroke: stroke,
+        ),
       ),
     );
   }
@@ -415,8 +442,14 @@ class _BcIconPainter extends CustomPainter {
         for (int i = 0; i < 8; i++) {
           final double a = i * math.pi / 4;
           canvas.drawLine(
-            Offset(w * 0.5 + math.cos(a) * w * 0.32, h * 0.5 + math.sin(a) * h * 0.32),
-            Offset(w * 0.5 + math.cos(a) * w * 0.45, h * 0.5 + math.sin(a) * h * 0.45),
+            Offset(
+              w * 0.5 + math.cos(a) * w * 0.32,
+              h * 0.5 + math.sin(a) * h * 0.32,
+            ),
+            Offset(
+              w * 0.5 + math.cos(a) * w * 0.45,
+              h * 0.5 + math.sin(a) * h * 0.45,
+            ),
             p,
           );
         }
@@ -592,8 +625,14 @@ class _BcIconPainter extends CustomPainter {
           ..close();
         canvas.drawPath(path, fill..style = PaintingStyle.fill);
       case BcIconName.pause:
-        canvas.drawRect(Rect.fromLTWH(0.32 * w, 0.24 * h, 0.1 * w, 0.52 * h), fill);
-        canvas.drawRect(Rect.fromLTWH(0.58 * w, 0.24 * h, 0.1 * w, 0.52 * h), fill);
+        canvas.drawRect(
+          Rect.fromLTWH(0.32 * w, 0.24 * h, 0.1 * w, 0.52 * h),
+          fill,
+        );
+        canvas.drawRect(
+          Rect.fromLTWH(0.58 * w, 0.24 * h, 0.1 * w, 0.52 * h),
+          fill,
+        );
       case BcIconName.file:
         final Path path = Path()
           ..moveTo(0.26 * w, 0.12 * h)
@@ -642,7 +681,10 @@ class _BcIconPainter extends CustomPainter {
         canvas.drawPath(path, p);
         canvas.drawLine(pt(0.5, 0.62), pt(0.5, 0.86), p);
       case BcIconName.archive:
-        canvas.drawRect(Rect.fromLTWH(0.16 * w, 0.26 * h, 0.68 * w, 0.12 * h), p);
+        canvas.drawRect(
+          Rect.fromLTWH(0.16 * w, 0.26 * h, 0.68 * w, 0.12 * h),
+          p,
+        );
         final Path path = Path()
           ..moveTo(0.22 * w, 0.38 * h)
           ..lineTo(0.26 * w, 0.8 * h)
@@ -694,8 +736,14 @@ class _BcIconPainter extends CustomPainter {
         for (int i = 0; i < 8; i++) {
           final double a = i * math.pi / 4;
           canvas.drawLine(
-            Offset(w * 0.5 + math.cos(a) * w * 0.3, h * 0.5 + math.sin(a) * h * 0.3),
-            Offset(w * 0.5 + math.cos(a) * w * 0.42, h * 0.5 + math.sin(a) * h * 0.42),
+            Offset(
+              w * 0.5 + math.cos(a) * w * 0.3,
+              h * 0.5 + math.sin(a) * h * 0.3,
+            ),
+            Offset(
+              w * 0.5 + math.cos(a) * w * 0.42,
+              h * 0.5 + math.sin(a) * h * 0.42,
+            ),
             p,
           );
         }
@@ -717,6 +765,170 @@ class _BcIconPainter extends CustomPainter {
         );
         canvas.drawLine(pt(0.7, 0.4), pt(0.86, 0.56), p);
         canvas.drawLine(pt(0.86, 0.4), pt(0.7, 0.56), p);
+      case BcIconName.smile:
+        canvas.drawCircle(pt(0.5, 0.5), w * 0.36, p);
+        canvas.drawCircle(pt(0.38, 0.42), w * 0.035, fill);
+        canvas.drawCircle(pt(0.62, 0.42), w * 0.035, fill);
+        canvas.drawArc(
+          Rect.fromLTWH(0.32 * w, 0.48 * h, 0.36 * w, 0.24 * h),
+          0.2,
+          math.pi - 0.4,
+          false,
+          p,
+        );
+      case BcIconName.paw:
+        canvas.drawCircle(pt(0.5, 0.62), w * 0.16, p);
+        for (final Offset at in <Offset>[
+          Offset(0.26, 0.42),
+          Offset(0.42, 0.3),
+          Offset(0.58, 0.3),
+          Offset(0.74, 0.42),
+        ]) {
+          canvas.drawCircle(pt(at.dx, at.dy), w * 0.075, p);
+        }
+      case BcIconName.cup:
+        final Path path = Path()
+          ..moveTo(0.18 * w, 0.34 * h)
+          ..lineTo(0.68 * w, 0.34 * h)
+          ..lineTo(0.64 * w, 0.8 * h)
+          ..lineTo(0.22 * w, 0.8 * h)
+          ..close();
+        canvas.drawPath(path, p);
+        canvas.drawArc(
+          Rect.fromLTWH(0.64 * w, 0.42 * h, 0.2 * w, 0.22 * h),
+          -math.pi / 2,
+          math.pi,
+          false,
+          p,
+        );
+        canvas.drawLine(pt(0.14, 0.88), pt(0.72, 0.88), p);
+      case BcIconName.ball:
+        canvas.drawCircle(pt(0.5, 0.5), w * 0.36, p);
+        canvas.drawArc(
+          Rect.fromLTWH(0.3 * w, 0.3 * h, 0.4 * w, 0.4 * h),
+          -0.6,
+          2.2,
+          false,
+          p,
+        );
+        canvas.drawLine(pt(0.28, 0.3), pt(0.6, 0.5), p);
+        canvas.drawLine(pt(0.6, 0.5), pt(0.34, 0.7), p);
+      case BcIconName.car:
+        final Path body = Path()
+          ..moveTo(0.12 * w, 0.64 * h)
+          ..lineTo(0.12 * w, 0.5 * h)
+          ..lineTo(0.26 * w, 0.5 * h)
+          ..lineTo(0.36 * w, 0.34 * h)
+          ..lineTo(0.66 * w, 0.34 * h)
+          ..lineTo(0.78 * w, 0.5 * h)
+          ..lineTo(0.88 * w, 0.5 * h)
+          ..lineTo(0.88 * w, 0.64 * h)
+          ..close();
+        canvas.drawPath(body, p);
+        canvas.drawCircle(pt(0.3, 0.68), w * 0.08, p);
+        canvas.drawCircle(pt(0.7, 0.68), w * 0.08, p);
+      case BcIconName.bulb:
+        canvas.drawCircle(pt(0.5, 0.4), w * 0.22, p);
+        canvas.drawLine(pt(0.42, 0.6), pt(0.42, 0.72), p);
+        canvas.drawLine(pt(0.58, 0.6), pt(0.58, 0.72), p);
+        canvas.drawLine(pt(0.4, 0.8), pt(0.6, 0.8), p);
+        canvas.drawLine(pt(0.46, 0.88), pt(0.54, 0.88), p);
+      case BcIconName.hash:
+        canvas.drawLine(pt(0.38, 0.16), pt(0.3, 0.84), p);
+        canvas.drawLine(pt(0.66, 0.16), pt(0.58, 0.84), p);
+        canvas.drawLine(pt(0.2, 0.38), pt(0.84, 0.38), p);
+        canvas.drawLine(pt(0.16, 0.64), pt(0.8, 0.64), p);
+      case BcIconName.backspace:
+        final Path path = Path()
+          ..moveTo(0.42 * w, 0.24 * h)
+          ..lineTo(0.88 * w, 0.24 * h)
+          ..lineTo(0.88 * w, 0.76 * h)
+          ..lineTo(0.42 * w, 0.76 * h)
+          ..lineTo(0.12 * w, 0.5 * h)
+          ..close();
+        canvas.drawPath(path, p);
+        canvas.drawLine(pt(0.5, 0.4), pt(0.72, 0.6), p);
+        canvas.drawLine(pt(0.72, 0.4), pt(0.5, 0.6), p);
+      case BcIconName.done:
+        final Path path = Path()
+          ..moveTo(0.22 * w, 0.52 * h)
+          ..lineTo(0.42 * w, 0.72 * h)
+          ..lineTo(0.78 * w, 0.3 * h);
+        canvas.drawPath(path, p);
+      case BcIconName.doneAll:
+        canvas.drawPath(
+          Path()
+            ..moveTo(0.1 * w, 0.52 * h)
+            ..lineTo(0.26 * w, 0.7 * h)
+            ..lineTo(0.52 * w, 0.4 * h),
+          p,
+        );
+        canvas.drawPath(
+          Path()
+            ..moveTo(0.36 * w, 0.52 * h)
+            ..lineTo(0.62 * w, 0.8 * h)
+            ..lineTo(0.94 * w, 0.3 * h),
+          p,
+        );
+      case BcIconName.clock:
+        canvas.drawCircle(pt(0.5, 0.5), w * 0.34, p);
+        canvas.drawLine(pt(0.5, 0.3), pt(0.5, 0.52), p);
+        canvas.drawLine(pt(0.5, 0.52), pt(0.66, 0.62), p);
+      case BcIconName.radioOn:
+        canvas.drawCircle(pt(0.5, 0.5), w * 0.34, p);
+        canvas.drawCircle(pt(0.5, 0.5), w * 0.18, fill);
+      case BcIconName.radioOff:
+        canvas.drawCircle(pt(0.5, 0.5), w * 0.34, p);
+      case BcIconName.mix:
+        canvas.drawCircle(pt(0.38, 0.5), w * 0.26, p);
+        canvas.drawCircle(pt(0.62, 0.5), w * 0.26, p);
+        canvas.drawCircle(pt(0.5, 0.5), w * 0.06, fill);
+      case BcIconName.shield:
+        final Path path = Path()
+          ..moveTo(0.5 * w, 0.1 * h)
+          ..lineTo(0.82 * w, 0.24 * h)
+          ..lineTo(0.78 * w, 0.62 * h)
+          ..quadraticBezierTo(0.66 * w, 0.82 * h, 0.5 * w, 0.9 * h)
+          ..quadraticBezierTo(0.34 * w, 0.82 * h, 0.22 * w, 0.62 * h)
+          ..lineTo(0.18 * w, 0.24 * h)
+          ..close();
+        canvas.drawPath(path, p);
+        canvas.drawPath(
+          Path()
+            ..moveTo(0.34 * w, 0.5 * h)
+            ..lineTo(0.46 * w, 0.62 * h)
+            ..lineTo(0.68 * w, 0.36 * h),
+          p,
+        );
+      case BcIconName.doc:
+        final Path path = Path()
+          ..moveTo(0.26 * w, 0.1 * h)
+          ..lineTo(0.6 * w, 0.1 * h)
+          ..lineTo(0.76 * w, 0.28 * h)
+          ..lineTo(0.76 * w, 0.9 * h)
+          ..lineTo(0.26 * w, 0.9 * h)
+          ..close();
+        canvas.drawPath(path, p);
+        canvas.drawLine(pt(0.6, 0.1), pt(0.6, 0.28), p);
+        canvas.drawLine(pt(0.6, 0.28), pt(0.76, 0.28), p);
+        for (final double y in <double>[0.46, 0.6, 0.74]) {
+          canvas.drawLine(pt(0.36, y), pt(0.66, y), p);
+        }
+      case BcIconName.refresh:
+        canvas.drawArc(
+          Rect.fromLTWH(0.2 * w, 0.2 * h, 0.6 * w, 0.6 * h),
+          -math.pi * 0.35,
+          math.pi * 1.6,
+          false,
+          p,
+        );
+        canvas.drawPath(
+          Path()
+            ..moveTo(0.66 * w, 0.14 * h)
+            ..lineTo(0.82 * w, 0.28 * h)
+            ..lineTo(0.62 * w, 0.32 * h),
+          p,
+        );
     }
   }
 

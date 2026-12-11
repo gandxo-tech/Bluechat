@@ -1,20 +1,22 @@
 import 'dart:async';
-import 'dart:math' as math;
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../data/attachments.dart';
+import '../data/emoji_sticker.dart';
+import '../data/emojis.dart';
 import '../data/format.dart';
 import '../data/models.dart';
 import '../state/app_state.dart';
 import '../theme/bc_theme.dart';
 import '../theme/bc_widgets.dart';
 import '../widgets/bc_avatar.dart';
+import '../widgets/emoji_picker.dart';
 import '../widgets/message_bubble.dart';
 import '../widgets/send_sheets.dart';
-import 'contacts_screen.dart';
 
 class ChatScreen extends StatefulWidget {
   const ChatScreen({required this.state, required this.contactId, super.key});
@@ -30,6 +32,7 @@ class _ChatScreenState extends State<ChatScreen> {
   final TextEditingController _field = TextEditingController();
   final TextEditingController _search = TextEditingController();
   final ScrollController _scroll = ScrollController();
+  final FocusNode _focus = FocusNode();
   final Map<String, GlobalKey> _keys = <String, GlobalKey>{};
   Timer? _draftTimer;
 
@@ -40,6 +43,7 @@ class _ChatScreenState extends State<ChatScreen> {
   bool _selectionMode = false;
   final Set<String> _selected = <String>{};
   bool _markingRead = false;
+  bool _emojiOpen = false;
 
   AppState get _state => widget.state;
   String get _contactId => widget.contactId;
@@ -87,6 +91,7 @@ class _ChatScreenState extends State<ChatScreen> {
     _field.dispose();
     _search.dispose();
     _scroll.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
@@ -154,6 +159,50 @@ class _ChatScreenState extends State<ChatScreen> {
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeOut,
     );
+  }
+
+  void _toggleEmoji() {
+    FocusScope.of(context).unfocus();
+    setState(() => _emojiOpen = !_emojiOpen);
+  }
+
+  void _insertEmoji(String char) {
+    _field.value = insertEmojiAtCursor(_field.value, char);
+    _state.rememberEmoji(char);
+    setState(() {});
+  }
+
+  Future<void> _sendSticker(String first, String second) async {
+    try {
+      final String path = await renderEmojiSticker(_state, first, second);
+      final int size = await File(path).length();
+      await _state.sendAttachment(
+        path: path,
+        name: 'autocollant.png',
+        size: size,
+        kind: MessageKind.photo,
+        contactId: _contactId,
+      );
+      if (!mounted) return;
+      setState(() {});
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+      if (!mounted || !_scroll.hasClients) return;
+      _scroll.animateTo(
+        _scroll.position.maxScrollExtent,
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOut,
+      );
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(const SnackBar(content: Text('Autocollant envoyé.')));
+    } on Object {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          const SnackBar(content: Text('Autocollant impossible à créer.')),
+        );
+    }
   }
 
   void _toggleSelection(ChatMessage message) {
@@ -374,9 +423,14 @@ class _ChatScreenState extends State<ChatScreen> {
                 ],
               ),
               const SizedBox(height: 14),
-              _InfoLine(
-                'Empreinte',
-                _state.myFingerprint ?? contact.fingerprint,
+              _InfoLine('Code du téléphone', contact.fingerprint),
+              _InfoLine('Ton code', _state.myFingerprint ?? 'pas encore créé'),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  'Un code court qui identifie le téléphone de ton contact. S\'il est identique des deux côtés, c\'est bien lui.',
+                  style: TextStyle(fontSize: 11, color: Bc.muted, height: 1.45),
+                ),
               ),
               _InfoLine('Identifiant', contact.id.toUpperCase()),
               _InfoLine('Vu', BcFormat.relative(contact.lastSeen)),
@@ -580,9 +634,17 @@ class _ChatScreenState extends State<ChatScreen> {
     }
 
     return PopScope(
-      canPop: !_selectionMode && !_searching && _query.isEmpty,
+      canPop: !_selectionMode && !_searching && _query.isEmpty && !_emojiOpen,
       onPopInvokedWithResult: (bool didPop, Object? result) {
         if (didPop) return;
+        if (_emojiOpen) {
+          setState(() => _emojiOpen = false);
+          return;
+        }
+        if (MediaQuery.of(context).viewInsets.bottom > 0) {
+          FocusScope.of(context).unfocus();
+          return;
+        }
         setState(() {
           if (_selectionMode) {
             _selectionMode = false;
@@ -678,10 +740,13 @@ class _ChatScreenState extends State<ChatScreen> {
                       decoration: InputDecoration(
                         isDense: true,
                         hintText: 'Chercher dans la conversation',
-                        prefixIcon: Icon(
-                          Icons.search,
-                          size: 18,
-                          color: Bc.muted,
+                        prefixIcon: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: BcIcon(
+                            name: BcIconName.search,
+                            size: 17,
+                            color: Bc.muted,
+                          ),
                         ),
                         suffixIcon: _query.isEmpty
                             ? null
@@ -759,10 +824,23 @@ class _ChatScreenState extends State<ChatScreen> {
                   ),
                 _Composer(
                   field: _field,
+                  focusNode: _focus,
                   canSend: _field.text.trim().isNotEmpty,
+                  emojiOpen: _emojiOpen,
                   onSend: _send,
                   onAttach: _attachmentMenu,
+                  onEmoji: _toggleEmoji,
+                  onTyping: () {
+                    if (_emojiOpen) setState(() => _emojiOpen = false);
+                  },
                 ),
+                if (_emojiOpen)
+                  EmojiPicker(
+                    onEmoji: _insertEmoji,
+                    onSticker: _sendSticker,
+                    onClose: () => setState(() => _emojiOpen = false),
+                    recents: _state.recentEmojis,
+                  ),
               ],
             ),
           ),
@@ -775,8 +853,16 @@ class _ChatScreenState extends State<ChatScreen> {
     final List<Widget> children = <Widget>[];
     for (int index = 0; index < shown.length; index++) {
       final ChatMessage message = shown[index];
+      final ChatMessage? previous = index == 0 ? null : shown[index - 1];
       final bool newDay =
-          index == 0 || !BcFormat.sameDay(shown[index - 1].at, message.at);
+          previous == null || !BcFormat.sameDay(previous.at, message.at);
+      final bool grouped =
+          previous != null &&
+          !newDay &&
+          previous.outgoing == message.outgoing &&
+          previous.kind != MessageKind.system &&
+          message.kind != MessageKind.system &&
+          message.at.difference(previous.at).inMinutes < 4;
       if (newDay) {
         children.add(
           Padding(
@@ -810,6 +896,7 @@ class _ChatScreenState extends State<ChatScreen> {
         MessageBubble(
           key: key,
           message: message,
+          grouped: grouped,
           selected: _selected.contains(message.id),
           selectionMode: _selectionMode,
           highlight: _highlight == message.id,
@@ -1010,22 +1097,30 @@ class _Empty extends StatelessWidget {
 class _Composer extends StatelessWidget {
   const _Composer({
     required this.field,
+    required this.focusNode,
     required this.canSend,
+    required this.emojiOpen,
     required this.onSend,
     required this.onAttach,
+    required this.onEmoji,
+    required this.onTyping,
   });
 
   final TextEditingController field;
+  final FocusNode focusNode;
   final bool canSend;
+  final bool emojiOpen;
   final VoidCallback onSend;
   final VoidCallback onAttach;
+  final VoidCallback onEmoji;
+  final VoidCallback onTyping;
 
   @override
   Widget build(BuildContext context) {
     final double bottom = MediaQuery.of(context).viewInsets.bottom;
     final bool dark = Bc.isDark;
     return Container(
-      padding: EdgeInsets.fromLTRB(10, 8, 10, bottom > 0 ? 8 : 12),
+      padding: EdgeInsets.fromLTRB(6, 8, 8, bottom > 0 || emojiOpen ? 8 : 12),
       decoration: BoxDecoration(
         color: Bc.bg,
         border: Border(top: BorderSide(color: Bc.line)),
@@ -1033,6 +1128,7 @@ class _Composer extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
           children: <Widget>[
             IconButton(
               onPressed: onAttach,
@@ -1042,34 +1138,45 @@ class _Composer extends StatelessWidget {
             Expanded(
               child: TextField(
                 controller: field,
+                focusNode: focusNode,
                 minLines: 1,
-                maxLines: 4,
-                textInputAction: TextInputAction.send,
-                onSubmitted: (_) => onSend(),
+                maxLines: 6,
+                keyboardType: TextInputType.multiline,
+                textInputAction: TextInputAction.newline,
+                onTap: onTyping,
+                onChanged: (_) => onTyping(),
                 style: TextStyle(fontSize: 14.5, color: Bc.white),
                 decoration: InputDecoration(
                   isDense: true,
                   hintText: 'Écris un message',
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 16,
-                    vertical: 11,
+                    vertical: 12,
                   ),
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(999),
+                    borderRadius: BorderRadius.circular(22),
                     borderSide: BorderSide(color: Bc.line),
                   ),
                   enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(999),
+                    borderRadius: BorderRadius.circular(22),
                     borderSide: BorderSide(color: Bc.line),
                   ),
                   focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(999),
+                    borderRadius: BorderRadius.circular(22),
                     borderSide: BorderSide(color: Bc.blue),
                   ),
                 ),
               ),
             ),
-            const SizedBox(width: 8),
+            IconButton(
+              onPressed: onEmoji,
+              tooltip: emojiOpen ? 'Fermer le clavier' : 'Ouvrir les émojis',
+              icon: BcIcon(
+                name: BcIconName.smile,
+                color: emojiOpen ? Bc.blueSoft : Bc.muted,
+              ),
+            ),
+            const SizedBox(width: 4),
             SizedBox(
               width: 46,
               height: 46,

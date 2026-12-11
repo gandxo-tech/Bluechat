@@ -93,7 +93,9 @@ class _BluechatAppState extends State<BluechatApp> with WidgetsBindingObserver {
               textScaler: TextScaler.linear(widget.state.textSize.factor),
             ),
             child: KeyedSubtree(
-              key: ValueKey<String>('${brightness.name}-${widget.state.textSize.name}'),
+              key: ValueKey<String>(
+                '${brightness.name}-${widget.state.textSize.name}',
+              ),
               child: child ?? const SizedBox.shrink(),
             ),
           ),
@@ -157,6 +159,7 @@ class _RootState extends State<_Root> {
 
     final Widget screen = switch (_stage) {
       _Stage.onboarding => OnboardingScreen(
+        state: widget.state,
         onFinish: () => setState(() => _stage = _Stage.signup),
       ),
       _Stage.signup => SignupScreen(

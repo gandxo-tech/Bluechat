@@ -49,8 +49,9 @@ class _ContactsScreenState extends State<ContactsScreen> {
   }
 
   Future<void> _rename(NearbyContact contact) async {
-    final TextEditingController controller =
-        TextEditingController(text: _state.contactName(contact.id) ?? contact.name);
+    final TextEditingController controller = TextEditingController(
+      text: _state.contactName(contact.id) ?? contact.name,
+    );
     final String? value = await showDialog<String>(
       context: context,
       builder: (BuildContext context) => AlertDialog(
@@ -59,7 +60,10 @@ class _ContactsScreenState extends State<ContactsScreen> {
           controller: controller,
           autofocus: true,
           maxLength: 24,
-          decoration: InputDecoration(hintText: 'Nom local', helperText: contact.name),
+          decoration: InputDecoration(
+            hintText: 'Nom local',
+            helperText: contact.name,
+          ),
         ),
         actions: <Widget>[
           TextButton(
@@ -105,12 +109,21 @@ class _ContactsScreenState extends State<ContactsScreen> {
                       children: <Widget>[
                         Text(
                           _state.contactName(contact.id) ?? contact.name,
-                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          contact.bio.isEmpty ? 'Pas de bio partagée.' : contact.bio,
-                          style: TextStyle(fontSize: 12.5, color: Bc.muted, height: 1.4),
+                          contact.bio.isEmpty
+                              ? 'Pas de bio partagée.'
+                              : contact.bio,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: Bc.muted,
+                            height: 1.4,
+                          ),
                         ),
                       ],
                     ),
@@ -119,7 +132,14 @@ class _ContactsScreenState extends State<ContactsScreen> {
               ),
               const SizedBox(height: 14),
               _Line('Nom diffusé', contact.name),
-              _Line('Empreinte', contact.fingerprint),
+              _Line('Code du téléphone', contact.fingerprint),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  'Un code court qui identifie le téléphone de ton contact. S\'il est identique des deux côtés, c\'est bien lui.',
+                  style: TextStyle(fontSize: 11, color: Bc.muted, height: 1.45),
+                ),
+              ),
               _Line('Identifiant', contact.id.toUpperCase()),
               _Line('Vu', BcFormat.relative(contact.lastSeen)),
               const SizedBox(height: 12),
@@ -134,8 +154,10 @@ class _ContactsScreenState extends State<ContactsScreen> {
                         Navigator.of(sheet).pop();
                         Navigator.of(context).push(
                           MaterialPageRoute<void>(
-                            builder: (BuildContext context) =>
-                                ChatScreen(state: _state, contactId: contact.id),
+                            builder: (BuildContext context) => ChatScreen(
+                              state: _state,
+                              contactId: contact.id,
+                            ),
                           ),
                         );
                       },
@@ -168,14 +190,19 @@ class _ContactsScreenState extends State<ContactsScreen> {
   Widget build(BuildContext context) {
     final List<MeshEndpoint> found = _mesh.endpoints.values.toList()
       ..sort((MeshEndpoint a, MeshEndpoint b) => a.name.compareTo(b.name));
-    final List<MeshEndpoint> connected =
-        found.where((MeshEndpoint e) => e.connected).toList();
-    final List<MeshEndpoint> atRange =
-        found.where((MeshEndpoint e) => !e.connected).toList();
+    final List<MeshEndpoint> connected = found
+        .where((MeshEndpoint e) => e.connected)
+        .toList();
+    final List<MeshEndpoint> atRange = found
+        .where((MeshEndpoint e) => !e.connected)
+        .toList();
     final List<NearbyContact> known = _state.contacts.values.toList()
-      ..sort((NearbyContact a, NearbyContact b) =>
-          (_state.contactName(a.id) ?? a.name)
-              .compareTo(_state.contactName(b.id) ?? b.name));
+      ..sort(
+        (NearbyContact a, NearbyContact b) =>
+            (_state.contactName(a.id) ?? a.name).compareTo(
+              _state.contactName(b.id) ?? b.name,
+            ),
+      );
 
     return Scaffold(
       body: GridBackground(
@@ -227,7 +254,10 @@ class _ContactsScreenState extends State<ContactsScreen> {
                                   _mesh.advertisingName.isEmpty
                                       ? 'Diffusion arrêtée'
                                       : 'Tu diffuses « ${_mesh.advertisingName} »',
-                                  style: TextStyle(fontSize: 11.5, color: Bc.muted),
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: Bc.muted,
+                                  ),
                                 ),
                               ],
                             ),
@@ -247,7 +277,11 @@ class _ContactsScreenState extends State<ContactsScreen> {
                           children: <Widget>[
                             Text(
                               'Il manque des autorisations : ${_mesh.permissions.missing.join(', ')}',
-                              style: TextStyle(fontSize: 12, color: Bc.red, height: 1.4),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Bc.red,
+                                height: 1.4,
+                              ),
                             ),
                             const SizedBox(height: 10),
                             Row(
@@ -294,13 +328,19 @@ class _ContactsScreenState extends State<ContactsScreen> {
                                 ),
                                 TextButton(
                                   onPressed: () => _mesh.accept(request.id),
-                                  child: const Text('Accepter', style: TextStyle(fontSize: 12.5)),
+                                  child: const Text(
+                                    'Accepter',
+                                    style: TextStyle(fontSize: 12.5),
+                                  ),
                                 ),
                                 TextButton(
                                   onPressed: () => _mesh.reject(request.id),
                                   child: Text(
                                     'Refuser',
-                                    style: TextStyle(fontSize: 12.5, color: Bc.red),
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      color: Bc.red,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -313,7 +353,11 @@ class _ContactsScreenState extends State<ContactsScreen> {
                     if (atRange.isEmpty)
                       Text(
                         'Aucun appareil pour l\'instant. Laisse les deux téléphones ouverts et proches.',
-                        style: TextStyle(fontSize: 12, color: Bc.muted, height: 1.5),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Bc.muted,
+                          height: 1.5,
+                        ),
                       )
                     else
                       for (final MeshEndpoint endpoint in atRange)
@@ -322,11 +366,15 @@ class _ContactsScreenState extends State<ContactsScreen> {
                           child: BcCard(
                             child: Row(
                               children: <Widget>[
-                                const BcIcon(name: BcIconName.bluetooth, size: 18),
+                                const BcIcon(
+                                  name: BcIconName.bluetooth,
+                                  size: 18,
+                                ),
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: <Widget>[
                                       Text(
                                         endpoint.name,
@@ -338,7 +386,10 @@ class _ContactsScreenState extends State<ContactsScreen> {
                                         endpoint.contactId == null
                                             ? 'Pas encore appairé'
                                             : 'Appairé',
-                                        style: TextStyle(fontSize: 11, color: Bc.muted),
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: Bc.muted,
+                                        ),
                                       ),
                                     ],
                                   ),
@@ -348,7 +399,9 @@ class _ContactsScreenState extends State<ContactsScreen> {
                                       ? null
                                       : () => _mesh.connect(endpoint.id),
                                   child: Text(
-                                    endpoint.connecting ? 'Connexion…' : 'Connecter',
+                                    endpoint.connecting
+                                        ? 'Connexion…'
+                                        : 'Connecter',
                                     style: const TextStyle(fontSize: 12.5),
                                   ),
                                 ),
@@ -375,10 +428,14 @@ class _ContactsScreenState extends State<ContactsScreen> {
                                   ),
                                 ),
                                 TextButton(
-                                  onPressed: () => _mesh.disconnect(endpoint.id),
+                                  onPressed: () =>
+                                      _mesh.disconnect(endpoint.id),
                                   child: Text(
                                     'Déconnecter',
-                                    style: TextStyle(fontSize: 12.5, color: Bc.red),
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      color: Bc.red,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -392,7 +449,11 @@ class _ContactsScreenState extends State<ContactsScreen> {
                     if (known.isEmpty)
                       Text(
                         'Aucun contact enregistré. Appaire un appareil pour échanger les clés.',
-                        style: TextStyle(fontSize: 12, color: Bc.muted, height: 1.5),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Bc.muted,
+                          height: 1.5,
+                        ),
                       )
                     else
                       for (final NearbyContact contact in known)
@@ -405,7 +466,9 @@ class _ContactsScreenState extends State<ContactsScreen> {
                                 GestureDetector(
                                   onTap: () => _profile(contact),
                                   child: BcAvatar(
-                                    pseudo: _state.contactName(contact.id) ?? contact.name,
+                                    pseudo:
+                                        _state.contactName(contact.id) ??
+                                        contact.name,
                                     size: 38,
                                   ),
                                 ),
@@ -414,13 +477,16 @@ class _ContactsScreenState extends State<ContactsScreen> {
                                   child: GestureDetector(
                                     onTap: () => _profile(contact),
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: <Widget>[
                                         Row(
                                           children: <Widget>[
                                             Flexible(
                                               child: Text(
-                                                _state.contactName(contact.id) ??
+                                                _state.contactName(
+                                                      contact.id,
+                                                    ) ??
                                                     contact.name,
                                                 maxLines: 1,
                                                 overflow: TextOverflow.ellipsis,
@@ -430,7 +496,9 @@ class _ContactsScreenState extends State<ContactsScreen> {
                                                 ),
                                               ),
                                             ),
-                                            if (_state.isBlocked(contact.id)) ...<Widget>[
+                                            if (_state.isBlocked(
+                                              contact.id,
+                                            )) ...<Widget>[
                                               const SizedBox(width: 6),
                                               BcPill(label: 'BLOQUÉ'),
                                             ],
@@ -438,7 +506,10 @@ class _ContactsScreenState extends State<ContactsScreen> {
                                         ),
                                         Text(
                                           'Vu ${BcFormat.relative(contact.lastSeen)}',
-                                          style: TextStyle(fontSize: 11, color: Bc.muted),
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            color: Bc.muted,
+                                          ),
                                         ),
                                       ],
                                     ),
@@ -447,12 +518,20 @@ class _ContactsScreenState extends State<ContactsScreen> {
                                 IconButton(
                                   onPressed: () => _rename(contact),
                                   tooltip: 'Renommer',
-                                  icon: BcIcon(name: BcIconName.edit, size: 17, color: Bc.muted),
+                                  icon: BcIcon(
+                                    name: BcIconName.edit,
+                                    size: 17,
+                                    color: Bc.muted,
+                                  ),
                                 ),
                                 IconButton(
                                   onPressed: () => _profile(contact),
                                   tooltip: 'Profil',
-                                  icon: BcIcon(name: BcIconName.info, size: 17, color: Bc.muted),
+                                  icon: BcIcon(
+                                    name: BcIconName.info,
+                                    size: 17,
+                                    color: Bc.muted,
+                                  ),
                                 ),
                               ],
                             ),
@@ -465,8 +544,18 @@ class _ContactsScreenState extends State<ContactsScreen> {
                       expand: true,
                       onPressed: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
-                          builder: (BuildContext context) => DiagnosticsScreen(state: _state),
+                          builder: (BuildContext context) =>
+                              DiagnosticsScreen(state: _state),
                         ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Il sert quand quelque chose ne marche pas : il montre ce que le Bluetooth a fait, étape par étape.',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: Bc.muted,
+                        height: 1.45,
                       ),
                     ),
                   ],
@@ -495,7 +584,10 @@ class _Line extends StatelessWidget {
         children: <Widget>[
           SizedBox(
             width: 92,
-            child: Text(label, style: TextStyle(fontSize: 11.5, color: Bc.muted)),
+            child: Text(
+              label,
+              style: TextStyle(fontSize: 11.5, color: Bc.muted),
+            ),
           ),
           Expanded(
             child: Text(

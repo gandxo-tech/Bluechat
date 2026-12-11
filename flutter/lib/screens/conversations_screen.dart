@@ -48,10 +48,16 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
     if (mounted) setState(() {});
   }
 
+  Future<void> _refreshNearby() async {
+    await _state.mesh.refresh();
+    if (mounted) setState(() {});
+  }
+
   List<ConversationSummary> get _visible {
     final String query = _search.text.trim().toLowerCase();
     Iterable<ConversationSummary> list = _state.conversations;
-    if (!_showArchived) list = list.where((ConversationSummary item) => !item.archived);
+    if (!_showArchived)
+      list = list.where((ConversationSummary item) => !item.archived);
     if (query.isEmpty) return list.toList();
     return list.where((ConversationSummary item) {
       if (item.title.toLowerCase().contains(query)) return true;
@@ -61,7 +67,9 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
             contactId: item.isRoom ? null : item.id,
             roomId: item.isRoom ? item.id : null,
           )
-          .any((ChatMessage message) => message.text.toLowerCase().contains(query));
+          .any(
+            (ChatMessage message) => message.text.toLowerCase().contains(query),
+          );
     }).toList();
   }
 
@@ -69,13 +77,15 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
     if (item.isRoom) {
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (BuildContext context) => RoomScreen(state: _state, roomId: item.id),
+          builder: (BuildContext context) =>
+              RoomScreen(state: _state, roomId: item.id),
         ),
       );
     } else {
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (BuildContext context) => ChatScreen(state: _state, contactId: item.id),
+          builder: (BuildContext context) =>
+              ChatScreen(state: _state, contactId: item.id),
         ),
       );
     }
@@ -84,19 +94,25 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
 
   void _openSettings() {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (BuildContext context) => SettingsScreen(state: _state)),
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) => SettingsScreen(state: _state),
+      ),
     );
   }
 
   void _openContacts() {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (BuildContext context) => ContactsScreen(state: _state)),
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) => ContactsScreen(state: _state),
+      ),
     );
   }
 
   void _openRooms() {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (BuildContext context) => RoomsScreen(state: _state)),
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) => RoomsScreen(state: _state),
+      ),
     );
   }
 
@@ -143,7 +159,10 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                         item.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ],
@@ -167,27 +186,40 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                 onTap: () async {
                   Navigator.of(sheet).pop();
                   if (item.isRoom) {
-                    await _state.setArchived(roomId: item.id, value: !item.archived);
+                    await _state.setArchived(
+                      roomId: item.id,
+                      value: !item.archived,
+                    );
                   } else {
-                    await _state.setArchived(contactId: item.id, value: !item.archived);
+                    await _state.setArchived(
+                      contactId: item.id,
+                      value: !item.archived,
+                    );
                   }
                 },
               ),
               _SheetAction(
                 icon: item.muted ? BcIconName.bell : BcIconName.bellOff,
-                label: item.muted ? 'Réactiver les notifications' : 'Mettre en sourdine',
+                label: item.muted
+                    ? 'Réactiver les notifications'
+                    : 'Mettre en sourdine',
                 onTap: () async {
                   Navigator.of(sheet).pop();
                   if (item.isRoom) {
                     await _state.setMuted(roomId: item.id, value: !item.muted);
                   } else {
-                    await _state.setMuted(contactId: item.id, value: !item.muted);
+                    await _state.setMuted(
+                      contactId: item.id,
+                      value: !item.muted,
+                    );
                   }
                 },
               ),
               _SheetAction(
                 icon: BcIconName.eye,
-                label: item.unread > 0 ? 'Marquer comme lu' : 'Marquer comme non lu',
+                label: item.unread > 0
+                    ? 'Marquer comme lu'
+                    : 'Marquer comme non lu',
                 onTap: () async {
                   Navigator.of(sheet).pop();
                   if (item.unread > 0) {
@@ -291,12 +323,23 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                     onChanged: (_) => setState(() {}),
                     decoration: InputDecoration(
                       hintText: 'Rechercher dans les conversations',
-                      prefixIcon: Icon(Icons.search, size: 20, color: Bc.muted),
+                      prefixIcon: Padding(
+                        padding: const EdgeInsets.all(13),
+                        child: BcIcon(
+                          name: BcIconName.search,
+                          size: 18,
+                          color: Bc.muted,
+                        ),
+                      ),
                       suffixIcon: _search.text.isEmpty
                           ? null
                           : IconButton(
                               onPressed: () => setState(_search.clear),
-                              icon: Icon(Icons.close, size: 18, color: Bc.muted),
+                              icon: BcIcon(
+                                name: BcIconName.close,
+                                size: 16,
+                                color: Bc.muted,
+                              ),
                             ),
                     ),
                     style: const TextStyle(fontSize: 14),
@@ -306,20 +349,32 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(18, 2, 18, 8),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 9,
+                    ),
                     decoration: BoxDecoration(
                       color: Bc.blue.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: Bc.blue.withValues(alpha: 0.35)),
+                      border: Border.all(
+                        color: Bc.blue.withValues(alpha: 0.35),
+                      ),
                     ),
                     child: Row(
                       children: <Widget>[
-                        BcIcon(name: BcIconName.bell, size: 16, color: Bc.blueSoft),
+                        BcIcon(
+                          name: BcIconName.bell,
+                          size: 16,
+                          color: Bc.blueSoft,
+                        ),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
                             '$inbox nouveau${inbox > 1 ? 'x' : ''} message${inbox > 1 ? 's' : ''}',
-                            style: TextStyle(fontSize: 12.5, color: Bc.blueSoft),
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: Bc.blueSoft,
+                            ),
                           ),
                         ),
                       ],
@@ -327,44 +382,67 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                   ),
                 ),
               Expanded(
-                child: items.isEmpty
-                    ? _Empty(
-                        searching: searching,
-                        onContacts: _openContacts,
-                        onRooms: _openRooms,
-                      )
-                    : ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(14, 4, 14, 28),
-                        itemCount: items.length + 1,
-                        separatorBuilder: (BuildContext context, int index) => const SizedBox(height: 2),
-                        itemBuilder: (BuildContext context, int index) {
-                          if (index == items.length) {
-                            final int archived = _state.conversations
-                                .where((ConversationSummary item) => item.archived)
-                                .length;
-                            if (archived == 0) return const SizedBox(height: 10);
-                            return Center(
-                              child: TextButton.icon(
-                                onPressed: () => setState(() => _showArchived = !_showArchived),
-                                icon: BcIcon(
-                                  name: BcIconName.archive,
-                                  size: 16,
-                                  color: Bc.muted,
+                child: RefreshIndicator(
+                  onRefresh: _refreshNearby,
+                  color: Bc.blue,
+                  backgroundColor: Bc.surface,
+                  child: items.isEmpty
+                      ? ListView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.only(top: 40),
+                          children: <Widget>[
+                            _Empty(
+                              searching: searching,
+                              onContacts: _openContacts,
+                              onRooms: _openRooms,
+                            ),
+                          ],
+                        )
+                      : ListView.separated(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.fromLTRB(14, 4, 14, 28),
+                          itemCount: items.length + 1,
+                          separatorBuilder: (BuildContext context, int index) =>
+                              const SizedBox(height: 2),
+                          itemBuilder: (BuildContext context, int index) {
+                            if (index == items.length) {
+                              final int archived = _state.conversations
+                                  .where(
+                                    (ConversationSummary item) => item.archived,
+                                  )
+                                  .length;
+                              if (archived == 0)
+                                return const SizedBox(height: 10);
+                              return Center(
+                                child: TextButton.icon(
+                                  onPressed: () => setState(
+                                    () => _showArchived = !_showArchived,
+                                  ),
+                                  icon: BcIcon(
+                                    name: BcIconName.archive,
+                                    size: 16,
+                                    color: Bc.muted,
+                                  ),
+                                  label: Text(
+                                    _showArchived
+                                        ? 'Masquer les archives'
+                                        : 'Archivées ($archived)',
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      color: Bc.muted,
+                                    ),
+                                  ),
                                 ),
-                                label: Text(
-                                  _showArchived ? 'Masquer les archives' : 'Archivées ($archived)',
-                                  style: TextStyle(fontSize: 12.5, color: Bc.muted),
-                                ),
-                              ),
+                              );
+                            }
+                            return _Row(
+                              item: items[index],
+                              onTap: () => _open(items[index]),
+                              onLongPress: () => _actions(items[index]),
                             );
-                          }
-                          return _Row(
-                            item: items[index],
-                            onTap: () => _open(items[index]),
-                            onLongPress: () => _actions(items[index]),
-                          );
-                        },
-                      ),
+                          },
+                        ),
+                ),
               ),
             ],
           ),
@@ -375,7 +453,11 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
 }
 
 class _Row extends StatelessWidget {
-  const _Row({required this.item, required this.onTap, required this.onLongPress});
+  const _Row({
+    required this.item,
+    required this.onTap,
+    required this.onLongPress,
+  });
 
   final ConversationSummary item;
   final VoidCallback onTap;
@@ -409,7 +491,11 @@ class _Row extends StatelessWidget {
                             border: Border.all(color: Bc.line),
                           ),
                           alignment: Alignment.center,
-                          child: BcIcon(name: BcIconName.users, size: 20, color: Bc.blueSoft),
+                          child: BcIcon(
+                            name: BcIconName.users,
+                            size: 20,
+                            color: Bc.blueSoft,
+                          ),
                         )
                       : BcAvatar(pseudo: item.title, size: 46),
                   if (item.online)
@@ -436,7 +522,11 @@ class _Row extends StatelessWidget {
                     Row(
                       children: <Widget>[
                         if (item.pinned) ...<Widget>[
-                          BcIcon(name: BcIconName.pin, size: 12, color: Bc.muted),
+                          BcIcon(
+                            name: BcIconName.pin,
+                            size: 12,
+                            color: Bc.muted,
+                          ),
                           const SizedBox(width: 4),
                         ],
                         Expanded(
@@ -446,13 +536,19 @@ class _Row extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 14.5,
-                              fontWeight: item.unread > 0 ? FontWeight.w800 : FontWeight.w600,
+                              fontWeight: item.unread > 0
+                                  ? FontWeight.w800
+                                  : FontWeight.w600,
                               color: Bc.white,
                             ),
                           ),
                         ),
                         if (item.muted) ...<Widget>[
-                          BcIcon(name: BcIconName.bellOff, size: 13, color: Bc.muted),
+                          BcIcon(
+                            name: BcIconName.bellOff,
+                            size: 13,
+                            color: Bc.muted,
+                          ),
                           const SizedBox(width: 4),
                         ],
                         if (item.lastAt != null)
@@ -478,7 +574,8 @@ class _Row extends StatelessWidget {
                               color: item.draft.isNotEmpty && item.unread == 0
                                   ? Bc.blueSoft
                                   : Bc.muted,
-                              fontStyle: item.draft.isNotEmpty && item.unread == 0
+                              fontStyle:
+                                  item.draft.isNotEmpty && item.unread == 0
                                   ? FontStyle.italic
                                   : FontStyle.normal,
                             ),
@@ -488,7 +585,10 @@ class _Row extends StatelessWidget {
                           const SizedBox(width: 8),
                           Container(
                             constraints: const BoxConstraints(minWidth: 20),
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
                             decoration: BoxDecoration(
                               color: item.muted ? Bc.muted : Bc.blue,
                               borderRadius: BorderRadius.circular(999),
@@ -551,7 +651,11 @@ class _SheetAction extends StatelessWidget {
 }
 
 class _Empty extends StatelessWidget {
-  const _Empty({required this.searching, required this.onContacts, required this.onRooms});
+  const _Empty({
+    required this.searching,
+    required this.onContacts,
+    required this.onRooms,
+  });
 
   final bool searching;
   final VoidCallback onContacts;
@@ -587,9 +691,7 @@ class _Empty extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              searching
-                  ? 'Aucun message ne contient ces mots.'
-                  : 'Approche un téléphone, appaire-le, puis écris. Rien ne passe par internet.',
+              searching ? 'Aucun message ne contient ces mots.' : 'Approche un téléphone, appaire-le, puis écris. Rien ne passe par internet.',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 12.5, color: Bc.muted, height: 1.55),
             ),

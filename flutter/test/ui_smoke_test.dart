@@ -25,73 +25,117 @@ Map<String, dynamic> _snapshotWithContact() => <String, dynamic>{
 };
 
 void main() {
-  testWidgets('entree : trois slides et le bouton final', (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1080, 2280);
-    tester.view.devicePixelRatio = 3;
-    addTearDown(tester.view.reset);
-    Bc.apply(Brightness.dark);
-
-    bool finished = false;
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: Bc.theme(Brightness.dark),
-        home: OnboardingScreen(onFinish: () => finished = true),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.textContaining('De téléphone'), findsWidgets);
-    expect(find.text('Suivant'), findsOneWidget);
-
-    await tester.tap(find.text('Suivant'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Sans réseau'), findsWidgets);
-
-    await tester.tap(find.text('Suivant'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Un pseudo'), findsWidgets);
-    expect(find.text('Créer mon pseudo'), findsOneWidget);
-
-    await tester.tap(find.text('Créer mon pseudo'));
-    await tester.pumpAndSettle();
-    expect(finished, isTrue);
-  });
-
-  testWidgets('conversation : sans contact à portée, le message reste en attente', (
+  testWidgets('entree : cinq ecrans, accord obligatoire puis profil', (
     WidgetTester tester,
   ) async {
     tester.view.physicalSize = const Size(1080, 2280);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
-    Bc.apply(Brightness.light);
+    Bc.apply(Brightness.dark);
 
-    final MemoryStore store = MemoryStore()..snapshot = _snapshotWithContact();
-    final AppState state = AppState(store, transport: FakeTransport());
-    await state.load();
-
+    final AppState state = AppState(MemoryStore(), transport: FakeTransport());
+    bool finished = false;
     await tester.pumpWidget(
       MaterialApp(
-        theme: Bc.theme(Brightness.light),
-        home: ChatScreen(state: state, contactId: 'contact-1'),
+        theme: Bc.theme(Brightness.dark),
+        home: OnboardingScreen(state: state, onFinish: () => finished = true),
       ),
     );
     await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Envoie un message sans internet'),
+      findsWidgets,
+    );
+    expect(find.text('Suivant'), findsOneWidget);
+    expect(find.text('Passer'), findsOneWidget);
 
-    expect(find.text('Aucun message'), findsOneWidget);
-
-    await tester.enterText(find.byType(TextField).first, 'Salut, tu me reçois ?');
+    await tester.tap(find.text('Suivant'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.send).hitTestable().evaluate().isEmpty
-        ? find.byType(TextButton).last
-        : find.byIcon(Icons.send));
+    expect(find.textContaining('Aucun compte, aucun serveur'), findsWidgets);
+
+    await tester.tap(find.text('Suivant'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Personne ne peut lire'), findsWidgets);
+
+    await tester.tap(find.text('Suivant'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Un code à 4 chiffres'), findsWidgets);
+
+    await tester.tap(find.text('Suivant'));
+    await tester.pumpAndSettle();
+    expect(find.text('Avant de commencer.'), findsWidgets);
+    expect(find.text('Créer mon profil'), findsOneWidget);
+
+    TextButton start = tester.widget<TextButton>(
+      find.ancestor(
+        of: find.text('Créer mon profil'),
+        matching: find.byType(TextButton),
+      ),
+    );
+    expect(start.onPressed, isNull);
+
+    await tester.tap(find.byType(Checkbox).first);
+    await tester.pumpAndSettle();
+    start = tester.widget<TextButton>(
+      find.ancestor(
+        of: find.text('Créer mon profil'),
+        matching: find.byType(TextButton),
+      ),
+    );
+    expect(start.onPressed, isNull);
+
+    await tester.tap(find.byType(Checkbox).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Créer mon profil'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Salut, tu me reçois ?'), findsOneWidget);
-    expect(find.text('en attente d\'un contact'), findsOneWidget);
-    expect(state.messages.length, 1);
-    expect(state.messages.first.state.name, 'queued');
-    expect(state.messages.first.contactId, 'contact-1');
-    expect(store.writes.isNotEmpty, isTrue);
+    expect(finished, isTrue);
+    expect(state.termsAcceptedAt, isNotNull);
   });
+
+  testWidgets(
+    'conversation : sans contact à portée, le message reste en attente',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1080, 2280);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      Bc.apply(Brightness.light);
+
+      final MemoryStore store = MemoryStore()
+        ..snapshot = _snapshotWithContact();
+      final AppState state = AppState(store, transport: FakeTransport());
+      await state.load();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: Bc.theme(Brightness.light),
+          home: ChatScreen(state: state, contactId: 'contact-1'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Aucun message'), findsOneWidget);
+
+      await tester.enterText(
+        find.byType(TextField).first,
+        'Salut, tu me reçois ?',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byIcon(Icons.send).hitTestable().evaluate().isEmpty
+            ? find.byType(TextButton).last
+            : find.byIcon(Icons.send),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Salut, tu me reçois ?'), findsOneWidget);
+      expect(find.text('en attente d\'un contact'), findsOneWidget);
+      expect(state.messages.length, 1);
+      expect(state.messages.first.state.name, 'queued');
+      expect(state.messages.first.contactId, 'contact-1');
+      expect(store.writes.isNotEmpty, isTrue);
+    },
+  );
 
   testWidgets('liste des discussions : titre, aperçu et recherche', (
     WidgetTester tester,

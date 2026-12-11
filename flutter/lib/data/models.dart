@@ -233,7 +233,9 @@ class Profile {
       pseudo: (json['pseudo'] as String?) ?? '',
       bio: (json['bio'] as String?) ?? '',
       photoPath: json['photo'] as String?,
-      createdAt: stamp == null ? null : DateTime.fromMillisecondsSinceEpoch(stamp),
+      createdAt: stamp == null
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(stamp),
     );
   }
 }
@@ -285,10 +287,12 @@ class ChatMessage {
   /// Épinglé dans le fil, en local seulement.
   final bool pinned;
 
-  bool get isIncomingTransfer => kind != MessageKind.text && kind != MessageKind.system;
+  bool get isIncomingTransfer =>
+      kind != MessageKind.text && kind != MessageKind.system;
 
-  double? get progress =>
-      transferTotal > 0 ? (transferAcked / transferTotal).clamp(0.0, 1.0) : null;
+  double? get progress => transferTotal > 0
+      ? (transferAcked / transferTotal).clamp(0.0, 1.0)
+      : null;
 
   ChatMessage copyWith({
     MessageState? state,
@@ -398,7 +402,7 @@ class NearbyContact {
     );
   }
 
-  /// Empreinte lisible de la clé, pour comparer deux appareils.
+  /// Code court et lisible du téléphone, pour comparer deux appareils.
   String get fingerprint {
     final String clean = publicKey.replaceAll(RegExp(r'[^A-Za-z0-9+/=]'), '');
     final String tail = clean.length > 12 ? clean.substring(0, 12) : clean;
@@ -418,7 +422,9 @@ class NearbyContact {
       id: (json['id'] as String?) ?? '',
       name: (json['name'] as String?) ?? 'Appareil',
       publicKey: (json['pub'] as String?) ?? '',
-      lastSeen: DateTime.fromMillisecondsSinceEpoch((json['lastSeen'] as int?) ?? 0),
+      lastSeen: DateTime.fromMillisecondsSinceEpoch(
+        (json['lastSeen'] as int?) ?? 0,
+      ),
       bio: (json['bio'] as String?) ?? '',
     );
   }
@@ -448,7 +454,10 @@ class RoomRequest {
   final String contactId;
   final String name;
 
-  Map<String, dynamic> toJson() => <String, dynamic>{'id': contactId, 'name': name};
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'id': contactId,
+    'name': name,
+  };
 
   static RoomRequest fromJson(Map<String, dynamic> json) {
     return RoomRequest(
@@ -524,11 +533,15 @@ class Room {
           .map((dynamic item) => item.toString())
           .toList(),
       memberNames: names.map(
-        (dynamic key, dynamic value) => MapEntry<String, String>(key.toString(), value.toString()),
+        (dynamic key, dynamic value) =>
+            MapEntry<String, String>(key.toString(), value.toString()),
       ),
       status: RoomStatus.fromId(json['status'] as String?),
       requests: ((json['requests'] as List<dynamic>?) ?? <dynamic>[])
-          .map((dynamic item) => RoomRequest.fromJson(item as Map<String, dynamic>))
+          .map(
+            (dynamic item) =>
+                RoomRequest.fromJson(item as Map<String, dynamic>),
+          )
           .toList(),
       createdAt: json['createdAt'] == null
           ? null
@@ -538,7 +551,11 @@ class Room {
 }
 
 class BackupEntry {
-  const BackupEntry({required this.path, required this.createdAt, required this.size});
+  const BackupEntry({
+    required this.path,
+    required this.createdAt,
+    required this.size,
+  });
 
   final String path;
   final DateTime createdAt;

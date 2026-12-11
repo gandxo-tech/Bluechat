@@ -15,6 +15,7 @@ class MessageBubble extends StatelessWidget {
     this.senderName,
     this.selected = false,
     this.selectionMode = false,
+    this.grouped = false,
     this.highlight = false,
     this.onTap,
     this.onLongPress,
@@ -30,6 +31,9 @@ class MessageBubble extends StatelessWidget {
   final String? senderName;
   final bool selected;
   final bool selectionMode;
+
+  /// Message consécutif du même auteur : moins d'espace, coins plus serrés.
+  final bool grouped;
   final bool highlight;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
@@ -89,7 +93,9 @@ class MessageBubble extends StatelessWidget {
                 if (onPin != null)
                   _Action(
                     icon: BcIconName.pin,
-                    label: message.pinned ? 'Désépingler' : 'Épingler dans la conversation',
+                    label: message.pinned
+                        ? 'Désépingler'
+                        : 'Épingler dans la conversation',
                     onTap: () {
                       Navigator.of(sheet).pop();
                       onPin!();
@@ -139,7 +145,8 @@ class MessageBubble extends StatelessWidget {
         ? Bc.outgoingText.withValues(alpha: 0.72)
         : Bc.muted;
     final Color bubble = out ? Bc.outgoing : Bc.incoming;
-    final bool sending = out && message.progress != null && message.progress! < 1;
+    final bool sending =
+        out && message.progress != null && message.progress! < 1;
 
     return Align(
       alignment: out ? Alignment.centerRight : Alignment.centerLeft,
@@ -148,7 +155,7 @@ class MessageBubble extends StatelessWidget {
         onLongPress: onLongPress ?? () => _menu(context),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
-          margin: const EdgeInsets.only(bottom: 8),
+          margin: EdgeInsets.only(bottom: grouped ? 3 : 8),
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
           constraints: BoxConstraints(
             maxWidth: MediaQuery.of(context).size.width * 0.8,
@@ -156,8 +163,8 @@ class MessageBubble extends StatelessWidget {
           decoration: BoxDecoration(
             color: bubble,
             borderRadius: BorderRadius.only(
-              topLeft: const Radius.circular(14),
-              topRight: const Radius.circular(14),
+              topLeft: Radius.circular(grouped ? 6 : 14),
+              topRight: Radius.circular(grouped ? 6 : 14),
               bottomLeft: Radius.circular(out ? 14 : 4),
               bottomRight: Radius.circular(out ? 4 : 14),
             ),
@@ -165,15 +172,15 @@ class MessageBubble extends StatelessWidget {
               color: selected
                   ? Bc.blueSoft
                   : highlight
-                      ? Bc.blue
-                      : (out ? Colors.transparent : Bc.line),
+                  ? Bc.blue
+                  : (out ? Colors.transparent : Bc.line),
               width: selected || highlight ? 1.8 : 1,
             ),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              if (senderName != null && !out) ...<Widget>[
+              if (senderName != null && !out && !grouped) ...<Widget>[
                 Text(
                   senderName!,
                   style: TextStyle(
@@ -186,15 +193,15 @@ class MessageBubble extends StatelessWidget {
                 const SizedBox(height: 3),
               ],
               if (message.replyText != null)
-                _Quoted(
-                  message: message,
-                  out: out,
-                  onTap: onOpenQuoted,
-                ),
+                _Quoted(message: message, out: out, onTap: onOpenQuoted),
               if (message.deleted)
                 Text(
                   'Message supprimé',
-                  style: TextStyle(fontSize: 13, fontStyle: FontStyle.italic, color: quiet),
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontStyle: FontStyle.italic,
+                    color: quiet,
+                  ),
                 )
               else
                 _Body(
@@ -212,24 +219,32 @@ class MessageBubble extends StatelessWidget {
                     BcIcon(name: BcIconName.pin, size: 11, color: quiet),
                     const SizedBox(width: 4),
                   ],
-                  Text(BcFormat.time(message.at), style: TextStyle(fontSize: 10.5, color: quiet)),
+                  Text(
+                    BcFormat.time(message.at),
+                    style: TextStyle(fontSize: 10.5, color: quiet),
+                  ),
                   if (out) ...<Widget>[
                     const SizedBox(width: 6),
-                    Icon(
-                      message.state == MessageState.read
-                          ? Icons.done_all
-                          : message.state == MessageState.delivered
-                              ? Icons.done_all
-                              : message.state == MessageState.sent
-                                  ? Icons.done
-                                  : Icons.schedule,
+                    BcIcon(
+                      name:
+                          message.state == MessageState.read ||
+                              message.state == MessageState.delivered
+                          ? BcIconName.doneAll
+                          : message.state == MessageState.sent
+                          ? BcIconName.done
+                          : BcIconName.clock,
                       size: 13,
-                      color: quiet,
+                      color: message.state == MessageState.read
+                          ? Bc.blueSoft
+                          : quiet,
+                      stroke: 1.7,
                     ),
                     const SizedBox(width: 4),
                     Flexible(
                       child: Text(
-                        sending ? 'envoi ${(message.progress! * 100).round()} %' : message.state.label,
+                        sending
+                            ? 'envoi ${(message.progress! * 100).round()} %'
+                            : message.state.label,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(fontSize: 10.5, color: quiet),
@@ -238,8 +253,8 @@ class MessageBubble extends StatelessWidget {
                   ],
                   if (selectionMode) ...<Widget>[
                     const SizedBox(width: 8),
-                    Icon(
-                      selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+                    BcIcon(
+                      name: selected ? BcIconName.radioOn : BcIconName.radioOff,
                       size: 15,
                       color: selected ? Bc.blueSoft : quiet,
                     ),
@@ -270,7 +285,9 @@ class _Quoted extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: 6),
         padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
         decoration: BoxDecoration(
-          border: Border(left: BorderSide(color: tone.withValues(alpha: 0.65), width: 2)),
+          border: Border(
+            left: BorderSide(color: tone.withValues(alpha: 0.65), width: 2),
+          ),
           color: tone.withValues(alpha: 0.08),
           borderRadius: const BorderRadius.only(
             topRight: Radius.circular(6),
@@ -282,13 +299,20 @@ class _Quoted extends StatelessWidget {
           children: <Widget>[
             Text(
               message.replyName ?? '',
-              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: tone),
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                color: tone,
+              ),
             ),
             Text(
               message.replyText ?? '',
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 11.5, color: tone.withValues(alpha: 0.8)),
+              style: TextStyle(
+                fontSize: 11.5,
+                color: tone.withValues(alpha: 0.8),
+              ),
             ),
           ],
         ),
@@ -316,7 +340,8 @@ class _Body extends StatelessWidget {
   Widget build(BuildContext context) {
     switch (message.kind) {
       case MessageKind.photo:
-        final bool exists = message.filePath != null && File(message.filePath!).existsSync();
+        final bool exists =
+            message.filePath != null && File(message.filePath!).existsSync();
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
@@ -378,7 +403,10 @@ class _Body extends StatelessWidget {
       case MessageKind.system:
         return Text(message.text, style: TextStyle(fontSize: 12, color: quiet));
       case MessageKind.text:
-        return Text(message.text, style: TextStyle(fontSize: 14.5, height: 1.4, color: text));
+        return Text(
+          message.text,
+          style: TextStyle(fontSize: 14.5, height: 1.4, color: text),
+        );
     }
   }
 }
@@ -482,7 +510,11 @@ class _AudioContentState extends State<_AudioContent> {
         const SizedBox(width: 10),
         Text(
           BcFormat.duration(widget.message.durationMs),
-          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: tone),
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: tone,
+          ),
         ),
         const SizedBox(width: 8),
         Text(

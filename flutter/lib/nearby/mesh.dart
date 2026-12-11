@@ -44,7 +44,8 @@ class IncomingRequest {
   final String code;
   final bool incoming;
 
-  String get codeLabel => code.length == 4 ? '${code.substring(0, 2)} ${code.substring(2)}' : code;
+  String get codeLabel =>
+      code.length == 4 ? '${code.substring(0, 2)} ${code.substring(2)}' : code;
 }
 
 /// Cerveau de la couche Bluetooth : découverte, appairage, envoi de blocs.
@@ -74,14 +75,16 @@ class MeshController extends ChangeNotifier {
     _owner = owner;
   }
 
-  List<MeshEndpoint> get connectedEndpoints =>
-      endpoints.values.where((MeshEndpoint endpoint) => endpoint.connected).toList();
+  List<MeshEndpoint> get connectedEndpoints => endpoints.values
+      .where((MeshEndpoint endpoint) => endpoint.connected)
+      .toList();
 
   bool get anyConnected => connectedEndpoints.isNotEmpty;
 
   MeshEndpoint? endpointForContact(String contactId) {
     for (final MeshEndpoint endpoint in endpoints.values) {
-      if (endpoint.connected && endpoint.contactId == contactId) return endpoint;
+      if (endpoint.connected && endpoint.contactId == contactId)
+        return endpoint;
     }
     return null;
   }
@@ -121,7 +124,9 @@ class MeshController extends ChangeNotifier {
         permissions = current;
       }
       if (!current.granted) {
-        status = current.permanentlyDenied ? MeshStatus.permissionDenied : MeshStatus.permissionNeeded;
+        status = current.permanentlyDenied
+            ? MeshStatus.permissionDenied
+            : MeshStatus.permissionNeeded;
         notice = current.permanentlyDenied
             ? 'Les permissions Bluetooth sont refusées. Ouvre les réglages Android pour les accorder.'
             : 'Bluechat a besoin du Bluetooth pour trouver un contact.';
@@ -132,7 +137,8 @@ class MeshController extends ChangeNotifier {
       }
       if (!current.bluetooth) {
         status = MeshStatus.bluetoothOff;
-        notice = 'Le Bluetooth est éteint. Allume-le dans les réglages Android.';
+        notice =
+            'Le Bluetooth est éteint. Allume-le dans les réglages Android.';
         _log('Bluetooth éteint');
         _notify();
         _starting = false;
@@ -155,6 +161,13 @@ class MeshController extends ChangeNotifier {
     }
     _starting = false;
     _notify();
+  }
+
+  /// Relance la recherche : geste « tirer pour rafraîchir ».
+  Future<void> refresh() async {
+    _log('Nouvelle recherche demandée');
+    await stop();
+    await start();
   }
 
   Future<void> stop() async {
@@ -269,7 +282,8 @@ class MeshController extends ChangeNotifier {
         }
       case 'connectionInitiated':
         final String name = signal.name.isEmpty ? 'Appareil' : signal.name;
-        endpoints[signal.id] = MeshEndpoint(id: signal.id, name: name)..connecting = true;
+        endpoints[signal.id] = MeshEndpoint(id: signal.id, name: name)
+          ..connecting = true;
         pending.removeWhere((IncomingRequest item) => item.id == signal.id);
         pending.add(
           IncomingRequest(
@@ -279,10 +293,13 @@ class MeshController extends ChangeNotifier {
             incoming: signal.data['incoming'] == true,
           ),
         );
-        _log('Appairage proposé par « $name », code ${signal.data['code'] ?? '----'}');
+        _log(
+          'Appairage proposé par « $name », code ${signal.data['code'] ?? '----'}',
+        );
       case 'connected':
         final MeshEndpoint endpoint =
-            endpoints[signal.id] ?? MeshEndpoint(id: signal.id, name: 'Appareil');
+            endpoints[signal.id] ??
+            MeshEndpoint(id: signal.id, name: 'Appareil');
         endpoint
           ..connected = true
           ..connecting = false;
@@ -296,7 +313,8 @@ class MeshController extends ChangeNotifier {
         final MeshEndpoint? endpoint = endpoints[signal.id];
         if (endpoint != null) endpoint.connecting = false;
         pending.removeWhere((IncomingRequest item) => item.id == signal.id);
-        lastError = 'La connexion a échoué (code ${signal.data['code'] ?? '?'}).';
+        lastError =
+            'La connexion a échoué (code ${signal.data['code'] ?? '?'}).';
         _log(lastError!);
       case 'disconnected':
         final MeshEndpoint? endpoint = endpoints[signal.id];
@@ -320,7 +338,8 @@ class MeshController extends ChangeNotifier {
         lastError = signal.message ?? 'Envoi impossible.';
         _log(lastError!);
       case 'error':
-        lastError = '${signal.data['step'] ?? ''} : ${signal.message ?? 'erreur'}';
+        lastError =
+            '${signal.data['step'] ?? ''} : ${signal.message ?? 'erreur'}';
         _log(lastError!);
       default:
         _log('Événement : ${signal.type}');

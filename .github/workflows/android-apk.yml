@@ -36,6 +36,18 @@ jobs:
         working-directory: flutter
         run: flutter analyze --no-fatal-infos
 
+      # path_provider_android utilise un module natif : le NDK et CMake
+      # doivent être présents avant que Gradle ne tente de les installer.
+      - name: Installer le NDK et CMake
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER=$(find "$ANDROID_HOME" -name sdkmanager -type f | head -1)
+          fi
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" --install "ndk;28.2.13676358" "cmake;3.22.1" > /dev/null
+          ls "$ANDROID_HOME/ndk"
+
       - name: Construire l'APK
         working-directory: flutter
         run: |

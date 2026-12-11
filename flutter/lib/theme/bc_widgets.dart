@@ -60,16 +60,17 @@ class BcTitle extends StatelessWidget {
 
 /// Pastille rouge de la maison.
 class BcPastille extends StatelessWidget {
-  const BcPastille({super.key, this.size = 8});
+  const BcPastille({super.key, this.size = 8, this.color = Bc.red});
 
   final double size;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       width: size,
       height: size,
-      decoration: const BoxDecoration(color: Bc.red, shape: BoxShape.circle),
+      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
     );
   }
 }
@@ -117,12 +118,16 @@ class BcBar extends StatelessWidget {
             else if (icon != null)
               BcIcon(name: icon!, size: 20, color: Bc.bg),
             if (busy || icon != null) const SizedBox(width: 10),
-            Text(
-              label,
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.2,
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.2,
+                ),
               ),
             ),
           ],
@@ -160,12 +165,16 @@ class BcGhost extends StatelessWidget {
           BcIcon(name: icon!, size: 18, color: tone),
           const SizedBox(width: 8),
         ],
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 13.5,
-            fontWeight: FontWeight.w600,
-            color: tone,
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w600,
+              color: tone,
+            ),
           ),
         ),
       ],

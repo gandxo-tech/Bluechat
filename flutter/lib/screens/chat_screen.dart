@@ -3,9 +3,11 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../data/models.dart';
+import '../nearby/mesh.dart';
 import '../state/app_state.dart';
 import '../theme/bc_theme.dart';
 import '../theme/bc_widgets.dart';
+import 'contacts_screen.dart';
 import 'settings_screen.dart';
 
 class ChatScreen extends StatefulWidget {
@@ -26,23 +28,40 @@ class _ChatScreenState extends State<ChatScreen> {
   void initState() {
     super.initState();
     widget.state.addListener(_onState);
+    widget.state.mesh.addListener(_onState);
     _field.addListener(() {
       final bool next = _field.text.trim().isNotEmpty;
       if (next != _canSend) setState(() => _canSend = next);
     });
-    WidgetsBinding.instance.addPostFrameCallback((_) => _jumpToEnd());
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      _jumpToEnd();
+      // La recherche démarre ici : c'est le moment où l'utilisateur en a besoin.
+      await widget.state.startNearby();
+      await widget.state.markConversationRead();
+    });
   }
 
   @override
   void dispose() {
     widget.state.removeListener(_onState);
+    widget.state.mesh.removeListener(_onState);
     _field.dispose();
     _scroll.dispose();
     super.dispose();
   }
 
+  bool _markingRead = false;
+
   void _onState() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+    final bool unread = widget.state.messages.any(
+      (ChatMessage item) => !item.outgoing && item.state != MessageState.read,
+    );
+    if (unread && !_markingRead) {
+      _markingRead = true;
+      widget.state.markConversationRead().whenComplete(() => _markingRead = false);
+    }
   }
 
   void _jumpToEnd() {
@@ -54,7 +73,7 @@ class _ChatScreenState extends State<ChatScreen> {
     final String text = _field.text;
     if (text.trim().isEmpty) return;
     _field.clear();
-    await widget.state.addMessage(text);
+    await widget.state.sendText(text);
     if (!mounted) return;
     setState(() => _canSend = false);
     await Future<void>.delayed(const Duration(milliseconds: 60));
@@ -70,6 +89,14 @@ class _ChatScreenState extends State<ChatScreen> {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (BuildContext context) => SettingsScreen(state: widget.state),
+      ),
+    );
+  }
+
+  void _openContacts() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) => ContactsScreen(state: widget.state),
       ),
     );
   }
@@ -102,11 +129,22 @@ class _ChatScreenState extends State<ChatScreen> {
                     const Spacer(),
                     Flexible(
                       child: BcPill(
-                        label: widget.state.visibility.label.toUpperCase(),
+                        label: widget.state.mesh.anyConnected
+                            ? 'CONTACT CONNECTÉ'
+                            : 'AUCUN CONTACT',
                         dot: true,
+                        active: widget.state.mesh.anyConnected,
                       ),
                     ),
                     const SizedBox(width: 6),
+                    IconButton(
+                      onPressed: _openContacts,
+                      tooltip: 'Contacts',
+                      icon: const BcIcon(
+                        name: BcIconName.bluetooth,
+                        color: Bc.muted,
+                      ),
+                    ),
                     IconButton(
                       onPressed: _openSettings,
                       tooltip: 'Réglages',
@@ -117,7 +155,11 @@ class _ChatScreenState extends State<ChatScreen> {
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
-                child: _WaitingBanner(pseudo: profile?.pseudo ?? ''),
+                child: _WaitingBanner(
+                  pseudo: profile?.pseudo ?? '',
+                  mesh: widget.state.mesh,
+                  onSearch: _openContacts,
+                ),
               ),
               Expanded(
                 child: messages.isEmpty
@@ -144,9 +186,32 @@ class _ChatScreenState extends State<ChatScreen> {
 }
 
 class _WaitingBanner extends StatelessWidget {
-  const _WaitingBanner({required this.pseudo});
+  const _WaitingBanner({
+    required this.pseudo,
+    required this.mesh,
+    required this.onSearch,
+  });
 
   final String pseudo;
+  final MeshController mesh;
+  final VoidCallback onSearch;
+
+  String get _name {
+    for (final MeshEndpoint endpoint in mesh.connectedEndpoints) {
+      final String name = endpoint.contactName ?? endpoint.name;
+      if (name.isNotEmpty) return name;
+    }
+    return 'un contact';
+  }
+
+  String get _text {
+    if (mesh.anyConnected) {
+      return 'Messages chiffrés de bout en bout avec $_name. Ils partent dès que l\'écran est ouvert.';
+    }
+    return pseudo.isEmpty
+        ? 'Les messages restent sur ce téléphone, chiffrés. Ils partiront quand un contact sera à portée.'
+        : '$pseudo, les messages restent sur ce téléphone, chiffrés. Ils partiront dès qu\'un contact sera à portée.';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -185,7 +250,9 @@ class _WaitingBanner extends StatelessWidget {
                     const SizedBox(width: 7),
                     Expanded(
                       child: Text(
-                        'EN ATTENTE D\'UN CONTACT',
+                        mesh.anyConnected
+                            ? 'CONTACT CONNECTÉ'
+                            : 'EN ATTENTE D\'UN CONTACT',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -200,14 +267,19 @@ class _WaitingBanner extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  pseudo.isEmpty
-                      ? 'Les messages restent sur ce téléphone, chiffrés. Ils partiront quand un contact sera à portée.'
-                      : '$pseudo, les messages restent sur ce téléphone, chiffrés. Ils partiront quand un contact sera à portée.',
-                  style: const TextStyle(
+                  mesh.notice ?? _text,
+                  style: TextStyle(
                     fontSize: 12.5,
                     height: 1.5,
-                    color: Bc.muted,
+                    color: mesh.lastError == null ? Bc.muted : Bc.red,
                   ),
+                ),
+                const SizedBox(height: 10),
+                BcGhost(
+                  label: mesh.anyConnected ? 'Voir le contact' : 'Chercher un contact',
+                  icon: BcIconName.bluetooth,
+                  expand: true,
+                  onPressed: onSearch,
                 ),
               ],
             ),
@@ -350,13 +422,20 @@ class _Bubble extends StatelessWidget {
                 ),
                 if (out) ...<Widget>[
                   const SizedBox(width: 8),
-                  const BcPastille(size: 5),
+                  BcPastille(
+                    size: 5,
+                    color: message.state == MessageState.queued ? Bc.red : Bc.bg,
+                  ),
                   const SizedBox(width: 5),
-                  Text(
-                    'en attente',
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      color: Bc.bg.withValues(alpha: 0.55),
+                  Flexible(
+                    child: Text(
+                      message.state.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        color: Bc.bg.withValues(alpha: 0.55),
+                      ),
                     ),
                   ),
                 ],

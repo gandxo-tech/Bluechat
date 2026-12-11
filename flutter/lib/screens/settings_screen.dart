@@ -7,6 +7,8 @@ import '../state/app_state.dart';
 import '../theme/bc_theme.dart';
 import '../theme/bc_widgets.dart';
 import '../widgets/bc_avatar.dart';
+import 'contacts_screen.dart';
+import 'diagnostics_screen.dart';
 import 'lock_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -392,6 +394,58 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ],
                         ),
                       ),
+                    const SizedBox(height: 22),
+                    const BcSectionTitle('Bluetooth'),
+                    const SizedBox(height: 10),
+                    BcCard(
+                      child: Column(
+                        children: <Widget>[
+                          Row(
+                            children: <Widget>[
+                              BcPastille(size: 7, color: _state.mesh.anyConnected ? Bc.white : Bc.red),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  _state.mesh.status.label,
+                                  style: const TextStyle(fontSize: 13.5),
+                                ),
+                              ),
+                              BcPill(
+                                label: '${_state.mesh.endpoints.length} À PORTÉE',
+                                active: _state.mesh.endpoints.isNotEmpty,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          BcGhost(
+                            label: 'Contacts à portée',
+                            icon: BcIconName.bluetooth,
+                            expand: true,
+                            onPressed: () async {
+                              await Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (BuildContext context) =>
+                                      ContactsScreen(state: _state),
+                                ),
+                              );
+                              if (mounted) setState(() {});
+                            },
+                          ),
+                          const SizedBox(height: 8),
+                          BcGhost(
+                            label: 'Diagnostic Bluetooth',
+                            icon: BcIconName.gear,
+                            expand: true,
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (BuildContext context) =>
+                                    DiagnosticsScreen(state: _state),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                     const SizedBox(height: 22),
                     const BcSectionTitle('Visibilité'),
                     const SizedBox(height: 10),

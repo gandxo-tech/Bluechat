@@ -17,6 +17,27 @@ enum BcVisibility {
   }
 }
 
+/// État d'un message, visible dans la bulle.
+enum MessageState {
+  queued('en attente d\'un contact'),
+  sent('envoyé'),
+  delivered('remis'),
+  read('lu');
+
+  const MessageState(this.label);
+
+  final String label;
+
+  static MessageState fromId(String? value) {
+    return switch (value) {
+      'sent' => MessageState.sent,
+      'delivered' => MessageState.delivered,
+      'read' => MessageState.read,
+      _ => MessageState.queued,
+    };
+  }
+}
+
 class Profile {
   const Profile({
     required this.pseudo,
@@ -63,32 +84,88 @@ class ChatMessage {
     required this.text,
     required this.at,
     required this.outgoing,
-    this.status = 'waiting',
+    this.state = MessageState.queued,
+    this.contactId,
   });
 
   final String id;
   final String text;
   final DateTime at;
   final bool outgoing;
+  final MessageState state;
 
-  /// waiting : gardé sur l'appareil, aucun contact joignable pour l'instant.
-  final String status;
+  /// Contact qui a reçu (ou doit recevoir) le message.
+  final String? contactId;
+
+  ChatMessage copyWith({MessageState? state, String? contactId}) {
+    return ChatMessage(
+      id: id,
+      text: text,
+      at: at,
+      outgoing: outgoing,
+      state: state ?? this.state,
+      contactId: contactId ?? this.contactId,
+    );
+  }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
     'id': id,
     'text': text,
     'at': at.millisecondsSinceEpoch,
     'out': outgoing,
-    'status': status,
+    'state': state.name,
+    'contact': contactId,
   };
 
   static ChatMessage fromJson(Map<String, dynamic> json) {
+    final String? raw = json['state'] as String? ?? json['status'] as String?;
     return ChatMessage(
       id: (json['id'] as String?) ?? '',
       text: (json['text'] as String?) ?? '',
       at: DateTime.fromMillisecondsSinceEpoch((json['at'] as int?) ?? 0),
       outgoing: (json['out'] as bool?) ?? false,
-      status: (json['status'] as String?) ?? 'waiting',
+      state: raw == 'waiting' ? MessageState.queued : MessageState.fromId(raw),
+      contactId: json['contact'] as String?,
+    );
+  }
+}
+
+/// Appareil rencontré par Bluetooth, devenu contact après l'échange de clés.
+class NearbyContact {
+  const NearbyContact({
+    required this.id,
+    required this.name,
+    required this.publicKey,
+    required this.lastSeen,
+  });
+
+  final String id;
+  final String name;
+  final String publicKey;
+  final DateTime lastSeen;
+
+  NearbyContact copyWith({String? name, DateTime? lastSeen}) {
+    return NearbyContact(
+      id: id,
+      name: name ?? this.name,
+      publicKey: publicKey,
+      lastSeen: lastSeen ?? this.lastSeen,
+    );
+  }
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'id': id,
+    'name': name,
+    'pub': publicKey,
+    'lastSeen': lastSeen.millisecondsSinceEpoch,
+  };
+
+  static NearbyContact fromJson(Map<String, dynamic> json) {
+    return NearbyContact(
+      id: (json['id'] as String?) ?? '',
+      name: (json['name'] as String?) ?? 'Appareil',
+      publicKey: (json['pub'] as String?) ?? '',
+      lastSeen: DateTime.fromMillisecondsSinceEpoch((json['lastSeen'] as int?) ?? 0),
     );
   }
 }

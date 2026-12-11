@@ -1,5 +1,3 @@
-import 'package:bluechat/data/local_store.dart';
-import 'package:bluechat/data/models.dart';
 import 'package:bluechat/screens/chat_screen.dart';
 import 'package:bluechat/screens/onboarding_screen.dart';
 import 'package:bluechat/state/app_state.dart';
@@ -7,25 +5,7 @@ import 'package:bluechat/theme/bc_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-class MemoryStore extends LocalStore {
-  Map<String, dynamic>? snapshot;
-  final List<Map<String, dynamic>> writes = <Map<String, dynamic>>[];
-
-  @override
-  Future<void> init() async {}
-
-  @override
-  Future<Map<String, dynamic>?> readSnapshot() async => snapshot;
-
-  @override
-  Future<void> writeSnapshot(Map<String, dynamic> value) async {
-    snapshot = value;
-    writes.add(value);
-  }
-
-  @override
-  Future<List<BackupEntry>> listBackups() async => <BackupEntry>[];
-}
+import 'support/fakes.dart';
 
 void main() {
   testWidgets('entree : trois slides et le bouton final', (WidgetTester tester) async {
@@ -55,19 +35,21 @@ void main() {
     expect(finished, isTrue);
   });
 
-  testWidgets('conversation : en attente d un contact, envoi local', (WidgetTester tester) async {
+  testWidgets('conversation : sans contact, le message reste en attente', (
+    WidgetTester tester,
+  ) async {
     tester.view.physicalSize = const Size(1080, 2280);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
 
     final MemoryStore store = MemoryStore()
       ..snapshot = <String, dynamic>{
-        'v': 1,
+        'v': 2,
         'profile': <String, dynamic>{'pseudo': 'Exaucé', 'bio': 'Je code'},
         'visibility': 'visible',
         'messages': <dynamic>[],
       };
-    final AppState state = AppState(store);
+    final AppState state = AppState(store, transport: FakeTransport());
     await state.load();
 
     await tester.pumpWidget(
@@ -84,8 +66,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Salut, tu me reçois ?'), findsOneWidget);
-    expect(find.text('en attente'), findsOneWidget);
+    expect(find.text('en attente d\'un contact'), findsOneWidget);
     expect(state.messages.length, 1);
+    expect(state.messages.first.state.name, 'queued');
     expect(store.writes.isNotEmpty, isTrue);
   });
 }

@@ -36,6 +36,10 @@ jobs:
         working-directory: flutter
         run: flutter analyze --no-fatal-infos
 
+      - name: Tests
+        working-directory: flutter
+        run: flutter test
+
       # path_provider_android utilise un module natif : le NDK et CMake
       # doivent être présents avant que Gradle ne tente de les installer.
       - name: Installer le NDK et CMake

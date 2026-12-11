@@ -44,6 +44,11 @@ kotlin {
     }
 }
 
+dependencies {
+    // API Nearby Connections de Google : Bluetooth classique et BLE, hors ligne.
+    implementation("com.google.android.gms:play-services-nearby:19.5.1")
+}
+
 flutter {
     source = "../.."
 }

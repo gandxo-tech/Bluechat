@@ -100,7 +100,7 @@ class _RoomScreenState extends State<RoomScreen> {
                     IconButton(
                       onPressed: () => Navigator.of(context).pop(),
                       tooltip: 'Retour',
-                      icon: const BcIcon(name: BcIconName.back, color: Bc.muted),
+                      icon: BcIcon(name: BcIconName.back, color: Bc.muted),
                     ),
                     Expanded(
                       child: BcTitle(room.name, size: 22, depth: 0),
@@ -156,7 +156,7 @@ class _RoomScreenState extends State<RoomScreen> {
                                 TextButton(
                                   onPressed: () =>
                                       _state.refuseJoin(room.id, request.contactId),
-                                  child: const Text(
+                                  child: Text(
                                     'Refuser',
                                     style: TextStyle(fontSize: 12.5, color: Bc.red),
                                   ),
@@ -172,7 +172,7 @@ class _RoomScreenState extends State<RoomScreen> {
               ),
               Expanded(
                 child: messages.isEmpty
-                    ? const Padding(
+                    ? Padding(
                         padding: EdgeInsets.all(28),
                         child: Text(
                           'Aucun message dans ce salon. Ce que tu écris ici part à tous les membres connectés.',
@@ -212,7 +212,7 @@ class _RoomScreenState extends State<RoomScreen> {
                   decoration: BoxDecoration(
                     color: Bc.surface,
                     borderRadius: BorderRadius.circular(10),
-                    border: const Border(left: BorderSide(color: Bc.blueSoft, width: 2)),
+                    border: Border(left: BorderSide(color: Bc.blueSoft, width: 2)),
                   ),
                   child: Row(
                     children: <Widget>[
@@ -221,19 +221,19 @@ class _RoomScreenState extends State<RoomScreen> {
                           _replyingTo!.text.isEmpty ? 'Pièce jointe' : _replyingTo!.text,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 12, color: Bc.muted),
+                          style: TextStyle(fontSize: 12, color: Bc.muted),
                         ),
                       ),
                       IconButton(
                         onPressed: () => setState(() => _replyingTo = null),
-                        icon: const BcIcon(name: BcIconName.close, size: 16, color: Bc.muted),
+                        icon: BcIcon(name: BcIconName.close, size: 16, color: Bc.muted),
                       ),
                     ],
                   ),
                 ),
               Container(
                 padding: const EdgeInsets.fromLTRB(12, 10, 12, 14),
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   color: Bc.bg,
                   border: Border(top: BorderSide(color: Bc.line)),
                 ),
@@ -254,15 +254,15 @@ class _RoomScreenState extends State<RoomScreen> {
                                 const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(999),
-                              borderSide: const BorderSide(color: Bc.line),
+                              borderSide: BorderSide(color: Bc.line),
                             ),
                             enabledBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(999),
-                              borderSide: const BorderSide(color: Bc.line),
+                              borderSide: BorderSide(color: Bc.line),
                             ),
                             focusedBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(999),
-                              borderSide: const BorderSide(color: Bc.blueSoft),
+                              borderSide: BorderSide(color: Bc.blueSoft),
                             ),
                           ),
                         ),
@@ -278,7 +278,7 @@ class _RoomScreenState extends State<RoomScreen> {
                             backgroundColor: Bc.white,
                             shape: const CircleBorder(),
                           ),
-                          child: const BcIcon(
+                          child: BcIcon(
                             name: BcIconName.send,
                             size: 20,
                             color: Bc.bg,

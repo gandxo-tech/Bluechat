@@ -1,3 +1,148 @@
+/// Apparence de l'application.
+enum BcThemeMode {
+  light('Clair'),
+  dark('Sombre'),
+  system('Suivre le téléphone');
+
+  const BcThemeMode(this.label);
+
+  final String label;
+
+  static BcThemeMode fromId(String? value) {
+    return BcThemeMode.values.firstWhere(
+      (BcThemeMode item) => item.name == value,
+      orElse: () => BcThemeMode.system,
+    );
+  }
+}
+
+/// Taille du texte choisie dans les réglages.
+enum BcTextSize {
+  small('Petit', 0.9),
+  normal('Normal', 1.0),
+  large('Grand', 1.15);
+
+  const BcTextSize(this.label, this.factor);
+
+  final String label;
+  final double factor;
+
+  static BcTextSize fromId(String? value) {
+    return BcTextSize.values.firstWhere(
+      (BcTextSize item) => item.name == value,
+      orElse: () => BcTextSize.normal,
+    );
+  }
+}
+
+/// Réglages propres à une conversation, gardés localement.
+class ChatPrefs {
+  const ChatPrefs({
+    this.pinned = false,
+    this.archived = false,
+    this.muted = false,
+    this.unread = false,
+    this.draft = '',
+    this.alias,
+    this.blocked = false,
+    this.hidden = false,
+  });
+
+  final bool pinned;
+  final bool archived;
+  final bool muted;
+  final bool unread;
+  final String draft;
+  final String? alias;
+  final bool blocked;
+
+  /// Conversation supprimée : la ligne revient au premier nouveau message.
+  final bool hidden;
+
+  ChatPrefs copyWith({
+    bool? pinned,
+    bool? archived,
+    bool? muted,
+    bool? unread,
+    String? draft,
+    String? alias,
+    bool? blocked,
+    bool? hidden,
+  }) {
+    return ChatPrefs(
+      pinned: pinned ?? this.pinned,
+      archived: archived ?? this.archived,
+      muted: muted ?? this.muted,
+      unread: unread ?? this.unread,
+      draft: draft ?? this.draft,
+      alias: alias ?? this.alias,
+      blocked: blocked ?? this.blocked,
+      hidden: hidden ?? this.hidden,
+    );
+  }
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'pinned': pinned,
+    'archived': archived,
+    'muted': muted,
+    'unread': unread,
+    'draft': draft,
+    'alias': alias,
+    'blocked': blocked,
+    'hidden': hidden,
+  };
+
+  static ChatPrefs fromJson(Map<String, dynamic> json) {
+    return ChatPrefs(
+      pinned: json['pinned'] == true,
+      archived: json['archived'] == true,
+      muted: json['muted'] == true,
+      unread: json['unread'] == true,
+      draft: (json['draft'] as String?) ?? '',
+      alias: json['alias'] as String?,
+      blocked: json['blocked'] == true,
+      hidden: json['hidden'] == true,
+    );
+  }
+}
+
+/// Ligne de la liste des discussions.
+class ConversationSummary {
+  const ConversationSummary({
+    required this.key,
+    required this.id,
+    required this.title,
+    required this.isRoom,
+    this.subtitle = '',
+    this.lastAt,
+    this.unread = 0,
+    this.pinned = false,
+    this.archived = false,
+    this.muted = false,
+    this.blocked = false,
+    this.pending = false,
+    this.online = false,
+    this.draft = '',
+  });
+
+  final String key;
+
+  /// Identifiant du contact ou du salon.
+  final String id;
+  final String title;
+  final bool isRoom;
+  final String subtitle;
+  final DateTime? lastAt;
+  final int unread;
+  final bool pinned;
+  final bool archived;
+  final bool muted;
+  final bool blocked;
+  final bool pending;
+  final bool online;
+  final String draft;
+}
+
 /// Visibilité choisie par le propriétaire du téléphone.
 enum BcVisibility {
   visible('visible', 'Visible'),
@@ -113,6 +258,7 @@ class ChatMessage {
     this.deleted = false,
     this.transferTotal = 0,
     this.transferAcked = 0,
+    this.pinned = false,
   });
 
   final String id;
@@ -136,6 +282,9 @@ class ChatMessage {
   final int transferTotal;
   final int transferAcked;
 
+  /// Épinglé dans le fil, en local seulement.
+  final bool pinned;
+
   bool get isIncomingTransfer => kind != MessageKind.text && kind != MessageKind.system;
 
   double? get progress =>
@@ -150,6 +299,7 @@ class ChatMessage {
     bool? deleted,
     int? transferAcked,
     int? transferTotal,
+    bool? pinned,
   }) {
     return ChatMessage(
       id: id,
@@ -170,6 +320,7 @@ class ChatMessage {
       deleted: deleted ?? this.deleted,
       transferTotal: transferTotal ?? this.transferTotal,
       transferAcked: transferAcked ?? this.transferAcked,
+      pinned: pinned ?? this.pinned,
     );
   }
 
@@ -192,6 +343,7 @@ class ChatMessage {
     'deleted': deleted,
     'total': transferTotal,
     'acked': transferAcked,
+    'pinned': pinned,
   };
 
   static ChatMessage fromJson(Map<String, dynamic> json) {
@@ -215,6 +367,7 @@ class ChatMessage {
       deleted: json['deleted'] == true,
       transferTotal: (json['total'] as int?) ?? 0,
       transferAcked: (json['acked'] as int?) ?? 0,
+      pinned: json['pinned'] == true,
     );
   }
 }
@@ -226,20 +379,30 @@ class NearbyContact {
     required this.name,
     required this.publicKey,
     required this.lastSeen,
+    this.bio = '',
   });
 
   final String id;
   final String name;
   final String publicKey;
   final DateTime lastSeen;
+  final String bio;
 
-  NearbyContact copyWith({String? name, DateTime? lastSeen}) {
+  NearbyContact copyWith({String? name, DateTime? lastSeen, String? bio}) {
     return NearbyContact(
       id: id,
       name: name ?? this.name,
       publicKey: publicKey,
       lastSeen: lastSeen ?? this.lastSeen,
+      bio: bio ?? this.bio,
     );
+  }
+
+  /// Empreinte lisible de la clé, pour comparer deux appareils.
+  String get fingerprint {
+    final String clean = publicKey.replaceAll(RegExp(r'[^A-Za-z0-9+/=]'), '');
+    final String tail = clean.length > 12 ? clean.substring(0, 12) : clean;
+    return tail.toUpperCase();
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -247,6 +410,7 @@ class NearbyContact {
     'name': name,
     'pub': publicKey,
     'lastSeen': lastSeen.millisecondsSinceEpoch,
+    'bio': bio,
   };
 
   static NearbyContact fromJson(Map<String, dynamic> json) {
@@ -255,6 +419,7 @@ class NearbyContact {
       name: (json['name'] as String?) ?? 'Appareil',
       publicKey: (json['pub'] as String?) ?? '',
       lastSeen: DateTime.fromMillisecondsSinceEpoch((json['lastSeen'] as int?) ?? 0),
+      bio: (json['bio'] as String?) ?? '',
     );
   }
 }

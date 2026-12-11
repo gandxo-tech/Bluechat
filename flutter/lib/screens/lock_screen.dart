@@ -78,7 +78,7 @@ class PinPadState extends State<PinPad> {
           const SizedBox(height: 10),
           Text(
             widget.subtitle!,
-            style: const TextStyle(fontSize: 13.5, color: Bc.muted, height: 1.5),
+            style: TextStyle(fontSize: 13.5, color: Bc.muted, height: 1.5),
           ),
         ],
         const SizedBox(height: 26),
@@ -92,8 +92,8 @@ class PinPadState extends State<PinPad> {
               height: 13,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: on ? Bc.white : Colors.transparent,
-                border: Border.all(color: on ? Bc.white : Bc.line, width: 1.3),
+                color: on ? Bc.blue : Colors.transparent,
+                border: Border.all(color: on ? Bc.blue : Bc.line, width: 1.3),
               ),
             );
           }),
@@ -106,7 +106,7 @@ class PinPadState extends State<PinPad> {
                   alignment: Alignment.centerLeft,
                   child: Text(
                     widget.error!,
-                    style: const TextStyle(fontSize: 12.5, color: Bc.red),
+                    style: TextStyle(fontSize: 12.5, color: Bc.red),
                   ),
                 ),
         ),
@@ -157,11 +157,11 @@ class _Key extends StatelessWidget {
           foregroundColor: Bc.white,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
-            side: const BorderSide(color: Bc.line),
+            side: BorderSide(color: Bc.line),
           ),
         ),
         child: label == 'del'
-            ? const BcIcon(name: BcIconName.back, size: 20, color: Bc.muted)
+            ? BcIcon(name: BcIconName.back, size: 20, color: Bc.muted)
             : Text(
                 label,
                 style: const TextStyle(
@@ -220,18 +220,18 @@ class _LockScreenState extends State<LockScreen> {
       builder: (BuildContext context) => AlertDialog(
         backgroundColor: Bc.surface,
         title: const Text('Effacer les données ?', style: TextStyle(fontSize: 17)),
-        content: const Text(
+        content: Text(
           'Le profil, les photos et les messages de ce téléphone seront supprimés. C\'est irréversible.',
           style: TextStyle(fontSize: 13.5, color: Bc.muted, height: 1.55),
         ),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Annuler', style: TextStyle(color: Bc.muted)),
+            child: Text('Annuler', style: TextStyle(color: Bc.muted)),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Effacer', style: TextStyle(color: Bc.red)),
+            child: Text('Effacer', style: TextStyle(color: Bc.red)),
           ),
         ],
       ),
@@ -259,14 +259,14 @@ class _LockScreenState extends State<LockScreen> {
                     const SizedBox(width: 10),
                     const BcTitle('Bluechat', size: 22),
                     const Spacer(),
-                    const BcIcon(name: BcIconName.lock, size: 18, color: Bc.muted),
+                    BcIcon(name: BcIconName.lock, size: 18, color: Bc.muted),
                   ],
                 ),
                 const SizedBox(height: 28),
                 if (pseudo.isNotEmpty)
                   Text(
                     pseudo.toUpperCase(),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
                       letterSpacing: 2,
                       fontWeight: FontWeight.w700,
@@ -288,7 +288,7 @@ class _LockScreenState extends State<LockScreen> {
                 Center(
                   child: TextButton(
                     onPressed: _confirmWipe,
-                    child: const Text(
+                    child: Text(
                       'Code oublié ? Effacer et recommencer',
                       style: TextStyle(fontSize: 12.5, color: Bc.muted),
                     ),
@@ -355,7 +355,7 @@ class _CodeSetupScreenState extends State<CodeSetupScreen> {
                     const SizedBox(width: 10),
                     Text(
                       confirm ? 'CONFIRMATION' : 'CODE D\'ACCÈS',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 10,
                         letterSpacing: 2,
                         fontWeight: FontWeight.w700,
@@ -374,8 +374,8 @@ class _CodeSetupScreenState extends State<CodeSetupScreen> {
                         _error = null;
                         _pad.currentState?.clear();
                       }),
-                      icon: const BcIcon(name: BcIconName.back, size: 16, color: Bc.muted),
-                      label: const Text(
+                      icon: BcIcon(name: BcIconName.back, size: 16, color: Bc.muted),
+                      label: Text(
                         'Changer',
                         style: TextStyle(fontSize: 12.5, color: Bc.muted),
                       ),
@@ -394,7 +394,7 @@ class _CodeSetupScreenState extends State<CodeSetupScreen> {
                   onCompleted: _submit,
                 ),
                 const SizedBox(height: 10),
-                const Text(
+                Text(
                   'Le code est enregistré sous forme d\'empreinte : l\'app ne connaît pas les chiffres eux-mêmes.',
                   style: TextStyle(fontSize: 11.5, color: Bc.muted, height: 1.5),
                 ),

@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'data/local_store.dart';
-import 'screens/chat_screen.dart';
+import 'data/models.dart';
+import 'screens/conversations_screen.dart';
 import 'screens/lock_screen.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/signup_screen.dart';
@@ -14,14 +15,6 @@ Future<void> main() async {
   await SystemChrome.setPreferredOrientations(<DeviceOrientation>[
     DeviceOrientation.portraitUp,
   ]);
-  SystemChrome.setSystemUIOverlayStyle(
-    const SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent,
-      statusBarIconBrightness: Brightness.light,
-      systemNavigationBarColor: Bc.bg,
-      systemNavigationBarIconBrightness: Brightness.light,
-    ),
-  );
 
   final AppState state = AppState(LocalStore());
   String? bootError;
@@ -34,32 +27,84 @@ Future<void> main() async {
   runApp(BluechatApp(state: state, bootError: bootError));
 }
 
-class BluechatApp extends StatelessWidget {
+class BluechatApp extends StatefulWidget {
   const BluechatApp({required this.state, super.key, this.bootError});
 
   final AppState state;
   final String? bootError;
 
   @override
+  State<BluechatApp> createState() => _BluechatAppState();
+}
+
+class _BluechatAppState extends State<BluechatApp> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    widget.state.addListener(_onState);
+  }
+
+  @override
+  void dispose() {
+    widget.state.removeListener(_onState);
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  void _onState() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void didChangePlatformBrightness() {
+    if (mounted) setState(() {});
+  }
+
+  ThemeMode get _mode => switch (widget.state.themeMode) {
+    BcThemeMode.light => ThemeMode.light,
+    BcThemeMode.dark => ThemeMode.dark,
+    BcThemeMode.system => ThemeMode.system,
+  };
+
+  Brightness get _brightness {
+    if (widget.state.themeMode == BcThemeMode.light) return Brightness.light;
+    if (widget.state.themeMode == BcThemeMode.dark) return Brightness.dark;
+    return WidgetsBinding.instance.platformDispatcher.platformBrightness;
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final Brightness brightness = _brightness;
+    Bc.apply(brightness);
+
     return MaterialApp(
       title: 'Bluechat',
       debugShowCheckedModeBanner: false,
-      theme: Bc.theme(),
+      theme: Bc.theme(Brightness.light),
+      darkTheme: Bc.theme(Brightness.dark),
+      themeMode: _mode,
       builder: (BuildContext context, Widget? child) {
-        return AnimatedBuilder(
-          animation: state,
-          builder: (BuildContext context, Widget? _) => _Root(
-            state: state,
-            bootError: bootError,
+        final MediaQueryData media = MediaQuery.of(context);
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: Bc.overlay(brightness),
+          child: MediaQuery(
+            data: media.copyWith(
+              textScaler: TextScaler.linear(widget.state.textSize.factor),
+            ),
+            child: KeyedSubtree(
+              key: ValueKey<String>('${brightness.name}-${widget.state.textSize.name}'),
+              child: child ?? const SizedBox.shrink(),
+            ),
           ),
         );
       },
+      home: _Root(state: widget.state, bootError: widget.bootError),
     );
   }
 }
 
-enum _Stage { onboarding, signup, code, chat, locked, backed }
+enum _Stage { onboarding, signup, code, chat, locked }
 
 class _Root extends StatefulWidget {
   const _Root({required this.state, this.bootError});
@@ -90,7 +135,6 @@ class _RootState extends State<_Root> {
   }
 
   void _onState() {
-    // Données effacées depuis les réglages : on revient à l'entrée.
     if (!widget.state.hasProfile &&
         _stage != _Stage.onboarding &&
         _stage != _Stage.signup) {
@@ -107,7 +151,6 @@ class _RootState extends State<_Root> {
   @override
   Widget build(BuildContext context) {
     if (!_decided) {
-      // L'état est arrivé après le premier rendu (démarrage lent du stockage).
       _decided = true;
       _stage = _initialStage();
     }
@@ -125,17 +168,16 @@ class _RootState extends State<_Root> {
         state: widget.state,
         onDone: () => setState(() => _stage = _Stage.chat),
       ),
-      _Stage.chat => ChatScreen(state: widget.state),
+      _Stage.chat => ConversationsScreen(state: widget.state),
       _Stage.locked => LockScreen(
         state: widget.state,
         onUnlocked: () => setState(() => _stage = _Stage.chat),
         onWiped: () => setState(() => _stage = _Stage.onboarding),
       ),
-      _Stage.backed => ChatScreen(state: widget.state),
     };
 
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 220),
+      duration: const Duration(milliseconds: 200),
       child: KeyedSubtree(key: ValueKey<_Stage>(_stage), child: screen),
     );
   }

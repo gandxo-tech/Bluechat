@@ -75,7 +75,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     const Spacer(),
                     Text(
                       '0${_index + 1} / 0${_slides.length}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
                         letterSpacing: 2,
                         fontWeight: FontWeight.w600,
@@ -171,7 +171,7 @@ class _SlideView extends StatelessWidget {
               const SizedBox(height: 14),
               Text(
                 slide.body,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 14.5,
                   height: 1.55,
                   color: Bc.muted,

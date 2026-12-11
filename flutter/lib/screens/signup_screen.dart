@@ -92,7 +92,7 @@ class _SignupScreenState extends State<SignupScreen> {
                         foregroundColor: Bc.muted,
                         padding: const EdgeInsets.symmetric(horizontal: 8),
                       ),
-                      child: const Row(
+                      child: Row(
                         children: <Widget>[
                           BcIcon(name: BcIconName.back, size: 18, color: Bc.muted),
                           SizedBox(width: 6),
@@ -103,7 +103,7 @@ class _SignupScreenState extends State<SignupScreen> {
                     const Spacer(),
                     const BcPastille(),
                     const SizedBox(width: 8),
-                    const Text(
+                    Text(
                       'INSCRIPTION',
                       style: TextStyle(
                         fontSize: 10,
@@ -121,7 +121,7 @@ class _SignupScreenState extends State<SignupScreen> {
                   children: <Widget>[
                     const BcTitle('Ton profil', size: 32),
                     const SizedBox(height: 8),
-                    const Text(
+                    Text(
                       'Tout reste sur ce téléphone. Aucun compte, aucun email.',
                       style: TextStyle(fontSize: 13.5, color: Bc.muted, height: 1.5),
                     ),
@@ -152,7 +152,7 @@ class _SignupScreenState extends State<SignupScreen> {
                             ],
                           ),
                           const SizedBox(height: 6),
-                          const Text(
+                          Text(
                             'La photo est facultative.',
                             style: TextStyle(fontSize: 11.5, color: Bc.muted),
                           ),
@@ -184,7 +184,7 @@ class _SignupScreenState extends State<SignupScreen> {
                       maxLength: 140,
                       maxLines: 3,
                       style: const TextStyle(fontSize: 15),
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         hintText: 'Une phrase. Ce que tu fabriques, par exemple.',
                         counterStyle: TextStyle(color: Bc.muted, fontSize: 11),
                       ),
@@ -193,7 +193,7 @@ class _SignupScreenState extends State<SignupScreen> {
                       const SizedBox(height: 12),
                       Text(
                         _error!,
-                        style: const TextStyle(fontSize: 12.5, color: Bc.red),
+                        style: TextStyle(fontSize: 12.5, color: Bc.red),
                       ),
                     ],
                     const SizedBox(height: 20),
@@ -204,7 +204,7 @@ class _SignupScreenState extends State<SignupScreen> {
                       onPressed: _canContinue ? _submit : null,
                     ),
                     const SizedBox(height: 12),
-                    const Text(
+                    Text(
                       'Tu choisiras ensuite un code à 6 chiffres pour verrouiller l\'application.',
                       style: TextStyle(fontSize: 11.5, color: Bc.muted, height: 1.5),
                     ),

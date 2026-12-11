@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../data/format.dart';
 import '../data/models.dart';
 import '../data/photo.dart';
 import '../state/app_state.dart';
@@ -10,6 +11,8 @@ import '../widgets/bc_avatar.dart';
 import 'contacts_screen.dart';
 import 'diagnostics_screen.dart';
 import 'lock_screen.dart';
+
+const String appVersion = '1.0.0 (1)';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({required this.state, super.key});
@@ -21,13 +24,10 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  String? _notice;
-
   AppState get _state => widget.state;
 
   void _say(String message) {
     if (!mounted) return;
-    setState(() => _notice = message);
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
       ..showSnackBar(SnackBar(content: Text(message)));
@@ -36,15 +36,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _editProfile() async {
     final Profile? current = _state.profile;
     if (current == null) return;
-    final TextEditingController pseudo =
-        TextEditingController(text: current.pseudo);
+    final TextEditingController pseudo = TextEditingController(text: current.pseudo);
     final TextEditingController bio = TextEditingController(text: current.bio);
     String? photo = current.photoPath;
 
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Bc.bg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
       ),
@@ -54,110 +52,94 @@ class _SettingsScreenState extends State<SettingsScreen> {
             return Padding(
               padding: EdgeInsets.fromLTRB(
                 22,
-                18,
+                16,
                 22,
-                22 + MediaQuery.of(context).viewInsets.bottom,
+                20 + MediaQuery.of(context).viewInsets.bottom,
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Row(
-                    children: <Widget>[
-                      const BcPastille(),
-                      const SizedBox(width: 8),
-                      const Text(
-                        'MODIFIER LE PROFIL',
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          letterSpacing: 1.8,
-                          fontWeight: FontWeight.w700,
-                          color: Bc.muted,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Row(
+                      children: <Widget>[
+                        BcPastille(),
+                        const SizedBox(width: 8),
+                        Text(
+                          'MODIFIER LE PROFIL',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            letterSpacing: 1.8,
+                            fontWeight: FontWeight.w700,
+                            color: Bc.muted,
+                          ),
                         ),
-                      ),
-                      const Spacer(),
-                      IconButton(
-                        onPressed: () => Navigator.of(context).pop(),
-                        icon: const BcIcon(
-                          name: BcIconName.close,
-                          size: 18,
-                          color: Bc.muted,
+                        const Spacer(),
+                        IconButton(
+                          onPressed: () => Navigator.of(context).pop(),
+                          icon: BcIcon(name: BcIconName.close, size: 18, color: Bc.muted),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: <Widget>[
-                      BcAvatar(
-                        pseudo: pseudo.text,
-                        photoPath: photo,
-                        size: 64,
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            BcGhost(
-                              label: 'Changer la photo',
-                              icon: BcIconName.camera,
-                              onPressed: () async {
-                                try {
-                                  final String? path = await pickAndKeepPhoto(
-                                    _state,
-                                    ImageSource.gallery,
-                                  );
-                                  if (path != null) {
-                                    setSheet(() => photo = path);
-                                  }
-                                } on Object {
-                                  _say('Photo impossible à lire.');
-                                }
-                              },
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: pseudo,
-                    maxLength: 20,
-                    style: const TextStyle(fontSize: 15),
-                    decoration: const InputDecoration(
-                      hintText: 'Pseudo',
-                      counterText: '',
+                      ],
                     ),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: bio,
-                    maxLines: 3,
-                    maxLength: 140,
-                    style: const TextStyle(fontSize: 14),
-                    decoration: const InputDecoration(hintText: 'Bio courte'),
-                  ),
-                  const SizedBox(height: 8),
-                  BcBar(
-                    label: 'Enregistrer',
-                    icon: BcIconName.save,
-                    onPressed: () async {
-                      await _state.saveProfile(
-                        current.copyWith(
-                          pseudo: pseudo.text.trim().isEmpty
-                              ? current.pseudo
-                              : pseudo.text.trim(),
-                          bio: bio.text.trim(),
-                          photoPath: photo,
+                    const SizedBox(height: 8),
+                    Row(
+                      children: <Widget>[
+                        BcAvatar(pseudo: pseudo.text, photoPath: photo, size: 64),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: BcGhost(
+                            label: 'Changer la photo',
+                            icon: BcIconName.camera,
+                            expand: true,
+                            onPressed: () async {
+                              try {
+                                final String? path =
+                                    await pickAndKeepPhoto(_state, ImageSource.gallery);
+                                if (path != null) setSheet(() => photo = path);
+                              } on Object {
+                                _say('Photo impossible à lire.');
+                              }
+                            },
+                          ),
                         ),
-                      );
-                      if (sheetContext.mounted) Navigator.of(sheetContext).pop();
-                      _say('Profil enregistré.');
-                    },
-                  ),
-                ],
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: pseudo,
+                      maxLength: 20,
+                      onChanged: (_) => setSheet(() {}),
+                      style: const TextStyle(fontSize: 15),
+                      decoration: const InputDecoration(hintText: 'Pseudo', counterText: ''),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: bio,
+                      maxLines: 3,
+                      maxLength: 140,
+                      style: const TextStyle(fontSize: 14),
+                      decoration: const InputDecoration(hintText: 'Bio courte'),
+                    ),
+                    const SizedBox(height: 8),
+                    BcBar(
+                      label: 'Enregistrer',
+                      icon: BcIconName.save,
+                      onPressed: () async {
+                        await _state.saveProfile(
+                          current.copyWith(
+                            pseudo: pseudo.text.trim().isEmpty
+                                ? current.pseudo
+                                : pseudo.text.trim(),
+                            bio: bio.text.trim(),
+                            photoPath: photo,
+                          ),
+                        );
+                        if (sheetContext.mounted) Navigator.of(sheetContext).pop();
+                        _say('Profil enregistré.');
+                      },
+                    ),
+                  ],
+                ),
               ),
             );
           },
@@ -173,19 +155,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final bool? ok = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) => AlertDialog(
-        backgroundColor: Bc.surface,
-        title: Text(
-          _state.hasCode ? 'Modifier le code' : 'Créer un code',
-          style: const TextStyle(fontSize: 17),
-        ),
+        title: Text(_state.hasCode ? 'Modifier le code' : 'Créer un code'),
         content: const Text(
           'Tu vas choisir six nouveaux chiffres. L\'ancien code ne marchera plus.',
-          style: TextStyle(fontSize: 13.5, color: Bc.muted, height: 1.5),
         ),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Annuler', style: TextStyle(color: Bc.muted)),
+            child: const Text('Annuler'),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
@@ -199,7 +176,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Bc.bg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
       ),
@@ -212,20 +188,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final bool? ok = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) => AlertDialog(
-        backgroundColor: Bc.surface,
-        title: const Text('Retirer le code ?', style: TextStyle(fontSize: 17)),
+        title: const Text('Retirer le code ?'),
         content: const Text(
           'L\'application s\'ouvrira sans code. Les données restent chiffrées sur le téléphone.',
-          style: TextStyle(fontSize: 13.5, color: Bc.muted, height: 1.5),
         ),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Annuler', style: TextStyle(color: Bc.muted)),
+            child: const Text('Annuler'),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Retirer', style: TextStyle(color: Bc.red)),
+            child: Text('Retirer', style: TextStyle(color: Bc.red)),
           ),
         ],
       ),
@@ -239,7 +213,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _backup() async {
     try {
       final BackupEntry entry = await _state.createBackup();
-      _say('Sauvegarde créée (${_size(entry.size)}).');
+      _say('Sauvegarde créée (${BcFormat.size(entry.size)}).');
     } on Object {
       _say('Sauvegarde impossible : aucun message pour l\'instant.');
     }
@@ -250,16 +224,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final bool? ok = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) => AlertDialog(
-        backgroundColor: Bc.surface,
-        title: const Text('Restaurer ?', style: TextStyle(fontSize: 17)),
+        title: const Text('Restaurer ?'),
         content: Text(
-          'La sauvegarde du ${_date(entry.createdAt)} remplacera les données actuelles.',
-          style: const TextStyle(fontSize: 13.5, color: Bc.muted, height: 1.5),
+          'La sauvegarde du ${BcFormat.day(entry.createdAt)} à ${BcFormat.time(entry.createdAt)} '
+          'remplacera les données actuelles.',
         ),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Annuler', style: TextStyle(color: Bc.muted)),
+            child: const Text('Annuler'),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
@@ -282,20 +255,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final bool? ok = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) => AlertDialog(
-        backgroundColor: Bc.surface,
-        title: const Text('Effacer les données ?', style: TextStyle(fontSize: 17)),
+        title: const Text('Effacer toutes les données ?'),
         content: const Text(
-          'Profil, photo, code et messages seront supprimés de ce téléphone. C\'est irréversible.',
-          style: TextStyle(fontSize: 13.5, color: Bc.muted, height: 1.5),
+          'Profil, photo, code, contacts, salons et messages seront supprimés de ce téléphone. '
+          'Cette action est irréversible.',
         ),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Annuler', style: TextStyle(color: Bc.muted)),
+            child: const Text('Annuler'),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Effacer', style: TextStyle(color: Bc.red)),
+            child: Text('Tout effacer', style: TextStyle(color: Bc.red)),
           ),
         ],
       ),
@@ -305,48 +277,38 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (mounted) Navigator.of(context).pop();
   }
 
-  static String _date(DateTime value) {
-    String two(int number) => number.toString().padLeft(2, '0');
-    return '${two(value.day)}/${two(value.month)}/${value.year} à ${two(value.hour)}:${two(value.minute)}';
-  }
-
-  static String _size(int bytes) {
-    if (bytes < 1024) return '$bytes o';
-    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} Ko';
-    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} Mo';
-  }
-
   @override
   Widget build(BuildContext context) {
     final Profile? profile = _state.profile;
 
     return Scaffold(
       body: GridBackground(
-        opacity: 0.04,
         child: SafeArea(
           child: Column(
             children: <Widget>[
               Padding(
-                padding: const EdgeInsets.fromLTRB(6, 8, 20, 6),
+                padding: const EdgeInsets.fromLTRB(4, 6, 18, 4),
                 child: Row(
                   children: <Widget>[
                     IconButton(
                       onPressed: () => Navigator.of(context).pop(),
                       tooltip: 'Retour',
-                      icon: const BcIcon(
-                        name: BcIconName.back,
-                        color: Bc.muted,
+                      icon: BcIcon(name: BcIconName.back, color: Bc.muted),
+                    ),
+                    const Expanded(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: BcTitle('Réglages', size: 25),
                       ),
                     ),
-                    const BcTitle('Réglages', size: 24),
-                    const Spacer(),
-                    const BcPastille(),
+                    BcPastille(),
                   ],
                 ),
               ),
               Expanded(
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 30),
+                  padding: const EdgeInsets.fromLTRB(18, 6, 18, 30),
                   children: <Widget>[
                     if (profile != null)
                       BcCard(
@@ -355,9 +317,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             BcAvatar(
                               pseudo: profile.pseudo,
                               photoPath: profile.photoPath,
-                              size: 56,
+                              size: 54,
                             ),
-                            const SizedBox(width: 14),
+                            const SizedBox(width: 12),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -365,27 +327,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   Text(
                                     profile.pseudo,
                                     style: const TextStyle(
-                                      fontSize: 16,
+                                      fontSize: 15.5,
                                       fontWeight: FontWeight.w700,
                                     ),
                                   ),
                                   const SizedBox(height: 3),
                                   Text(
-                                    profile.bio.isEmpty
-                                        ? 'Pas encore de bio.'
-                                        : profile.bio,
+                                    profile.bio.isEmpty ? 'Pas encore de bio.' : profile.bio,
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: 12.5,
-                                      color: Bc.muted,
-                                      height: 1.4,
-                                    ),
+                                    style: TextStyle(fontSize: 12, color: Bc.muted, height: 1.4),
                                   ),
                                 ],
                               ),
                             ),
-                            const SizedBox(width: 8),
                             BcGhost(
                               label: 'Modifier',
                               icon: BcIconName.kid,
@@ -394,7 +349,146 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ],
                         ),
                       ),
-                    const SizedBox(height: 22),
+                    const SizedBox(height: 20),
+                    const BcSectionTitle('Apparence'),
+                    const SizedBox(height: 10),
+                    BcCard(
+                      child: Column(
+                        children: <Widget>[
+                          for (final BcThemeMode mode in BcThemeMode.values)
+                            _ChoiceRow(
+                              icon: switch (mode) {
+                                BcThemeMode.light => BcIconName.sun,
+                                BcThemeMode.dark => BcIconName.moon,
+                                BcThemeMode.system => BcIconName.gear,
+                              },
+                              label: mode.label,
+                              selected: _state.themeMode == mode,
+                              onTap: () async {
+                                await _state.setThemeMode(mode);
+                                if (mounted) setState(() {});
+                              },
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    const BcSectionTitle('Taille du texte'),
+                    const SizedBox(height: 10),
+                    BcCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Row(
+                            children: <Widget>[
+                              for (final BcTextSize size in BcTextSize.values)
+                                Expanded(
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(right: 6),
+                                    child: _SizeChip(
+                                      label: size.label,
+                                      selected: _state.textSize == size,
+                                      onTap: () async {
+                                        await _state.setTextSize(size);
+                                        if (mounted) setState(() {});
+                                      },
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            'Aperçu : un message écrit avec cette taille.',
+                            style: TextStyle(fontSize: 13.5, color: Bc.muted),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    const BcSectionTitle('Notifications'),
+                    const SizedBox(height: 10),
+                    BcCard(
+                      child: SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        value: _state.notifications,
+                        onChanged: (bool value) async {
+                          await _state.setNotifications(value);
+                          if (mounted) setState(() {});
+                        },
+                        title: const Text(
+                          'Bandeau de nouveaux messages',
+                          style: TextStyle(fontSize: 13.5),
+                        ),
+                        subtitle: Text(
+                          _state.notifications
+                              ? 'Le nombre de messages non lus s\'affiche en haut des discussions.'
+                              : 'Aucun bandeau. Les conversations en sourdine restent silencieuses.',
+                          style: TextStyle(fontSize: 11.5, color: Bc.muted, height: 1.4),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    const BcSectionTitle('Visibilité'),
+                    const SizedBox(height: 10),
+                    for (final BcVisibility option in BcVisibility.values)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: _VisibilityRow(
+                          option: option,
+                          selected: _state.visibility == option,
+                          onTap: () async {
+                            await _state.setVisibility(option);
+                            if (mounted) setState(() {});
+                          },
+                        ),
+                      ),
+                    const SizedBox(height: 20),
+                    BcSectionTitle('Contacts bloqués (${_state.blockedContacts.length})'),
+                    const SizedBox(height: 10),
+                    BcCard(
+                      child: _state.blockedContacts.isEmpty
+                          ? Text(
+                              'Aucun contact bloqué. Un contact bloqué ne peut plus t\'écrire.',
+                              style: TextStyle(fontSize: 12, color: Bc.muted, height: 1.5),
+                            )
+                          : Column(
+                              children: <Widget>[
+                                for (final NearbyContact contact in _state.blockedContacts)
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 6),
+                                    child: Row(
+                                      children: <Widget>[
+                                        BcAvatar(
+                                          pseudo: _state.contactName(contact.id) ?? '?',
+                                          size: 32,
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          child: Text(
+                                            _state.contactName(contact.id) ?? 'Contact',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(fontSize: 13),
+                                          ),
+                                        ),
+                                        TextButton(
+                                          onPressed: () async {
+                                            await _state.setBlocked(contact.id, false);
+                                            if (mounted) setState(() {});
+                                          },
+                                          child: const Text(
+                                            'Débloquer',
+                                            style: TextStyle(fontSize: 12.5),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                              ],
+                            ),
+                    ),
+                    const SizedBox(height: 20),
                     const BcSectionTitle('Bluetooth'),
                     const SizedBox(height: 10),
                     BcCard(
@@ -402,7 +496,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         children: <Widget>[
                           Row(
                             children: <Widget>[
-                              BcPastille(size: 7, color: _state.mesh.anyConnected ? Bc.white : Bc.red),
+                              BcPastille(
+                                size: 7,
+                                color: _state.mesh.anyConnected ? Bc.blue : Bc.muted,
+                              ),
                               const SizedBox(width: 10),
                               Expanded(
                                 child: Text(
@@ -446,27 +543,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 22),
-                    const BcSectionTitle('Visibilité'),
-                    const SizedBox(height: 10),
-                    for (final BcVisibility option in BcVisibility.values)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: _VisibilityRow(
-                          option: option,
-                          selected: _state.visibility == option,
-                          onTap: () async {
-                            await _state.setVisibility(option);
-                            if (mounted) setState(() {});
-                          },
-                        ),
-                      ),
-                    const SizedBox(height: 6),
-                    const Text(
-                      'Ces réglages s\'appliqueront quand un contact sera à portée.',
-                      style: TextStyle(fontSize: 11.5, color: Bc.muted, height: 1.5),
-                    ),
-                    const SizedBox(height: 22),
+                    const SizedBox(height: 20),
                     const BcSectionTitle('Code d\'accès'),
                     const SizedBox(height: 10),
                     BcCard(
@@ -474,11 +551,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         children: <Widget>[
                           Row(
                             children: <Widget>[
-                              const BcIcon(
-                                name: BcIconName.lock,
-                                size: 18,
-                                color: Bc.blueSoft,
-                              ),
+                              BcIcon(name: BcIconName.lock, size: 18, color: Bc.blueSoft),
                               const SizedBox(width: 10),
                               Expanded(
                                 child: Text(
@@ -499,9 +572,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             children: <Widget>[
                               Expanded(
                                 child: BcGhost(
-                                  label: _state.hasCode
-                                      ? 'Modifier le code'
-                                      : 'Créer un code',
+                                  label: _state.hasCode ? 'Modifier le code' : 'Créer un code',
                                   icon: BcIconName.key,
                                   expand: true,
                                   onPressed: _changeCode,
@@ -520,20 +591,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 22),
+                    const SizedBox(height: 20),
                     const BcSectionTitle('Sauvegarde locale'),
                     const SizedBox(height: 10),
                     BcCard(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
-                          const Text(
+                          Text(
                             'Une copie chiffrée du fichier local. Rien ne sort du téléphone.',
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              color: Bc.muted,
-                              height: 1.5,
-                            ),
+                            style: TextStyle(fontSize: 12.5, color: Bc.muted, height: 1.5),
                           ),
                           const SizedBox(height: 12),
                           BcGhost(
@@ -544,7 +611,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ),
                           if (_state.backups.isEmpty) ...<Widget>[
                             const SizedBox(height: 10),
-                            const Text(
+                            Text(
                               'Aucune sauvegarde pour l\'instant.',
                               style: TextStyle(fontSize: 11.5, color: Bc.muted),
                             ),
@@ -556,19 +623,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   children: <Widget>[
                                     Expanded(
                                       child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
+                                        crossAxisAlignment: CrossAxisAlignment.start,
                                         children: <Widget>[
                                           Text(
-                                            _date(entry.createdAt),
+                                            '${BcFormat.day(entry.createdAt)} à ${BcFormat.time(entry.createdAt)}',
                                             style: const TextStyle(fontSize: 12.5),
                                           ),
                                           Text(
-                                            _size(entry.size),
-                                            style: const TextStyle(
-                                              fontSize: 11,
-                                              color: Bc.muted,
-                                            ),
+                                            BcFormat.size(entry.size),
+                                            style: TextStyle(fontSize: 11, color: Bc.muted),
                                           ),
                                         ],
                                       ),
@@ -586,8 +649,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 22),
-                    const BcSectionTitle('Effacer'),
+                    const SizedBox(height: 20),
+                    const BcSectionTitle('Données'),
                     const SizedBox(height: 10),
                     BcGhost(
                       label: 'Effacer toutes les données',
@@ -596,18 +659,114 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       expand: true,
                       onPressed: _wipe,
                     ),
-                    const SizedBox(height: 24),
-                    const Center(
-                      child: Text(
-                        'Bluechat 1.0  ·  tout reste sur l\'appareil',
-                        style: TextStyle(fontSize: 10.5, color: Bc.muted),
+                    const SizedBox(height: 22),
+                    const BcSectionTitle('À propos'),
+                    const SizedBox(height: 10),
+                    BcCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            'Bluechat $appVersion',
+                            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Discussion de téléphone à téléphone, par Bluetooth. Aucun serveur, aucun compte, '
+                            'aucune connexion internet. Les messages sont chiffrés de bout en bout.',
+                            style: TextStyle(fontSize: 11.5, color: Bc.muted, height: 1.55),
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            'Empreinte de ta clé : ${_state.myFingerprint ?? 'pas encore créée'}',
+                            style: const TextStyle(fontSize: 11, fontFamily: 'monospace'),
+                          ),
+                        ],
                       ),
                     ),
-                    if (_notice != null) const SizedBox(height: 6),
+                    const SizedBox(height: 26),
                   ],
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ChoiceRow extends StatelessWidget {
+  const _ChoiceRow({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final BcIconName icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 2),
+        child: Row(
+          children: <Widget>[
+            BcIcon(name: icon, size: 19, color: selected ? Bc.blueSoft : Bc.muted),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  color: Bc.white,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
+            ),
+            Icon(
+              selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+              size: 19,
+              color: selected ? Bc.blue : Bc.muted,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SizeChip extends StatelessWidget {
+  const _SizeChip({required this.label, required this.selected, required this.onTap});
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected ? Bc.blue : Bc.surfaceSoft,
+          borderRadius: BorderRadius.circular(9),
+          border: Border.all(color: selected ? Bc.blue : Bc.line),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: selected ? Bc.outgoingText : Bc.white,
           ),
         ),
       ),
@@ -627,12 +786,9 @@ class _VisibilityRow extends StatelessWidget {
   final VoidCallback onTap;
 
   static const Map<BcVisibility, String> _help = <BcVisibility, String>{
-    BcVisibility.visible:
-        'Ton pseudo et ta photo s\'affichent quand un contact te trouve.',
-    BcVisibility.invisible:
-        'Ton appareil reste joignable, sans nom ni photo.',
-    BcVisibility.anonymous:
-        'Tu apparais comme un appareil sans nom, avec une seule pastille.',
+    BcVisibility.visible: 'Ton pseudo apparaît dans les invitations, les listes de membres et les messages.',
+    BcVisibility.invisible: 'Tu apparais partout comme « Contact Bluechat ».',
+    BcVisibility.anonymous: 'Tu apparais comme « Anonyme » suivi de quatre caractères de ta clé.',
   };
 
   BcIconName get _icon => switch (option) {
@@ -644,7 +800,7 @@ class _VisibilityRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: selected ? Bc.surfaceSoft : Bc.surface,
+      color: selected ? Bc.blue.withValues(alpha: 0.08) : Bc.surface,
       borderRadius: BorderRadius.circular(Bc.radius),
       child: InkWell(
         onTap: onTap,
@@ -653,16 +809,12 @@ class _VisibilityRow extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(13, 12, 13, 12),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(Bc.radius),
-            border: Border.all(color: selected ? Bc.blueSoft : Bc.line),
+            border: Border.all(color: selected ? Bc.blue : Bc.line),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              BcIcon(
-                name: _icon,
-                size: 20,
-                color: selected ? Bc.blueSoft : Bc.muted,
-              ),
+              BcIcon(name: _icon, size: 20, color: selected ? Bc.blueSoft : Bc.muted),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -673,45 +825,22 @@ class _VisibilityRow extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
-                        color: selected ? Bc.white : Bc.white.withValues(alpha: 0.8),
+                        color: Bc.white,
                       ),
                     ),
                     const SizedBox(height: 3),
                     Text(
                       _help[option] ?? '',
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        color: Bc.muted,
-                        height: 1.45,
-                      ),
+                      style: TextStyle(fontSize: 11.5, color: Bc.muted, height: 1.45),
                     ),
                   ],
                 ),
               ),
               const SizedBox(width: 8),
-              Container(
-                width: 16,
-                height: 16,
-                margin: const EdgeInsets.only(top: 2),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: selected ? Bc.white : Bc.line,
-                    width: 1.4,
-                  ),
-                ),
-                child: selected
-                    ? Center(
-                        child: Container(
-                          width: 7,
-                          height: 7,
-                          decoration: const BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Bc.red,
-                          ),
-                        ),
-                      )
-                    : null,
+              Icon(
+                selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+                size: 18,
+                color: selected ? Bc.blue : Bc.line,
               ),
             ],
           ),
@@ -759,7 +888,7 @@ class _NewCodeSheetState extends State<_NewCodeSheet> {
     return Padding(
       padding: EdgeInsets.fromLTRB(
         22,
-        18,
+        16,
         22,
         20 + MediaQuery.of(context).viewInsets.bottom,
       ),
@@ -769,11 +898,11 @@ class _NewCodeSheetState extends State<_NewCodeSheet> {
           children: <Widget>[
             Row(
               children: <Widget>[
-                const BcPastille(),
+                BcPastille(),
                 const SizedBox(width: 8),
                 Text(
                   _first == null ? 'NOUVEAU CODE' : 'CONFIRMATION',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 10.5,
                     letterSpacing: 1.8,
                     fontWeight: FontWeight.w700,
@@ -783,11 +912,7 @@ class _NewCodeSheetState extends State<_NewCodeSheet> {
                 const Spacer(),
                 IconButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  icon: const BcIcon(
-                    name: BcIconName.close,
-                    size: 18,
-                    color: Bc.muted,
-                  ),
+                  icon: BcIcon(name: BcIconName.close, size: 18, color: Bc.muted),
                 ),
               ],
             ),

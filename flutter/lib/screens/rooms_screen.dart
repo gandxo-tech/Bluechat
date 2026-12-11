@@ -77,7 +77,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
                     IconButton(
                       onPressed: () => Navigator.of(context).pop(),
                       tooltip: 'Retour',
-                      icon: const BcIcon(name: BcIconName.back, color: Bc.muted),
+                      icon: BcIcon(name: BcIconName.back, color: Bc.muted),
                     ),
                     const BcTitle('Salons', size: 24),
                     const Spacer(),
@@ -106,7 +106,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
                                 const SizedBox(height: 4),
                                 Text(
                                   'Invité par ${room.memberNames[room.ownerId] ?? 'un contact'}',
-                                  style: const TextStyle(fontSize: 12, color: Bc.muted),
+                                  style: TextStyle(fontSize: 12, color: Bc.muted),
                                 ),
                                 const SizedBox(height: 10),
                                 Row(
@@ -134,7 +134,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
                     const BcSectionTitle('Mes salons'),
                     const SizedBox(height: 10),
                     if (active.isEmpty)
-                      const BcCard(
+                      BcCard(
                         child: Text(
                           'Aucun salon. Crée le premier et invite un contact à portée.',
                           style: TextStyle(fontSize: 12.5, color: Bc.muted, height: 1.5),
@@ -172,7 +172,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
                             ),
                           ),
                           const SizedBox(height: 12),
-                          const Text(
+                          Text(
                             'INVITER UN CONTACT À PORTÉE',
                             style: TextStyle(
                               fontSize: 10.5,
@@ -183,7 +183,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
                           ),
                           const SizedBox(height: 8),
                           if (_reachable.isEmpty)
-                            const Text(
+                            Text(
                               'Aucun contact à portée. Connecte un contact d\'abord.',
                               style: TextStyle(fontSize: 12, color: Bc.muted, height: 1.5),
                             )
@@ -203,15 +203,15 @@ class _RoomsScreenState extends State<RoomsScreen> {
                                 },
                                 dense: true,
                                 contentPadding: EdgeInsets.zero,
-                                activeColor: Bc.white,
-                                checkColor: Bc.bg,
+                                activeColor: Bc.blue,
+                                checkColor: Bc.outgoingText,
                                 title: Text(
                                   endpoint.contactName ?? endpoint.name,
                                   style: const TextStyle(fontSize: 13.5),
                                 ),
                                 subtitle: Text(
                                   endpoint.contactId!.toUpperCase(),
-                                  style: const TextStyle(fontSize: 10.5, color: Bc.muted),
+                                  style: TextStyle(fontSize: 10.5, color: Bc.muted),
                                 ),
                               ),
                           const SizedBox(height: 10),
@@ -248,7 +248,7 @@ class _RoomRow extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
       child: Row(
         children: <Widget>[
-          const BcIcon(name: BcIconName.users, size: 18, color: Bc.blueSoft),
+          BcIcon(name: BcIconName.users, size: 18, color: Bc.blueSoft),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -263,7 +263,7 @@ class _RoomRow extends StatelessWidget {
                 Text(
                   '${room.members.length + 1} membre${room.members.isNotEmpty ? 's' : ''}'
                   '${room.isOwner ? ' · créé par toi' : ''}',
-                  style: const TextStyle(fontSize: 11.5, color: Bc.muted),
+                  style: TextStyle(fontSize: 11.5, color: Bc.muted),
                 ),
               ],
             ),

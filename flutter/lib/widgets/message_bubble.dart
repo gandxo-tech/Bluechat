@@ -3,119 +3,128 @@ import 'dart:io';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 
+import '../data/format.dart';
 import '../data/models.dart';
 import '../theme/bc_theme.dart';
 import '../theme/bc_widgets.dart';
 
-/// Bulle de message : texte, photo, fichier, note vocale, réponse citée.
 class MessageBubble extends StatelessWidget {
   const MessageBubble({
     required this.message,
     super.key,
     this.senderName,
+    this.selected = false,
+    this.selectionMode = false,
+    this.highlight = false,
+    this.onTap,
+    this.onLongPress,
     this.onReply,
     this.onCopy,
     this.onDelete,
     this.onDeleteForAll,
+    this.onPin,
+    this.onOpenQuoted,
   });
 
   final ChatMessage message;
   final String? senderName;
+  final bool selected;
+  final bool selectionMode;
+  final bool highlight;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
   final VoidCallback? onReply;
   final VoidCallback? onCopy;
   final VoidCallback? onDelete;
   final VoidCallback? onDeleteForAll;
+  final VoidCallback? onPin;
+  final VoidCallback? onOpenQuoted;
 
-  static String formatDuration(int ms) {
-    final int totalSeconds = (ms / 1000).round();
-    final int minutes = totalSeconds ~/ 60;
-    final int seconds = totalSeconds % 60;
-    return '$minutes:${seconds.toString().padLeft(2, '0')}';
-  }
+  static String formatDuration(int ms) => BcFormat.duration(ms);
 
-  static String formatSize(int bytes) {
-    if (bytes < 1024) return '$bytes o';
-    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(0)} Ko';
-    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} Mo';
-  }
-
-  String get _time {
-    final String h = message.at.hour.toString().padLeft(2, '0');
-    final String m = message.at.minute.toString().padLeft(2, '0');
-    return '$h:$m';
-  }
-
-  Future<void> _openActions(BuildContext context) async {
+  Future<void> _menu(BuildContext context) async {
     if (message.deleted) return;
     final bool out = message.outgoing;
     final bool hasText = message.text.trim().isNotEmpty;
     await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: Bc.bg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
       ),
       builder: (BuildContext sheet) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Row(
-                children: <Widget>[
-                  const BcPastille(),
-                  const SizedBox(width: 8),
-                  Text(
-                    out ? 'MON MESSAGE' : 'MESSAGE REÇU',
-                    style: const TextStyle(
-                      fontSize: 10.5,
-                      letterSpacing: 1.8,
-                      fontWeight: FontWeight.w700,
-                      color: Bc.muted,
-                    ),
+        child: SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(8, 10, 8, 14),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+                  child: Row(
+                    children: <Widget>[
+                      BcPastille(),
+                      SizedBox(width: 8),
+                      Text(
+                        out ? 'MON MESSAGE' : 'MESSAGE REÇU',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          letterSpacing: 1.8,
+                          fontWeight: FontWeight.w700,
+                          color: Bc.muted,
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              if (onReply != null)
-                _Action(
-                  icon: BcIconName.back,
-                  label: 'Répondre',
-                  onTap: () {
-                    Navigator.of(sheet).pop();
-                    onReply!();
-                  },
                 ),
-              if (hasText && onCopy != null)
-                _Action(
-                  icon: BcIconName.copy,
-                  label: 'Copier le texte',
-                  onTap: () {
-                    Navigator.of(sheet).pop();
-                    onCopy!();
-                  },
-                ),
-              if (onDelete != null)
-                _Action(
-                  icon: BcIconName.trash,
-                  label: 'Supprimer pour moi',
-                  onTap: () {
-                    Navigator.of(sheet).pop();
-                    onDelete!();
-                  },
-                ),
-              if (out && onDeleteForAll != null)
-                _Action(
-                  icon: BcIconName.trash,
-                  label: 'Supprimer pour tout le monde',
-                  danger: true,
-                  onTap: () {
-                    Navigator.of(sheet).pop();
-                    onDeleteForAll!();
-                  },
-                ),
-            ],
+                if (onReply != null)
+                  _Action(
+                    icon: BcIconName.back,
+                    label: 'Répondre',
+                    onTap: () {
+                      Navigator.of(sheet).pop();
+                      onReply!();
+                    },
+                  ),
+                if (onPin != null)
+                  _Action(
+                    icon: BcIconName.pin,
+                    label: message.pinned ? 'Désépingler' : 'Épingler dans la conversation',
+                    onTap: () {
+                      Navigator.of(sheet).pop();
+                      onPin!();
+                    },
+                  ),
+                if (hasText && onCopy != null)
+                  _Action(
+                    icon: BcIconName.copy,
+                    label: 'Copier le texte',
+                    onTap: () {
+                      Navigator.of(sheet).pop();
+                      onCopy!();
+                    },
+                  ),
+                if (onDeleteForAll != null && out)
+                  _Action(
+                    icon: BcIconName.trash,
+                    label: 'Supprimer pour tout le monde',
+                    danger: true,
+                    onTap: () {
+                      Navigator.of(sheet).pop();
+                      onDeleteForAll!();
+                    },
+                  ),
+                if (onDelete != null)
+                  _Action(
+                    icon: BcIconName.trash,
+                    label: 'Supprimer pour moi',
+                    onTap: () {
+                      Navigator.of(sheet).pop();
+                      onDelete!();
+                    },
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -125,28 +134,41 @@ class MessageBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool out = message.outgoing;
-    final Color textColor = out ? Bc.bg : Bc.white;
-    final Color muted = out ? Bc.bg.withValues(alpha: 0.55) : Bc.muted;
+    final Color text = out ? Bc.outgoingText : Bc.incomingText;
+    final Color quiet = out
+        ? Bc.outgoingText.withValues(alpha: 0.72)
+        : Bc.muted;
+    final Color bubble = out ? Bc.outgoing : Bc.incoming;
+    final bool sending = out && message.progress != null && message.progress! < 1;
 
     return Align(
       alignment: out ? Alignment.centerRight : Alignment.centerLeft,
       child: GestureDetector(
-        onLongPress: () => _openActions(context),
-        child: Container(
-          margin: const EdgeInsets.only(bottom: 10),
-          padding: const EdgeInsets.fromLTRB(13, 10, 13, 8),
+        onTap: selectionMode ? onTap : onTap,
+        onLongPress: onLongPress ?? () => _menu(context),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
           constraints: BoxConstraints(
-            maxWidth: MediaQuery.of(context).size.width * 0.78,
+            maxWidth: MediaQuery.of(context).size.width * 0.8,
           ),
           decoration: BoxDecoration(
-            color: out ? Bc.white : Bc.surfaceSoft,
+            color: bubble,
             borderRadius: BorderRadius.only(
-              topLeft: const Radius.circular(13),
-              topRight: const Radius.circular(13),
-              bottomLeft: Radius.circular(out ? 13 : 4),
-              bottomRight: Radius.circular(out ? 4 : 13),
+              topLeft: const Radius.circular(14),
+              topRight: const Radius.circular(14),
+              bottomLeft: Radius.circular(out ? 14 : 4),
+              bottomRight: Radius.circular(out ? 4 : 14),
             ),
-            border: Border.all(color: out ? Bc.white : Bc.line),
+            border: Border.all(
+              color: selected
+                  ? Bc.blueSoft
+                  : highlight
+                      ? Bc.blue
+                      : (out ? Colors.transparent : Bc.line),
+              width: selected || highlight ? 1.8 : 1,
+            ),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -157,39 +179,69 @@ class MessageBubble extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 10.5,
                     fontWeight: FontWeight.w700,
-                    letterSpacing: 0.8,
+                    letterSpacing: 0.6,
                     color: Bc.blueSoft,
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 3),
               ],
-              if (message.replyText != null) _Quoted(message: message, dark: out),
+              if (message.replyText != null)
+                _Quoted(
+                  message: message,
+                  out: out,
+                  onTap: onOpenQuoted,
+                ),
               if (message.deleted)
                 Text(
                   'Message supprimé',
-                  style: TextStyle(fontSize: 13, fontStyle: FontStyle.italic, color: muted),
+                  style: TextStyle(fontSize: 13, fontStyle: FontStyle.italic, color: quiet),
                 )
               else
-                _Body(message: message, out: out, textColor: textColor, muted: muted),
-              const SizedBox(height: 5),
+                _Body(
+                  message: message,
+                  out: out,
+                  text: text,
+                  quiet: quiet,
+                  sending: sending,
+                ),
+              const SizedBox(height: 4),
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  Text(_time, style: TextStyle(fontSize: 10.5, color: muted)),
+                  if (message.pinned) ...<Widget>[
+                    BcIcon(name: BcIconName.pin, size: 11, color: quiet),
+                    const SizedBox(width: 4),
+                  ],
+                  Text(BcFormat.time(message.at), style: TextStyle(fontSize: 10.5, color: quiet)),
                   if (out) ...<Widget>[
-                    const SizedBox(width: 8),
-                    BcPastille(
-                      size: 5,
-                      color: message.state == MessageState.queued ? Bc.red : Bc.bg,
+                    const SizedBox(width: 6),
+                    Icon(
+                      message.state == MessageState.read
+                          ? Icons.done_all
+                          : message.state == MessageState.delivered
+                              ? Icons.done_all
+                              : message.state == MessageState.sent
+                                  ? Icons.done
+                                  : Icons.schedule,
+                      size: 13,
+                      color: quiet,
                     ),
-                    const SizedBox(width: 5),
+                    const SizedBox(width: 4),
                     Flexible(
                       child: Text(
-                        message.state.label,
+                        sending ? 'envoi ${(message.progress! * 100).round()} %' : message.state.label,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 10.5, color: muted),
+                        style: TextStyle(fontSize: 10.5, color: quiet),
                       ),
+                    ),
+                  ],
+                  if (selectionMode) ...<Widget>[
+                    const SizedBox(width: 8),
+                    Icon(
+                      selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+                      size: 15,
+                      color: selected ? Bc.blueSoft : quiet,
                     ),
                   ],
                 ],
@@ -203,42 +255,43 @@ class MessageBubble extends StatelessWidget {
 }
 
 class _Quoted extends StatelessWidget {
-  const _Quoted({required this.message, required this.dark});
+  const _Quoted({required this.message, required this.out, this.onTap});
 
   final ChatMessage message;
-  final bool dark;
+  final bool out;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final Color line = dark ? Bc.bg.withValues(alpha: 0.5) : Bc.blueSoft;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 7),
-      padding: const EdgeInsets.fromLTRB(8, 5, 8, 5),
-      decoration: BoxDecoration(
-        border: Border(left: BorderSide(color: line, width: 2)),
-        color: dark ? Bc.bg.withValues(alpha: 0.06) : Bc.white.withValues(alpha: 0.04),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(
-            message.replyName ?? '',
-            style: TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
-              color: dark ? Bc.bg.withValues(alpha: 0.7) : Bc.blueSoft,
-            ),
+    final Color tone = out ? Bc.outgoingText : Bc.incomingText;
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 6),
+        padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+        decoration: BoxDecoration(
+          border: Border(left: BorderSide(color: tone.withValues(alpha: 0.65), width: 2)),
+          color: tone.withValues(alpha: 0.08),
+          borderRadius: const BorderRadius.only(
+            topRight: Radius.circular(6),
+            bottomRight: Radius.circular(6),
           ),
-          Text(
-            message.replyText ?? '',
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 11.5,
-              color: dark ? Bc.bg.withValues(alpha: 0.7) : Bc.muted,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(
+              message.replyName ?? '',
+              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: tone),
             ),
-          ),
-        ],
+            Text(
+              message.replyText ?? '',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 11.5, color: tone.withValues(alpha: 0.8)),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -248,36 +301,45 @@ class _Body extends StatelessWidget {
   const _Body({
     required this.message,
     required this.out,
-    required this.textColor,
-    required this.muted,
+    required this.text,
+    required this.quiet,
+    required this.sending,
   });
 
   final ChatMessage message;
   final bool out;
-  final Color textColor;
-  final Color muted;
+  final Color text;
+  final Color quiet;
+  final bool sending;
 
   @override
   Widget build(BuildContext context) {
     switch (message.kind) {
       case MessageKind.photo:
+        final bool exists = message.filePath != null && File(message.filePath!).existsSync();
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            if (message.filePath != null && File(message.filePath!).existsSync())
+            if (exists)
               ClipRRect(
                 borderRadius: BorderRadius.circular(8),
                 child: Image.file(
                   File(message.filePath!),
-                  width: 210,
+                  width: 220,
                   fit: BoxFit.cover,
                   cacheWidth: 640,
                 ),
-              ),
-            if (message.progress != null && message.progress! < 1)
-              _Progress(value: message.progress!, dark: out)
+              )
             else
-              const SizedBox(height: 2),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  BcIcon(name: BcIconName.gallery, size: 18, color: text),
+                  const SizedBox(width: 8),
+                  Text('Photo', style: TextStyle(fontSize: 13.5, color: text)),
+                ],
+              ),
+            if (sending) _Progress(value: message.progress!, text: text),
           ],
         );
       case MessageKind.file:
@@ -287,7 +349,7 @@ class _Body extends StatelessWidget {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                BcIcon(name: BcIconName.file, size: 20, color: textColor),
+                BcIcon(name: BcIconName.file, size: 20, color: text),
                 const SizedBox(width: 8),
                 Flexible(
                   child: Column(
@@ -297,64 +359,56 @@ class _Body extends StatelessWidget {
                         message.fileName ?? 'Fichier',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 13.5, color: textColor),
+                        style: TextStyle(fontSize: 13.5, color: text),
                       ),
                       Text(
-                        MessageBubble.formatSize(message.fileSize),
-                        style: TextStyle(fontSize: 10.5, color: muted),
+                        BcFormat.size(message.fileSize),
+                        style: TextStyle(fontSize: 10.5, color: quiet),
                       ),
                     ],
                   ),
                 ),
               ],
             ),
-            if (message.progress != null && message.progress! < 1)
-              _Progress(value: message.progress!, dark: out),
+            if (sending) _Progress(value: message.progress!, text: text),
           ],
         );
       case MessageKind.audio:
         return _AudioContent(message: message, out: out);
       case MessageKind.system:
-        return Text(message.text, style: TextStyle(fontSize: 12, color: muted));
+        return Text(message.text, style: TextStyle(fontSize: 12, color: quiet));
       case MessageKind.text:
-        return Text(
-          message.text,
-          style: TextStyle(fontSize: 14.5, height: 1.45, color: textColor),
-        );
+        return Text(message.text, style: TextStyle(fontSize: 14.5, height: 1.4, color: text));
     }
   }
 }
 
 class _Progress extends StatelessWidget {
-  const _Progress({required this.value, required this.dark});
+  const _Progress({required this.value, required this.text});
 
   final double value;
-  final bool dark;
+  final Color text;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(top: 8),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Expanded(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(3),
-              child: LinearProgressIndicator(
-                value: value,
-                minHeight: 4,
-                backgroundColor: dark ? Bc.bg.withValues(alpha: 0.15) : Bc.line,
-                valueColor: AlwaysStoppedAnimation<Color>(dark ? Bc.bg : Bc.blueSoft),
-              ),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(3),
+            child: LinearProgressIndicator(
+              value: value,
+              minHeight: 4,
+              backgroundColor: text.withValues(alpha: 0.22),
+              valueColor: AlwaysStoppedAnimation<Color>(text),
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(height: 4),
           Text(
-            '${(value * 100).round()} %',
-            style: TextStyle(
-              fontSize: 10,
-              color: dark ? Bc.bg.withValues(alpha: 0.6) : Bc.muted,
-            ),
+            'Envoi ${(value * 100).round()} %',
+            style: TextStyle(fontSize: 10, color: text.withValues(alpha: 0.8)),
           ),
         ],
       ),
@@ -403,6 +457,7 @@ class _AudioContentState extends State<_AudioContent> {
   @override
   Widget build(BuildContext context) {
     final bool out = widget.out;
+    final Color tone = out ? Bc.outgoingText : Bc.incomingText;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
@@ -414,32 +469,25 @@ class _AudioContentState extends State<_AudioContent> {
             height: 34,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: out ? Bc.bg : Bc.blue.withValues(alpha: 0.18),
+              color: tone.withValues(alpha: 0.16),
             ),
             alignment: Alignment.center,
             child: BcIcon(
               name: _playing ? BcIconName.pause : BcIconName.play,
-              size: 16,
-              color: out ? Bc.white : Bc.blueSoft,
+              size: 15,
+              color: tone,
             ),
           ),
         ),
         const SizedBox(width: 10),
         Text(
-          MessageBubble.formatDuration(widget.message.durationMs),
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            color: out ? Bc.bg : Bc.white,
-          ),
+          BcFormat.duration(widget.message.durationMs),
+          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: tone),
         ),
         const SizedBox(width: 8),
         Text(
           'note vocale',
-          style: TextStyle(
-            fontSize: 10.5,
-            color: out ? Bc.bg.withValues(alpha: 0.55) : Bc.muted,
-          ),
+          style: TextStyle(fontSize: 10.5, color: tone.withValues(alpha: 0.7)),
         ),
       ],
     );
@@ -465,7 +513,7 @@ class _Action extends StatelessWidget {
     return TextButton(
       onPressed: onTap,
       style: TextButton.styleFrom(
-        padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 4),
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
         alignment: Alignment.centerLeft,
       ),
       child: Row(

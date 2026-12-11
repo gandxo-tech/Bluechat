@@ -37,18 +37,10 @@ class BcTitle extends StatelessWidget {
       clipBehavior: Clip.none,
       children: <Widget>[
         Transform.translate(
-          offset: Offset(unit * 2.2, unit * 2.2),
+          offset: Offset(unit * 1.6, unit * 1.6),
           child: Text(
             text,
-            style: style.copyWith(color: Bc.red.withValues(alpha: 0.92)),
-            textAlign: align,
-          ),
-        ),
-        Transform.translate(
-          offset: Offset(unit * 1.1, unit * 1.1),
-          child: Text(
-            text,
-            style: style.copyWith(color: Bc.blue),
+            style: style.copyWith(color: Bc.blue.withValues(alpha: 0.9)),
             textAlign: align,
           ),
         ),
@@ -60,17 +52,17 @@ class BcTitle extends StatelessWidget {
 
 /// Pastille rouge de la maison.
 class BcPastille extends StatelessWidget {
-  const BcPastille({super.key, this.size = 8, this.color = Bc.red});
+  const BcPastille({super.key, this.size = 8, this.color});
 
   final double size;
-  final Color color;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      decoration: BoxDecoration(color: color ?? Bc.blue, shape: BoxShape.circle),
     );
   }
 }
@@ -99,9 +91,9 @@ class BcBar extends StatelessWidget {
       child: TextButton(
         onPressed: enabled ? onPressed : null,
         style: TextButton.styleFrom(
-          backgroundColor: enabled ? Bc.white : Bc.white.withValues(alpha: 0.35),
-          foregroundColor: Bc.bg,
-          disabledBackgroundColor: Bc.white.withValues(alpha: 0.28),
+          backgroundColor: enabled ? Bc.blue : Bc.blue.withValues(alpha: 0.45),
+          foregroundColor: Bc.outgoingText,
+          disabledBackgroundColor: Bc.blue.withValues(alpha: 0.35),
           shape: const RoundedRectangleBorder(
             borderRadius: BorderRadius.all(Radius.circular(10)),
           ),
@@ -110,23 +102,24 @@ class BcBar extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[
             if (busy)
-              const SizedBox(
+              SizedBox(
                 width: 16,
                 height: 16,
-                child: CircularProgressIndicator(strokeWidth: 2, color: Bc.bg),
+                child: CircularProgressIndicator(strokeWidth: 2, color: Bc.outgoingText),
               )
             else if (icon != null)
-              BcIcon(name: icon!, size: 20, color: Bc.bg),
+              BcIcon(name: icon!, size: 20, color: Bc.outgoingText),
             if (busy || icon != null) const SizedBox(width: 10),
             Flexible(
               child: Text(
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 0.2,
+                  color: Bc.outgoingText,
                 ),
               ),
             ),
@@ -214,7 +207,7 @@ class BcPill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: active ? Bc.white.withValues(alpha: 0.08) : Colors.transparent,
+        color: active ? Bc.blue.withValues(alpha: 0.14) : Colors.transparent,
         borderRadius: BorderRadius.circular(999),
         border: Border.all(color: active ? Colors.transparent : Bc.line),
       ),
@@ -234,7 +227,7 @@ class BcPill extends StatelessWidget {
                 fontSize: 11.5,
                 fontWeight: FontWeight.w600,
                 letterSpacing: 0.5,
-                color: active ? Bc.white : Bc.muted,
+                color: active ? Bc.blueSoft : Bc.muted,
               ),
             ),
           ),
@@ -257,7 +250,7 @@ class BcSectionTitle extends StatelessWidget {
       children: <Widget>[
         Text(
           label.toUpperCase(),
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.w700,
             letterSpacing: 1.6,
@@ -327,6 +320,16 @@ enum BcIconName {
   more,
   copy,
   plus,
+  search,
+  pin,
+  archive,
+  bell,
+  bellOff,
+  edit,
+  info,
+  sun,
+  moon,
+  userX,
 }
 
 /// Icônes dessinées au trait fin, sans emoji.
@@ -335,13 +338,13 @@ class BcIcon extends StatelessWidget {
     required this.name,
     super.key,
     this.size = 22,
-    this.color = Bc.white,
+    this.color,
     this.stroke = 1.4,
   });
 
   final BcIconName name;
   final double size;
-  final Color color;
+  final Color? color;
   final double stroke;
 
   @override
@@ -350,7 +353,7 @@ class BcIcon extends StatelessWidget {
       width: size,
       height: size,
       child: CustomPaint(
-        painter: _BcIconPainter(name: name, color: color, stroke: stroke),
+        painter: _BcIconPainter(name: name, color: color ?? Bc.white, stroke: stroke),
       ),
     );
   }
@@ -624,6 +627,96 @@ class _BcIconPainter extends CustomPainter {
       case BcIconName.plus:
         canvas.drawLine(pt(0.24, 0.5), pt(0.76, 0.5), p);
         canvas.drawLine(pt(0.5, 0.24), pt(0.5, 0.76), p);
+      case BcIconName.search:
+        canvas.drawCircle(pt(0.44, 0.44), w * 0.26, p);
+        canvas.drawLine(pt(0.64, 0.64), pt(0.86, 0.86), p);
+      case BcIconName.pin:
+        final Path path = Path()
+          ..moveTo(0.36 * w, 0.22 * h)
+          ..lineTo(0.64 * w, 0.22 * h)
+          ..lineTo(0.58 * w, 0.5 * h)
+          ..lineTo(0.72 * w, 0.62 * h)
+          ..lineTo(0.28 * w, 0.62 * h)
+          ..lineTo(0.42 * w, 0.5 * h)
+          ..close();
+        canvas.drawPath(path, p);
+        canvas.drawLine(pt(0.5, 0.62), pt(0.5, 0.86), p);
+      case BcIconName.archive:
+        canvas.drawRect(Rect.fromLTWH(0.16 * w, 0.26 * h, 0.68 * w, 0.12 * h), p);
+        final Path path = Path()
+          ..moveTo(0.22 * w, 0.38 * h)
+          ..lineTo(0.26 * w, 0.8 * h)
+          ..lineTo(0.74 * w, 0.8 * h)
+          ..lineTo(0.78 * w, 0.38 * h);
+        canvas.drawPath(path, p);
+        canvas.drawLine(pt(0.42, 0.54), pt(0.58, 0.54), p);
+      case BcIconName.bell:
+        final Path path = Path()
+          ..moveTo(0.26 * w, 0.66 * h)
+          ..lineTo(0.3 * w, 0.36 * h)
+          ..quadraticBezierTo(0.5 * w, 0.08 * h, 0.7 * w, 0.36 * h)
+          ..lineTo(0.74 * w, 0.66 * h)
+          ..close();
+        canvas.drawPath(path, p);
+        canvas.drawLine(pt(0.2, 0.66), pt(0.8, 0.66), p);
+        canvas.drawArc(
+          Rect.fromLTWH(0.42 * w, 0.66 * h, 0.16 * w, 0.18 * h),
+          0,
+          math.pi,
+          false,
+          p,
+        );
+      case BcIconName.bellOff:
+        final Path path = Path()
+          ..moveTo(0.26 * w, 0.66 * h)
+          ..lineTo(0.3 * w, 0.36 * h)
+          ..quadraticBezierTo(0.5 * w, 0.08 * h, 0.7 * w, 0.36 * h)
+          ..lineTo(0.74 * w, 0.66 * h);
+        canvas.drawPath(path, p);
+        canvas.drawLine(pt(0.2, 0.66), pt(0.8, 0.66), p);
+        canvas.drawLine(pt(0.16, 0.16), pt(0.84, 0.84), p);
+      case BcIconName.edit:
+        final Path path = Path()
+          ..moveTo(0.2 * w, 0.8 * h)
+          ..lineTo(0.26 * w, 0.62 * h)
+          ..lineTo(0.68 * w, 0.2 * h)
+          ..lineTo(0.8 * w, 0.32 * h)
+          ..lineTo(0.38 * w, 0.74 * h)
+          ..close();
+        canvas.drawPath(path, p);
+        canvas.drawLine(pt(0.62, 0.26), pt(0.74, 0.38), p);
+      case BcIconName.info:
+        canvas.drawCircle(pt(0.5, 0.5), w * 0.34, p);
+        canvas.drawLine(pt(0.5, 0.44), pt(0.5, 0.7), p);
+        canvas.drawCircle(pt(0.5, 0.32), w * 0.035, fill);
+      case BcIconName.sun:
+        canvas.drawCircle(pt(0.5, 0.5), w * 0.18, p);
+        for (int i = 0; i < 8; i++) {
+          final double a = i * math.pi / 4;
+          canvas.drawLine(
+            Offset(w * 0.5 + math.cos(a) * w * 0.3, h * 0.5 + math.sin(a) * h * 0.3),
+            Offset(w * 0.5 + math.cos(a) * w * 0.42, h * 0.5 + math.sin(a) * h * 0.42),
+            p,
+          );
+        }
+      case BcIconName.moon:
+        final Path path = Path()
+          ..moveTo(0.62 * w, 0.16 * h)
+          ..quadraticBezierTo(0.24 * w, 0.3 * h, 0.34 * w, 0.62 * h)
+          ..quadraticBezierTo(0.44 * w, 0.88 * h, 0.78 * w, 0.8 * h)
+          ..quadraticBezierTo(0.5 * w, 0.66 * h, 0.62 * w, 0.16 * h);
+        canvas.drawPath(path, p);
+      case BcIconName.userX:
+        canvas.drawCircle(pt(0.4, 0.32), w * 0.15, p);
+        canvas.drawArc(
+          Rect.fromLTWH(0.16 * w, 0.56 * h, 0.48 * w, 0.42 * h),
+          math.pi,
+          math.pi,
+          false,
+          p,
+        );
+        canvas.drawLine(pt(0.7, 0.4), pt(0.86, 0.56), p);
+        canvas.drawLine(pt(0.86, 0.4), pt(0.7, 0.56), p);
     }
   }
 

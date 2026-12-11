@@ -13,8 +13,10 @@ import '../theme/bc_widgets.dart';
 Future<void> showAttachmentPreview(
   BuildContext context,
   AppState state,
-  PickedAttachment attachment,
-) async {
+  PickedAttachment attachment, {
+  String? contactId,
+  String? roomId,
+}) async {
   await showModalBottomSheet<void>(
     context: context,
     backgroundColor: Bc.bg,
@@ -34,7 +36,7 @@ Future<void> showAttachmentPreview(
                 const SizedBox(width: 8),
                 Text(
                   attachment.kind == MessageKind.photo ? 'APERÇU DE LA PHOTO' : 'APERÇU DU FICHIER',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 10.5,
                     letterSpacing: 1.8,
                     fontWeight: FontWeight.w700,
@@ -59,7 +61,7 @@ Future<void> showAttachmentPreview(
               BcCard(
                 child: Row(
                   children: <Widget>[
-                    const BcIcon(name: BcIconName.file, size: 22, color: Bc.blueSoft),
+                    BcIcon(name: BcIconName.file, size: 22, color: Bc.blueSoft),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -73,7 +75,7 @@ Future<void> showAttachmentPreview(
                           ),
                           Text(
                             '${(attachment.size / 1024).toStringAsFixed(0)} Ko',
-                            style: const TextStyle(fontSize: 11, color: Bc.muted),
+                            style: TextStyle(fontSize: 11, color: Bc.muted),
                           ),
                         ],
                       ),
@@ -82,7 +84,7 @@ Future<void> showAttachmentPreview(
                 ),
               ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'Envoi par morceaux par Bluetooth. Le message n\'apparaît chez l\'autre qu\'une fois le transfert terminé.',
               style: TextStyle(fontSize: 11.5, color: Bc.muted, height: 1.5),
             ),
@@ -108,6 +110,8 @@ Future<void> showAttachmentPreview(
                         name: attachment.name,
                         size: attachment.size,
                         kind: attachment.kind,
+                        contactId: contactId,
+                        roomId: roomId,
                       );
                     },
                   ),
@@ -122,7 +126,12 @@ Future<void> showAttachmentPreview(
 }
 
 /// Enregistrement d'une note vocale, avec minuteur.
-Future<void> showVoiceRecorder(BuildContext context, AppState state) async {
+Future<void> showVoiceRecorder(
+  BuildContext context,
+  AppState state, {
+  String? contactId,
+  String? roomId,
+}) async {
   final String dir = await state.store.attachmentsDir();
   final String path = '$dir/note-${DateTime.now().millisecondsSinceEpoch}.m4a';
   final AudioRecorder recorder = AudioRecorder();
@@ -176,16 +185,26 @@ Future<void> showVoiceRecorder(BuildContext context, AppState state) async {
       recorder: recorder,
       path: path,
       state: state,
+      contactId: contactId,
+      roomId: roomId,
     ),
   );
 }
 
 class _VoiceSheet extends StatefulWidget {
-  const _VoiceSheet({required this.recorder, required this.path, required this.state});
+  const _VoiceSheet({
+    required this.recorder,
+    required this.path,
+    required this.state,
+    this.contactId,
+    this.roomId,
+  });
 
   final AudioRecorder recorder;
   final String path;
   final AppState state;
+  final String? contactId;
+  final String? roomId;
 
   @override
   State<_VoiceSheet> createState() => _VoiceSheetState();
@@ -243,6 +262,8 @@ class _VoiceSheetState extends State<_VoiceSheet> {
         size: size,
         kind: MessageKind.audio,
         durationMs: _seconds * 1000,
+        contactId: widget.contactId,
+        roomId: widget.roomId,
       );
     }
     if (mounted) Navigator.of(context).pop();
@@ -275,7 +296,7 @@ class _VoiceSheetState extends State<_VoiceSheet> {
                 const SizedBox(width: 8),
                 Text(
                   _stopped ? 'NOTE PRÊTE' : 'ENREGISTREMENT',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 10.5,
                     letterSpacing: 1.8,
                     fontWeight: FontWeight.w700,
@@ -292,7 +313,7 @@ class _VoiceSheetState extends State<_VoiceSheet> {
             const SizedBox(height: 4),
             Text(
               _stopped ? 'Durée maximale : 2 minutes.' : 'Touche « Arrêter » pour terminer.',
-              style: const TextStyle(fontSize: 12, color: Bc.muted),
+              style: TextStyle(fontSize: 12, color: Bc.muted),
             ),
             const SizedBox(height: 20),
             if (!_stopped)

@@ -85,7 +85,7 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
                     IconButton(
                       onPressed: () => Navigator.of(context).pop(),
                       tooltip: 'Retour',
-                      icon: const BcIcon(name: BcIconName.back, color: Bc.muted),
+                      icon: BcIcon(name: BcIconName.back, color: Bc.muted),
                     ),
                     const Flexible(
                       child: FittedBox(
@@ -135,7 +135,7 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
-                          const Text(
+                          Text(
                             'CE QUE L\'APPAREIL DIFFUSE',
                             style: TextStyle(
                               fontSize: 10.5,
@@ -154,13 +154,13 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
                           const SizedBox(height: 6),
                           Text(
                             'Ma clé X25519 : ${_state.myFingerprint ?? 'pas encore créée'}',
-                            style: const TextStyle(fontSize: 11.5, color: Bc.muted),
+                            style: TextStyle(fontSize: 11.5, color: Bc.muted),
                           ),
                           if (_mesh.lastError != null) ...<Widget>[
                             const SizedBox(height: 8),
                             Text(
                               _mesh.lastError!,
-                              style: const TextStyle(fontSize: 11.5, color: Bc.red, height: 1.45),
+                              style: TextStyle(fontSize: 11.5, color: Bc.red, height: 1.45),
                             ),
                           ],
                         ],
@@ -172,7 +172,7 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
-                            const Text(
+                            Text(
                               'PERMISSIONS MANQUANTES',
                               style: TextStyle(
                                 fontSize: 10.5,
@@ -200,7 +200,7 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
                           if (_mesh.events.isEmpty)
-                            const Text(
+                            Text(
                               'Rien pour l\'instant. Lance une recherche pour remplir le journal.',
                               style: TextStyle(fontSize: 12, color: Bc.muted, height: 1.5),
                             )
@@ -210,7 +210,7 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
                                 padding: const EdgeInsets.only(bottom: 5),
                                 child: Text(
                                   line,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 11,
                                     color: Bc.muted,
                                     height: 1.4,
@@ -282,7 +282,7 @@ class _Line extends StatelessWidget {
           Expanded(
             child: Text(
               label,
-              style: const TextStyle(fontSize: 12.5, color: Bc.muted),
+              style: TextStyle(fontSize: 12.5, color: Bc.muted),
             ),
           ),
           const SizedBox(width: 10),

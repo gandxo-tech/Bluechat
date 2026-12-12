@@ -96,6 +96,9 @@ class FakeTransport implements NearbyTransport {
   Future<void> start(String name) async {}
 
   @override
+  Future<void> startTransfer(String name) async {}
+
+  @override
   Future<void> stop() async {}
 
   @override

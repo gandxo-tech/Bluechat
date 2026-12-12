@@ -1704,6 +1704,130 @@ class AppState extends ChangeNotifier {
   // Sauvegardes
   // ---------------------------------------------------------------------------
 
+  /// Paquet de données pour un transfert ou une sauvegarde.
+  ///
+  /// `includeIdentity` n'est vrai que pour une sauvegarde : un transfert vers
+  /// un autre téléphone garde l'identité de chaque appareil.
+  Map<String, dynamic> buildBundle({
+    bool everything = true,
+    bool includeIdentity = false,
+  }) => <String, dynamic>{
+    'kind': 'bluechat-bundle',
+    'v': 1,
+    'createdAt': DateTime.now().millisecondsSinceEpoch,
+    if (everything) 'profile': profile?.toJson(),
+    if (everything) 'visibility': visibility.id,
+    'contacts': contacts.values
+        .map((NearbyContact item) => item.toJson())
+        .toList(),
+    'rooms': rooms.map((Room item) => item.toJson()).toList(),
+    'messages': messages.map((ChatMessage item) => item.toJson()).toList(),
+    'prefs': prefs.map(
+      (String key, ChatPrefs value) =>
+          MapEntry<String, dynamic>(key, value.toJson()),
+    ),
+    if (includeIdentity && _identity != null)
+      'identity': <String, dynamic>{
+        'seed': base64Encode(_identitySeed!),
+        'pub': base64Encode(_publicKey!),
+      },
+  };
+
+  /// Applique un paquet reçu. Rien n'est remplacé sans `replace: true`.
+  Future<void> applyBundle(
+    Map<String, dynamic> bundle, {
+    required bool replace,
+  }) async {
+    final List<NearbyContact> incomingContacts =
+        ((bundle['contacts'] as List<dynamic>?) ?? <dynamic>[])
+            .map(
+              (dynamic row) =>
+                  NearbyContact.fromJson(row as Map<String, dynamic>),
+            )
+            .toList();
+    final List<Room> incomingRooms =
+        ((bundle['rooms'] as List<dynamic>?) ?? <dynamic>[])
+            .map((dynamic row) => Room.fromJson(row as Map<String, dynamic>))
+            .toList();
+    final List<ChatMessage> incomingMessages =
+        ((bundle['messages'] as List<dynamic>?) ?? <dynamic>[])
+            .map(
+              (dynamic row) =>
+                  ChatMessage.fromJson(row as Map<String, dynamic>),
+            )
+            .toList();
+    final Map<String, ChatPrefs> incomingPrefs =
+        ((bundle['prefs'] as Map<String, dynamic>?) ?? <String, dynamic>{})
+            .map(
+              (String key, dynamic value) => MapEntry<String, ChatPrefs>(
+                key,
+                ChatPrefs.fromJson(value as Map<String, dynamic>),
+              ),
+            );
+
+    if (replace) {
+      if (bundle['profile'] is Map<String, dynamic>) {
+        profile = Profile.fromJson(bundle['profile'] as Map<String, dynamic>);
+        visibility = BcVisibility.fromId(bundle['visibility'] as String?);
+      }
+      contacts = <String, NearbyContact>{
+        for (final NearbyContact item in incomingContacts) item.id: item,
+      };
+      rooms = incomingRooms;
+      messages = incomingMessages;
+      prefs = incomingPrefs;
+      final Map<String, dynamic>? identity =
+          bundle['identity'] as Map<String, dynamic>?;
+      if (identity?['seed'] is String) {
+        await _restoreIdentity(base64Decode(identity!['seed'] as String));
+      }
+    } else {
+      final Map<String, NearbyContact> mergedContacts =
+          Map<String, NearbyContact>.from(contacts);
+      for (final NearbyContact item in incomingContacts) {
+        mergedContacts.putIfAbsent(item.id, () => item);
+      }
+      contacts = mergedContacts;
+      final Map<String, Room> mergedRooms = <String, Room>{
+        for (final Room room in rooms) room.id: room,
+      };
+      for (final Room room in incomingRooms) {
+        mergedRooms.putIfAbsent(room.id, () => room);
+      }
+      rooms = mergedRooms.values.toList();
+      final Set<String> known = messages
+          .map((ChatMessage item) => item.id)
+          .toSet();
+      messages = <ChatMessage>[
+        ...messages,
+        ...incomingMessages.where(
+          (ChatMessage item) => !known.contains(item.id),
+        ),
+      ];
+      final Map<String, ChatPrefs> mergedPrefs = Map<String, ChatPrefs>.from(
+        prefs,
+      );
+      for (final MapEntry<String, ChatPrefs> entry in incomingPrefs.entries) {
+        mergedPrefs.putIfAbsent(entry.key, () => entry.value);
+      }
+      prefs = mergedPrefs;
+      if (profile == null && bundle['profile'] is Map<String, dynamic>) {
+        profile = Profile.fromJson(bundle['profile'] as Map<String, dynamic>);
+      }
+    }
+    await _persist();
+    notifyListeners();
+  }
+
+  /// Le transfert prend le pont Bluetooth : la veille et le maillage s'arrêtent.
+  Future<void> pauseForTransfer() async {
+    await mesh.stop();
+  }
+
+  Future<void> resumeAfterTransfer() async {
+    await startNearby();
+  }
+
   Future<void> refreshBackups() async {
     backups = await store.listBackups();
     notifyListeners();

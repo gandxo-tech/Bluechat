@@ -96,9 +96,17 @@ const BcLegalPage conditionsPage = BcLegalPage(
     ),
     BcLegalSection(
       '10. La veille',
-      'La veille est un service qui tourne en arrière-plan pour garder le Bluetooth actif. '
-          'Android impose une notification permanente pour ce service. '
-          'Tu peux arrêter la veille à tout moment dans les réglages.',
+      'La veille est un service de premier plan qui garde le Bluetooth actif '
+          'pour recevoir les messages. Android impose une notification permanente. '
+          'Tu peux l\'arrêter à tout moment dans les réglages.',
+    ),
+    BcLegalSection(
+      '11. Le transfert et la sauvegarde',
+      'Le transfert envoie tes données directement à un autre téléphone, par '
+          'Bluetooth. Le fichier de sauvegarde est chiffré par le mot de passe que '
+          'tu choisis : sans ce mot de passe, personne ne peut le lire, pas même '
+          'nous. Si tu perds le mot de passe, le contenu est perdu. Une fois le '
+          'fichier sorti de l\'application, tu restes responsable de ce fichier.',
     ),
   ],
 );
@@ -140,6 +148,12 @@ const BcLegalPage privacyPage = BcLegalPage(
       'La veille',
       'La veille ne collecte rien et n\'envoie rien. Elle garde seulement le Bluetooth actif '
           'pour recevoir les messages déjà chiffrés. La position Bluetooth ne sort pas du téléphone.',
+    ),
+    BcLegalSection(
+      'Le transfert et la sauvegarde',
+      'Ni le transfert vers un autre téléphone ni la sauvegarde ne passent par internet. '
+          'Aucune donnée ne quitte les deux téléphones. Le fichier de sauvegarde est chiffré '
+          'sur l\'appareil avant d\'être enregistré.',
     ),
     BcLegalSection(
       'Enfants',

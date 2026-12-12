@@ -66,6 +66,10 @@ abstract class NearbyTransport {
   Future<Map<String, dynamic>> status();
   Future<void> openSettings();
   Future<void> start(String name);
+
+  /// Canal séparé, réservé au transfert entre deux téléphones.
+  Future<void> startTransfer(String name);
+
   Future<void> stop();
   Future<void> connect(String id);
   Future<void> accept(String id);
@@ -122,6 +126,12 @@ class AndroidNearbyTransport implements NearbyTransport {
 
   @override
   Future<void> start(String name) => _methods.invokeMethod<void>('start', <String, dynamic>{'name': name});
+
+  @override
+  Future<void> startTransfer(String name) => _methods.invokeMethod<void>(
+    'startTransfer',
+    <String, dynamic>{'name': name},
+  );
 
   @override
   Future<void> stop() => _methods.invokeMethod<void>('stop');

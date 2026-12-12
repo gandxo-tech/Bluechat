@@ -47,8 +47,8 @@ void main() {
   test(
     'les conditions ont neuf articles et la confidentialité six parties',
     () {
-      expect(conditionsPage.sections.length, 10);
-      expect(privacyPage.sections.length, 7);
+      expect(conditionsPage.sections.length, 11);
+      expect(privacyPage.sections.length, 8);
       expect(conditionsPage.plainText, contains('Ce qu\'est Bluechat'));
       expect(conditionsPage.plainText, contains('Nous écrire'));
       expect(privacyPage.plainText, contains('Ce que l\'application n\'a pas'));

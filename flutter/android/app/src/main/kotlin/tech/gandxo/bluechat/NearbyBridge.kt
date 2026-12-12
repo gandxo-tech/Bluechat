@@ -35,6 +35,9 @@ class NearbyBridge(private val context: Context) {
 
     companion object {
         const val SERVICE_ID = "tech.gandxo.bluechat"
+
+        /** Canal séparé pour le transfert entre deux téléphones. */
+        const val TRANSFER_SERVICE_ID = "tech.gandxo.bluechat.transfer"
         private val STRATEGY: Strategy = Strategy.P2P_CLUSTER
     }
 
@@ -124,7 +127,12 @@ class NearbyBridge(private val context: Context) {
         when (call.method) {
             "start" -> {
                 val name = call.argument<String>("name")?.take(24)?.ifBlank { "Bluechat" } ?: "Bluechat"
-                start(name)
+                start(name, SERVICE_ID)
+                result.success(status())
+            }
+            "startTransfer" -> {
+                val name = call.argument<String>("name")?.take(32)?.ifBlank { "Bluechat" } ?: "Bluechat"
+                start(name, TRANSFER_SERVICE_ID)
                 result.success(status())
             }
             "stop" -> {
@@ -184,13 +192,13 @@ class NearbyBridge(private val context: Context) {
         }
     }
 
-    private fun start(name: String) {
+    private fun start(name: String, serviceId: String) {
         advertisingName = name
         stop()
 
         val advertisingOptions = AdvertisingOptions.Builder().setStrategy(STRATEGY).build()
         advertising = true
-        client.startAdvertising(name, SERVICE_ID, lifecycle, advertisingOptions)
+        client.startAdvertising(name, serviceId, lifecycle, advertisingOptions)
             .addOnFailureListener { error ->
                 advertising = false
                 emit("error", mapOf("step" to "advertising", "message" to error.message))
@@ -198,7 +206,7 @@ class NearbyBridge(private val context: Context) {
 
         val discoveryOptions = DiscoveryOptions.Builder().setStrategy(STRATEGY).build()
         discovering = true
-        client.startDiscovery(SERVICE_ID, discoveryCallback, discoveryOptions)
+        client.startDiscovery(serviceId, discoveryCallback, discoveryOptions)
             .addOnFailureListener { error ->
                 discovering = false
                 emit("error", mapOf("step" to "discovery", "message" to error.message))

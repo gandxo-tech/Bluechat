@@ -12,8 +12,10 @@ import '../theme/bc_widgets.dart';
 import '../widgets/bc_avatar.dart';
 import 'contacts_screen.dart';
 import 'diagnostics_screen.dart';
+import 'backup_screen.dart';
 import 'legal_screen.dart';
 import 'lock_screen.dart';
+import 'transfer_screen.dart';
 import 'veille_help_screen.dart';
 
 const String appVersion = '1.0.0 (1)';
@@ -880,14 +882,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ),
                     const SizedBox(height: 20),
-                    const BcSectionTitle('Sauvegarde locale'),
+                    const BcSectionTitle('Sauvegarde'),
                     const SizedBox(height: 10),
                     BcCard(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
                           Text(
-                            'Une copie chiffrée du fichier local. Rien ne sort du téléphone.',
+                            'Deux façons de garder tes données : les envoyer '
+                            'directement à un autre téléphone, ou créer un fichier '
+                            'protégé par un mot de passe. Rien ne passe par internet.',
                             style: TextStyle(
                               fontSize: 12.5,
                               color: Bc.muted,
@@ -896,7 +900,75 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ),
                           const SizedBox(height: 12),
                           BcGhost(
-                            label: 'Créer une sauvegarde',
+                            label: 'Envoyer mes données sur un autre téléphone',
+                            icon: BcIconName.send,
+                            expand: true,
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (BuildContext context) =>
+                                    TransferScreen(
+                                      state: _state,
+                                      receiving: false,
+                                    ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          BcGhost(
+                            label: 'Recevoir un transfert',
+                            icon: BcIconName.bluetooth,
+                            expand: true,
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (BuildContext context) =>
+                                    TransferScreen(
+                                      state: _state,
+                                      receiving: true,
+                                    ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          BcGhost(
+                            label: 'Créer un fichier de sauvegarde',
+                            icon: BcIconName.lock,
+                            expand: true,
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (BuildContext context) =>
+                                    BackupScreen(
+                                      state: _state,
+                                      creating: true,
+                                    ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          BcGhost(
+                            label: 'Restaurer une sauvegarde',
+                            icon: BcIconName.refresh,
+                            expand: true,
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (BuildContext context) =>
+                                    BackupScreen(
+                                      state: _state,
+                                      creating: false,
+                                    ),
+                              ),
+                            ),
+                          ),
+                          const Divider(height: 24),
+                          Text(
+                            'Copies gardées sur ce téléphone.',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: Bc.muted,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          BcGhost(
+                            label: 'Créer une copie locale',
                             icon: BcIconName.save,
                             expand: true,
                             onPressed: _backup,

@@ -72,7 +72,7 @@ jobs:
           flutter build apk --release --split-per-abi --build-name=1.0.0 --build-number=${GITHUB_RUN_NUMBER} 2>&1 | tee /tmp/bluechat-build.log
           code=${PIPESTATUS[0]}
           if [ "$code" -ne 0 ]; then
-            grep -i -m 15 -E "what went wrong|error:|caused by|licen|sdk|ndk|cmake|exception" /tmp/bluechat-build.log | while IFS= read -r line; do echo "::error::$line"; done
+            grep -i -A 4 -m 8 -E "what went wrong|caused by:|error:" /tmp/bluechat-build.log | while IFS= read -r line; do echo "::error::$line"; done
             tail -40 /tmp/bluechat-build.log
             exit "$code"
           fi
@@ -110,7 +110,7 @@ jobs:
 
             Installation : transfère l'APK qui correspond au téléphone, puis
             `adb install -r bluechat.apk`.
-          files: dist/bluechat.apk
+          files: dist/*.apk
           make_latest: true
           overwrite_files: true
         env:

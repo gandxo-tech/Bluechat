@@ -469,7 +469,8 @@ enum RoomStatus {
   active('Salon actif'),
   invited('Invitation'),
   requested('Demande envoyée'),
-  denied('Refusé');
+  denied('Refusé'),
+  removed('Tu n\'es plus dans ce salon');
 
   const RoomStatus(this.label);
 

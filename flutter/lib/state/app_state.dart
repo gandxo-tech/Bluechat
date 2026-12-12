@@ -93,6 +93,10 @@ class AppState extends ChangeNotifier {
   List<String> recentEmojis = <String>[];
   Map<String, ChatPrefs> prefs = <String, ChatPrefs>{};
 
+  /// Journal local des salons : qui a retiré qui, et quand. Jamais le contenu
+  /// des messages.
+  List<Map<String, dynamic>> roomLog = <Map<String, dynamic>>[];
+
   /// Filtre local des messages reçus. Jamais les messages envoyés.
   SafetySettings safety = const SafetySettings();
   List<SafetyLogEntry> safetyLog = <SafetyLogEntry>[];
@@ -202,6 +206,9 @@ class AppState extends ChangeNotifier {
           ),
         );
       }
+      roomLog = ((snapshot['roomLog'] as List<dynamic>?) ?? <dynamic>[])
+          .map((dynamic row) => Map<String, dynamic>.from(row as Map))
+          .toList();
       safety = SafetySettings.fromJson(
         snapshot['safety'] as Map<String, dynamic>?,
       );
@@ -250,6 +257,7 @@ class AppState extends ChangeNotifier {
       (String key, ChatPrefs value) =>
           MapEntry<String, dynamic>(key, value.toJson()),
     ),
+    'roomLog': roomLog,
     'safety': safety.toJson(),
     'safetyLog': safetyLog
         .map((SafetyLogEntry entry) => entry.toJson())
@@ -562,6 +570,8 @@ class AppState extends ChangeNotifier {
         await _handleFileChunk(contactId, inner);
       case 'fileAck':
         _completeChunkWaiter(inner);
+      case 'roomRemove':
+        await _handleRoomRemoved(contactId, inner);
       case 'fileDone':
         await _handleFileDone(inner);
       default:
@@ -656,6 +666,9 @@ class AppState extends ChangeNotifier {
   }) async {
     final String clean = text.trim();
     if (clean.isEmpty) return;
+    if (roomId != null && roomById(roomId)?.status != RoomStatus.active) {
+      return;
+    }
     final ChatMessage? quoted = replyToId == null
         ? null
         : messages
@@ -697,6 +710,9 @@ class AppState extends ChangeNotifier {
     String? contactId,
     String? roomId,
   }) async {
+    if (roomId != null && roomById(roomId)?.status != RoomStatus.active) {
+      return;
+    }
     final ChatMessage message = ChatMessage(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
       text: '',
@@ -1608,6 +1624,73 @@ class AppState extends ChangeNotifier {
       'roomId': room.id,
     });
     await mesh.sendTo(endpoint.id, Uint8List.fromList(utf8.encode(sealed)));
+  }
+
+  /// Retire un membre. Réservé au créateur du salon.
+  Future<void> removeRoomMember(String roomId, String contactId) async {
+    final Room? room = roomById(roomId);
+    if (room == null || !room.isOwner) return;
+    if (!room.members.contains(contactId)) return;
+    final String name =
+        room.memberNames[contactId] ??
+        contacts[contactId]?.name ??
+        'Appareil';
+    final Room updated = room.copyWith(
+      members: room.members
+          .where((String id) => id != contactId)
+          .toList(),
+      memberNames: Map<String, String>.from(room.memberNames)
+        ..remove(contactId),
+    );
+    await _saveRoom(updated);
+    // Le membre retiré reçoit l'ordre directement, sans serveur.
+    final MeshEndpoint? endpoint = mesh.endpointForContact(contactId);
+    if (endpoint != null) {
+      final String sealed = await _seal(contactId, <String, dynamic>{
+        't': 'roomRemove',
+        'roomId': room.id,
+      });
+      await mesh.sendTo(
+        endpoint.id,
+        Uint8List.fromList(utf8.encode(sealed)),
+      );
+    }
+    await _broadcastRoom(updated);
+    roomLog = <Map<String, dynamic>>[
+      <String, dynamic>{
+        'at': DateTime.now().millisecondsSinceEpoch,
+        'room': room.id,
+        'roomName': room.name,
+        'action': 'retrait',
+        'actor': displayName,
+        'target': name,
+      },
+      ...roomLog,
+    ].take(200).toList();
+    await _persist();
+  }
+
+  Future<void> _handleRoomRemoved(
+    String contactId,
+    Map<String, dynamic> inner,
+  ) async {
+    final String? roomId = inner['roomId'] as String?;
+    if (roomId == null) return;
+    final Room? room = roomById(roomId);
+    if (room == null || room.isOwner) return;
+    await _saveRoom(room.copyWith(status: RoomStatus.removed));
+    roomLog = <Map<String, dynamic>>[
+      <String, dynamic>{
+        'at': DateTime.now().millisecondsSinceEpoch,
+        'room': room.id,
+        'roomName': room.name,
+        'action': 'retrait-subi',
+        'actor': contactName(contactId) ?? 'Le créateur',
+        'target': displayName,
+      },
+      ...roomLog,
+    ].take(200).toList();
+    await _persist();
   }
 
   Future<void> leaveRoom(String roomId) async {

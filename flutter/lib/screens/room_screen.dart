@@ -63,9 +63,45 @@ class _RoomScreenState extends State<RoomScreen> {
     }
   }
 
+  /// Demande une confirmation claire avant de retirer un membre.
+  Future<void> _confirmRemove(
+    Room room,
+    String contactId,
+    String name,
+  ) async {
+    final bool? ok = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) => AlertDialog(
+        title: Text('Retirer $name du salon ?'),
+        content: Text(
+          '$name ne recevra plus les messages de « ${room.name} » '
+          'et ne pourra plus en envoyer.',
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(
+              'Annuler',
+              style: TextStyle(fontSize: 13, color: Bc.muted),
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Retirer', style: TextStyle(fontSize: 13)),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await _state.removeRoomMember(room.id, contactId);
+    if (!mounted) return;
+    setState(() {});
+  }
+
   Future<void> _send() async {
     final String text = _field.text.trim();
     if (text.isEmpty) return;
+    if (_room?.status != RoomStatus.active) return;
     final String? replyId = _replyingTo?.id;
     _field.clear();
     setState(() => _replyingTo = null);
@@ -117,18 +153,41 @@ class _RoomScreenState extends State<RoomScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: <Widget>[
-                        BcPill(label: 'TOI · ${_state.selfMemberName}', active: true),
-                        for (final String id in room.members)
-                          BcPill(
-                            label: room.memberNames[id] ?? _state.contactName(id) ?? 'Appareil',
-                            dot: _state.mesh.endpointForContact(id) != null,
-                          ),
-                      ],
-                    ),
+                    BcPill(label: 'TOI · ${_state.selfMemberName}', active: true),
+                    for (final String id in room.members)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Row(
+                          children: <Widget>[
+                            Flexible(
+                              child: BcPill(
+                                label: room.memberNames[id] ??
+                                    _state.contactName(id) ??
+                                    'Appareil',
+                                dot: _state.mesh.endpointForContact(id) != null,
+                              ),
+                            ),
+                            const Spacer(),
+                            if (room.isOwner)
+                              TextButton(
+                                onPressed: () => _confirmRemove(
+                                  room,
+                                  id,
+                                  room.memberNames[id] ??
+                                      _state.contactName(id) ??
+                                      'Appareil',
+                                ),
+                                child: Text(
+                                  'Retirer',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    color: Bc.blueSoft,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
                     if (room.isOwner && room.requests.isNotEmpty) ...<Widget>[
                       const SizedBox(height: 12),
                       const BcSectionTitle('Demandes d\'entrée'),
@@ -231,7 +290,20 @@ class _RoomScreenState extends State<RoomScreen> {
                         },
                       ),
               ),
-              if (_replyingTo != null)
+              if (room.status != RoomStatus.active)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
+                  color: Bc.surface,
+                  child: Text(
+                    room.status == RoomStatus.removed
+                        ? 'Tu n\'es plus dans ce salon.'
+                        : 'Ce salon n\'est plus actif.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 13, color: Bc.muted),
+                  ),
+                ),
+              if (room.status == RoomStatus.active && _replyingTo != null)
                 Container(
                   margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                   padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
@@ -257,6 +329,7 @@ class _RoomScreenState extends State<RoomScreen> {
                     ],
                   ),
                 ),
+              if (room.status == RoomStatus.active)
               Container(
                 padding: const EdgeInsets.fromLTRB(12, 10, 12, 14),
                 decoration: BoxDecoration(

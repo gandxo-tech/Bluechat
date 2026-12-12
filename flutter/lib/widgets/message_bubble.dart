@@ -3,6 +3,9 @@ import 'dart:io';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 
+import '../data/safety.dart';
+import 'safety_notice.dart';
+
 import '../data/format.dart';
 import '../data/models.dart';
 import '../theme/bc_theme.dart';
@@ -179,12 +182,7 @@ class MessageBubble extends StatelessWidget {
       );
     }
 
-    return Align(
-      alignment: out ? Alignment.centerRight : Alignment.centerLeft,
-      child: GestureDetector(
-        onTap: selectionMode ? onTap : onTap,
-        onLongPress: onLongPress ?? () => _menu(context),
-        child: AnimatedContainer(
+    final Widget bubbleWidget = AnimatedContainer(
           duration: const Duration(milliseconds: 160),
           margin: EdgeInsets.only(bottom: grouped ? 3 : 8),
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
@@ -296,7 +294,37 @@ class MessageBubble extends StatelessWidget {
               ),
             ],
           ),
-        ),
+        );
+
+    Widget gesture() => GestureDetector(
+      onTap: selectionMode ? onTap : onTap,
+      onLongPress: onLongPress ?? () => _menu(context),
+      child: bubbleWidget,
+    );
+
+    if (!message.safetyFlagged) {
+      return Align(
+        alignment: out ? Alignment.centerRight : Alignment.centerLeft,
+        child: gesture(),
+      );
+    }
+    return Align(
+      alignment: out ? Alignment.centerRight : Alignment.centerLeft,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment:
+            out ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+        children: <Widget>[
+          SafetyNotice(message: message),
+          GestureDetector(
+            onTap: selectionMode ? onTap : onTap,
+            onLongPress: onLongPress ?? () => _menu(context),
+            child: SafetyHidden(
+              enabled: message.safetyLevel == SafetyLevel.hide,
+              child: bubbleWidget,
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -25,7 +25,7 @@ Map<String, dynamic> _snapshotWithContact() => <String, dynamic>{
 };
 
 void main() {
-  testWidgets('entree : cinq ecrans, accord obligatoire puis profil', (
+  testWidgets('entree : sept ecrans, accord obligatoire puis profil', (
     WidgetTester tester,
   ) async {
     tester.view.physicalSize = const Size(1080, 2280);
@@ -64,6 +64,10 @@ void main() {
     await tester.tap(find.text('Suivant'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Bluechat veille'), findsWidgets);
+
+    await tester.tap(find.text('Suivant'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('regarde ce qui arrive'), findsWidgets);
 
     await tester.tap(find.text('Suivant'));
     await tester.pumpAndSettle();

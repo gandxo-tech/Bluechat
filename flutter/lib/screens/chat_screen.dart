@@ -17,6 +17,7 @@ import '../widgets/bc_avatar.dart';
 import '../widgets/emoji_picker.dart';
 import '../data/stickers.dart';
 import '../widgets/message_bubble.dart';
+import '../widgets/safety_bar.dart';
 import '../widgets/sticker_keyboard.dart';
 import 'sticker_pack_screens.dart';
 import '../widgets/send_sheets.dart';
@@ -775,6 +776,10 @@ class _ChatScreenState extends State<ChatScreen> {
                       ),
                     ],
                   ),
+                ),
+                SafetyBar(
+                  state: _state,
+                  threadKey: AppState.conversationKey(contactId: _contactId),
                 ),
                 if (_searching)
                   Padding(

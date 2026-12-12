@@ -45,14 +45,15 @@ void main() {
   );
 
   test(
-    'les conditions ont neuf articles et la confidentialité six parties',
+    'les conditions ont douze articles et la confidentialité neuf parties',
     () {
-      expect(conditionsPage.sections.length, 11);
-      expect(privacyPage.sections.length, 8);
+      expect(conditionsPage.sections.length, 12);
+      expect(privacyPage.sections.length, 9);
       expect(conditionsPage.plainText, contains('Ce qu\'est Bluechat'));
       expect(conditionsPage.plainText, contains('Nous écrire'));
       expect(privacyPage.plainText, contains('Ce que l\'application n\'a pas'));
       expect(privacyPage.plainText, contains('Enfants'));
+      expect(privacyPage.plainText, contains('Le filtre de sécurité'));
     },
   );
 

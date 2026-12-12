@@ -13,6 +13,7 @@ import '../data/format.dart';
 import '../data/stickers.dart';
 import '../data/local_store.dart';
 import '../data/models.dart';
+import '../data/safety.dart';
 import '../nearby/mesh.dart';
 import '../nearby/nearby_transport.dart';
 import 'veille_controller.dart';
@@ -36,9 +37,16 @@ class _IncomingTransfer {
   final String partPath;
   final int total;
   final String name;
-  final MessageKind kind;
+  final   MessageKind kind;
   final int size;
   final int durationMs;
+
+  /// Résultat du filtre, appliqué quand le fichier est complet.
+  SafetyLevel safetyLevel = SafetyLevel.off;
+  SafetyCategory? safetyCategory;
+  String? safetyRule;
+  String? safetyWhy;
+  bool blocked = false;
   final String? roomId;
   final String msgId;
   final String contactId;
@@ -84,6 +92,15 @@ class AppState extends ChangeNotifier {
   DateTime? termsAcceptedAt;
   List<String> recentEmojis = <String>[];
   Map<String, ChatPrefs> prefs = <String, ChatPrefs>{};
+
+  /// Filtre local des messages reçus. Jamais les messages envoyés.
+  SafetySettings safety = const SafetySettings();
+  List<SafetyLogEntry> safetyLog = <SafetyLogEntry>[];
+  Map<String, DateTime> autoBlocked = <String, DateTime>{};
+  final Map<String, List<DateTime>> _recentIncoming =
+      <String, List<DateTime>>{};
+  final Map<String, List<(String, DateTime)>> _sameText =
+      <String, List<(String, DateTime)>>{};
 
   /// Dernier incident du protocole, affiché dans le diagnostic.
   String? wireNotice;
@@ -185,6 +202,24 @@ class AppState extends ChangeNotifier {
           ),
         );
       }
+      safety = SafetySettings.fromJson(
+        snapshot['safety'] as Map<String, dynamic>?,
+      );
+      safetyLog = ((snapshot['safetyLog'] as List<dynamic>?) ?? <dynamic>[])
+          .map(
+            (dynamic row) =>
+                SafetyLogEntry.fromJson(row as Map<String, dynamic>),
+          )
+          .toList();
+      autoBlocked = <String, DateTime>{
+        for (final MapEntry<String, dynamic> entry
+            in ((snapshot['autoBlocked'] as Map<String, dynamic>?) ??
+                    <String, dynamic>{})
+                .entries)
+          entry.key: DateTime.fromMillisecondsSinceEpoch(
+            (entry.value as num).toInt(),
+          ),
+      };
       final Map<String, dynamic>? identity =
           snapshot['identity'] as Map<String, dynamic>?;
       if (identity?['seed'] is String) {
@@ -214,6 +249,14 @@ class AppState extends ChangeNotifier {
     'prefs': prefs.map(
       (String key, ChatPrefs value) =>
           MapEntry<String, dynamic>(key, value.toJson()),
+    ),
+    'safety': safety.toJson(),
+    'safetyLog': safetyLog
+        .map((SafetyLogEntry entry) => entry.toJson())
+        .toList(),
+    'autoBlocked': autoBlocked.map(
+      (String key, DateTime until) =>
+          MapEntry<String, dynamic>(key, until.millisecondsSinceEpoch),
     ),
     'identity': _identity == null
         ? null
@@ -762,6 +805,227 @@ class AppState extends ChangeNotifier {
 
   bool isBlocked(String contactId) => prefsForKey('direct:$contactId').blocked;
 
+  // ---------------------------------------------------------------------------
+  // Filtre de sécurité local
+  // ---------------------------------------------------------------------------
+
+  /// Fin du blocage automatique, ou null si le contact n'est pas bloqué.
+  DateTime? autoBlockedUntil(String? contactId) {
+    if (contactId == null) return null;
+    final DateTime? until = autoBlocked[contactId];
+    if (until == null) return null;
+    if (!until.isAfter(DateTime.now())) {
+      autoBlocked = Map<String, DateTime>.from(autoBlocked)..remove(contactId);
+      _persist();
+      return null;
+    }
+    return until;
+  }
+
+  bool isAutoBlocked(String? contactId) => autoBlockedUntil(contactId) != null;
+
+  Future<void> unblockAuto(String contactId) async {
+    autoBlocked = Map<String, DateTime>.from(autoBlocked)..remove(contactId);
+    await _persist();
+  }
+
+  Future<void> applySafetyPreset(SafetySettings preset) async {
+    safety = preset;
+    await _persist();
+  }
+
+  Future<void> setSafetyLevel(SafetyCategory category, SafetyLevel level) async {
+    safety = safety.withLevel(category, level);
+    await _persist();
+  }
+
+  Future<void> setSafetyThresholds({
+    int? autoBlockCount,
+    int? autoBlockWindowMinutes,
+    int? autoBlockDays,
+  }) async {
+    safety = safety.withThresholds(
+      autoBlockCount: autoBlockCount,
+      autoBlockWindowMinutes: autoBlockWindowMinutes,
+      autoBlockDays: autoBlockDays,
+    );
+    await _persist();
+  }
+
+  Future<void> clearSafetyLog() async {
+    safetyLog = <SafetyLogEntry>[];
+    await _persist();
+  }
+
+  int safetyCountFor(String threadKey) {
+    final DateTime limit = DateTime.now().subtract(const Duration(days: 7));
+    return safetyLog
+        .where(
+          (SafetyLogEntry entry) =>
+              entry.threadKey == threadKey && entry.at.isAfter(limit),
+        )
+        .length;
+  }
+
+  int get safetyWeekTotal {
+    final DateTime limit = DateTime.now().subtract(const Duration(days: 7));
+    return safetyLog
+        .where((SafetyLogEntry entry) => entry.at.isAfter(limit))
+        .length;
+  }
+
+  List<SafetyLogEntry> logsFor(String threadKey) => safetyLog
+      .where((SafetyLogEntry entry) => entry.threadKey == threadKey)
+      .toList();
+
+  /// Analyse un message reçu. Retourne l'action et la règle la plus forte.
+  Future<({SafetyLevel action, SafetyHit? hit})> _screenReceived({
+    required String text,
+    required String? fileName,
+    required String? contactId,
+    required String? roomId,
+  }) async {
+    if (!safety.enabled) {
+      return (action: SafetyLevel.off, hit: null);
+    }
+    final String threadKey = conversationKey(
+      contactId: contactId,
+      roomId: roomId,
+    );
+    final DateTime now = DateTime.now();
+    if (isAutoBlocked(contactId)) {
+      final SafetyHit hit = const SafetyHit(
+        category: SafetyCategory.behaviour,
+        rule: 'auto-blocage',
+        why: 'Ce contact est bloqué automatiquement après trop de messages filtrés.',
+        weight: 3,
+      );
+      await _logSafety(
+        hit: hit,
+        action: SafetyLevel.block,
+        threadKey: threadKey,
+        contactId: contactId,
+        text: text,
+        fileName: fileName,
+      );
+      return (action: SafetyLevel.block, hit: hit);
+    }
+
+    // Rafale : nombre de messages reçus du même contact dans la dernière minute.
+    final String burstKey = contactId ?? threadKey;
+    final List<DateTime> recent = _recentIncoming.putIfAbsent(
+      burstKey,
+      () => <DateTime>[],
+    );
+    recent.removeWhere(
+      (DateTime at) => now.difference(at) > const Duration(minutes: 1),
+    );
+    recent.add(now);
+
+    // Même texte recopié : combien de discussions différentes en 10 minutes.
+    final String normalized = text.trim().toLowerCase();
+    int sameThreads = 0;
+    if (normalized.isNotEmpty) {
+      final List<(String, DateTime)> seen = _sameText.putIfAbsent(
+        normalized,
+        () => <(String, DateTime)>[],
+      );
+      seen.removeWhere(
+        ((String, DateTime) row) =>
+            now.difference(row.$2) > const Duration(minutes: 10),
+      );
+      sameThreads = seen.map(((String, DateTime) row) => row.$1).toSet().length;
+      if (!seen.any(((String, DateTime) row) => row.$1 == threadKey)) {
+        seen.add((threadKey, now));
+        sameThreads += 1;
+      }
+    }
+
+    final bool known =
+        contactId != null &&
+        messages.any(
+          (ChatMessage item) =>
+              item.contactId == contactId || item.roomId == roomId,
+        );
+    final List<SafetyHit> hits = SafetyEngine.inspect(
+      SafetyInput(
+        text: text,
+        fileName: fileName,
+        unknownContact: !known,
+        burstCount: recent.length,
+        sameTextThreads: sameThreads,
+      ),
+    );
+    final SafetyLevel action = safetyAction(hits, safety);
+    final SafetyHit? hit = strongestHit(hits, safety);
+    if (action == SafetyLevel.off || hit == null) {
+      return (action: SafetyLevel.off, hit: null);
+    }
+    await _logSafety(
+      hit: hit,
+      action: action,
+      threadKey: threadKey,
+      contactId: contactId,
+      text: text,
+      fileName: fileName,
+    );
+    if (action == SafetyLevel.block &&
+        safety.behaviour == SafetyLevel.block &&
+        hit.category == SafetyCategory.behaviour) {
+      await _maybeAutoBlock(contactId, threadKey);
+    }
+    return (action: action, hit: hit);
+  }
+
+  Future<void> _logSafety({
+    required SafetyHit hit,
+    required SafetyLevel action,
+    required String threadKey,
+    required String? contactId,
+    required String text,
+    required String? fileName,
+  }) async {
+    safetyLog = <SafetyLogEntry>[
+      SafetyLogEntry(
+        at: DateTime.now(),
+        threadKey: threadKey,
+        conversation:
+            contactName(contactId) ??
+            roomById(threadKey.replaceFirst('room:', ''))?.name ??
+            'Discussion',
+        category: hit.category,
+        rule: hit.rule,
+        action: action,
+        excerpt: safetyExcerpt(
+          text.isNotEmpty ? text : (fileName ?? 'Fichier reçu'),
+        ),
+        contactId: contactId,
+      ),
+      ...safetyLog,
+    ].take(200).toList();
+    await _persist();
+  }
+
+  /// Bloque 7 jours si trop de messages filtrés en peu de temps.
+  Future<void> _maybeAutoBlock(String? contactId, String threadKey) async {
+    if (contactId == null) return;
+    final DateTime limit = DateTime.now().subtract(
+      Duration(minutes: safety.autoBlockWindowMinutes),
+    );
+    final int count = safetyLog
+        .where(
+          (SafetyLogEntry entry) =>
+              entry.contactId == contactId &&
+              entry.action == SafetyLevel.block &&
+              entry.at.isAfter(limit),
+        )
+        .length;
+    if (count < safety.autoBlockCount) return;
+    autoBlocked = Map<String, DateTime>.from(autoBlocked)
+      ..[contactId] = DateTime.now().add(Duration(days: safety.autoBlockDays));
+    await _persist();
+  }
+
   List<NearbyContact> get blockedContacts =>
       contacts.values.where((NearbyContact item) => isBlocked(item.id)).toList()
         ..sort(
@@ -1009,6 +1273,24 @@ class AppState extends ChangeNotifier {
       prefs = Map<String, ChatPrefs>.from(prefs)
         ..[key] = prefsForKey(key).copyWith(hidden: false);
     }
+    SafetyLevel screenedLevel = SafetyLevel.off;
+    SafetyHit? screenedHit;
+    if (!known) {
+      final ({SafetyLevel action, SafetyHit? hit}) screened =
+          await _screenReceived(
+            text: text,
+            fileName: null,
+            contactId: contactId,
+            roomId: roomId,
+          );
+      if (screened.action == SafetyLevel.block) {
+        // Le message reste dans le journal local. L'expéditeur voit « remis ».
+        await _sendAck(endpointId, contactId, id, MessageState.delivered);
+        return;
+      }
+      screenedLevel = screened.action;
+      screenedHit = screened.hit;
+    }
     if (!known) {
       messages = <ChatMessage>[
         ...messages,
@@ -1025,6 +1307,10 @@ class AppState extends ChangeNotifier {
           replyToId: inner['reply'] as String?,
           replyText: inner['replyText'] as String?,
           replyName: inner['replyName'] as String?,
+          safetyLevel: screenedLevel,
+          safetyRule: screenedHit?.rule,
+          safetyWhy: screenedHit?.why,
+          safetyCategory: screenedHit?.category,
         ),
       ];
       await _persist();
@@ -1574,6 +1860,18 @@ class AppState extends ChangeNotifier {
       contactId: contactId,
       endpointId: endpointId,
     );
+    final ({SafetyLevel action, SafetyHit? hit}) screened =
+        await _screenReceived(
+          text: '',
+          fileName: transfer.name,
+          contactId: contactId,
+          roomId: transfer.roomId,
+        );
+    transfer.safetyLevel = screened.action;
+    transfer.safetyCategory = screened.hit?.category;
+    transfer.safetyRule = screened.hit?.rule;
+    transfer.safetyWhy = screened.hit?.why;
+    transfer.blocked = screened.action == SafetyLevel.block;
     _incoming[tid] = transfer;
     await File(transfer.partPath).writeAsBytes(<int>[], flush: true);
     await _sendControl(endpointId, contactId, <String, dynamic>{
@@ -1639,6 +1937,22 @@ class AppState extends ChangeNotifier {
     await part.copy(finalPath);
     await part.delete();
 
+    if (transfer.blocked) {
+      // Le fichier n'apparaît pas. Le journal garde la trace, sans le contenu.
+      await File(finalPath).delete();
+      _incoming.remove(transfer.id);
+      await _sendControl(
+        transfer.endpointId,
+        transfer.contactId,
+        <String, dynamic>{
+          't': 'fileDone',
+          'tid': transfer.id,
+          'msgId': transfer.msgId,
+        },
+      );
+      return;
+    }
+
     messages = <ChatMessage>[
       ...messages,
       ChatMessage(
@@ -1656,6 +1970,10 @@ class AppState extends ChangeNotifier {
         state: MessageState.delivered,
         transferTotal: transfer.total,
         transferAcked: transfer.total,
+        safetyLevel: transfer.safetyLevel,
+        safetyRule: transfer.safetyRule,
+        safetyWhy: transfer.safetyWhy,
+        safetyCategory: transfer.safetyCategory,
       ),
     ];
     await _persist();

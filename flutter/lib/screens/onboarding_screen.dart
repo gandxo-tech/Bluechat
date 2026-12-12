@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/legal.dart';
+import '../data/safety.dart';
 import '../data/veille.dart';
 import '../state/app_state.dart';
 import '../theme/bc_theme.dart';
@@ -31,7 +32,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   bool _age = false;
   bool _saving = false;
 
-  static const int _pageCount = 6;
+  static const int _pageCount = 7;
 
   @override
   void initState() {
@@ -163,6 +164,23 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       onAllowNotifications: () async {
                         await widget.state.veille.askNotifications();
                         if (mounted) setState(() {});
+                      },
+                    ),
+                    _SafetyView(
+                      active: widget.state.safety.enabled,
+                      onActivate: () async {
+                        await widget.state.applySafetyPreset(
+                          SafetySettings.recommended,
+                        );
+                        if (mounted) setState(() {});
+                        _next();
+                      },
+                      onLater: () async {
+                        await widget.state.applySafetyPreset(
+                          const SafetySettings(),
+                        );
+                        if (mounted) setState(() {});
+                        _next();
                       },
                     ),
                     _ConsentView(
@@ -434,6 +452,68 @@ class _OnboardingLevel extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Page d'entrée du filtre : ce qu'il lit, ce qu'il ne lit pas, et le choix.
+class _SafetyView extends StatelessWidget {
+  const _SafetyView({
+    required this.active,
+    required this.onActivate,
+    required this.onLater,
+  });
+
+  final bool active;
+  final Future<void> Function() onActivate;
+  final Future<void> Function() onLater;
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(22, 10, 22, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          SizedBox(
+            height: 110,
+            child: CustomPaint(
+              painter: _IllustrationPainter(kind: _ArtKind.lock),
+              size: Size.infinite,
+            ),
+          ),
+          const SizedBox(height: 8),
+          const BcTitle('Bluechat regarde ce qui arrive, pas ce que tu écris.', size: 26),
+          const SizedBox(height: 10),
+          Text(
+            'Le filtre lit seulement les messages que tu reçois, sur ce téléphone. '
+            'Il ne les envoie nulle part. Tu peux tout régler ou tout couper quand tu veux.',
+            style: TextStyle(fontSize: 13, color: Bc.muted, height: 1.55),
+          ),
+          const SizedBox(height: 16),
+          BcBar(
+            label: active ? 'Protection activée' : 'Activer la protection',
+            icon: BcIconName.shield,
+            onPressed: onActivate,
+          ),
+          const SizedBox(height: 6),
+          TextButton(
+            onPressed: onLater,
+            style: TextButton.styleFrom(
+              minimumSize: const Size.fromHeight(40),
+            ),
+            child: Text(
+              'Plus tard',
+              style: TextStyle(fontSize: 13, color: Bc.muted),
+            ),
+          ),
+          Text(
+            'Par défaut : avertir sur les liens, les textes et le comportement. '
+            'Rien n\'est bloqué sans ton accord.',
+            style: TextStyle(fontSize: 11, color: Bc.muted, height: 1.45),
+          ),
+        ],
       ),
     );
   }

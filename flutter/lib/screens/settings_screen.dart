@@ -15,6 +15,7 @@ import 'diagnostics_screen.dart';
 import 'backup_screen.dart';
 import 'legal_screen.dart';
 import 'lock_screen.dart';
+import 'security_settings_screen.dart';
 import 'stickers_settings_screen.dart';
 import 'transfer_screen.dart';
 import 'veille_help_screen.dart';
@@ -878,6 +879,38 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 ),
                               ],
                             ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    const BcSectionTitle('Sécurité'),
+                    const SizedBox(height: 10),
+                    BcCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            'Le filtre regarde seulement les messages reçus. '
+                            'Tu choisis pour les liens, les textes et le '
+                            'comportement : rien, avertir, masquer ou bloquer.',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: Bc.muted,
+                              height: 1.5,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          BcGhost(
+                            label: 'Ouvrir la sécurité',
+                            icon: BcIconName.shield,
+                            expand: true,
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (BuildContext context) =>
+                                    SecuritySettingsScreen(state: _state),
+                              ),
+                            ),
                           ),
                         ],
                       ),

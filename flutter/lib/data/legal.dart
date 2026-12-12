@@ -101,7 +101,13 @@ const BcLegalPage conditionsPage = BcLegalPage(
           'Tu peux l\'arrêter à tout moment dans les réglages.',
     ),
     BcLegalSection(
-      '11. Le transfert et la sauvegarde',
+      '11. Le filtre de sécurité',
+      'Le filtre lit seulement les messages reçus, sur ce téléphone. '
+          'Il peut se tromper : il ne remplace pas ton jugement. '
+          'Tu peux changer son niveau ou le couper dans Réglages → Sécurité.',
+    ),
+    BcLegalSection(
+      '12. Le transfert et la sauvegarde',
       'Le transfert envoie tes données directement à un autre téléphone, par '
           'Bluetooth. Le fichier de sauvegarde est chiffré par le mot de passe que '
           'tu choisis : sans ce mot de passe, personne ne peut le lire, pas même '
@@ -154,6 +160,15 @@ const BcLegalPage privacyPage = BcLegalPage(
       'Ni le transfert vers un autre téléphone ni la sauvegarde ne passent par internet. '
           'Aucune donnée ne quitte les deux téléphones. Le fichier de sauvegarde est chiffré '
           'sur l\'appareil avant d\'être enregistré.',
+    ),
+    BcLegalSection(
+      'Le filtre de sécurité',
+      'Le filtre lit seulement les messages que tu reçois : leur texte, le nom '
+          'd\'un fichier joint et le rythme d\'envoi. Il ne lit jamais les '
+          'messages que tu écris et il n\'envoie rien. Le journal reste sur ce '
+          'téléphone, dans le même fichier chiffré que le reste. Il ne garde que '
+          'les premiers mots, jamais le message complet. Le filtre peut se tromper '
+          'et ne remplace pas ton jugement : tu peux le régler ou le couper.',
     ),
     BcLegalSection(
       'Enfants',

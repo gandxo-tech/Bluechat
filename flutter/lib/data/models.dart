@@ -1,3 +1,5 @@
+import 'safety.dart';
+
 /// Apparence de l'application.
 enum BcThemeMode {
   light('Clair'),
@@ -262,6 +264,10 @@ class ChatMessage {
     this.transferTotal = 0,
     this.transferAcked = 0,
     this.pinned = false,
+    this.safetyLevel = SafetyLevel.off,
+    this.safetyRule,
+    this.safetyWhy,
+    this.safetyCategory,
   });
 
   final String id;
@@ -288,6 +294,16 @@ class ChatMessage {
   /// Épinglé dans le fil, en local seulement.
   final bool pinned;
 
+  /// Résultat du filtre local pour un message reçu.
+  final SafetyLevel safetyLevel;
+  final String? safetyRule;
+  final String? safetyWhy;
+  final SafetyCategory? safetyCategory;
+
+  bool get safetyBlocked => safetyLevel == SafetyLevel.block;
+  bool get safetyFlagged =>
+      safetyLevel == SafetyLevel.warn || safetyLevel == SafetyLevel.hide;
+
   bool get isIncomingTransfer =>
       kind != MessageKind.text && kind != MessageKind.system;
 
@@ -305,6 +321,10 @@ class ChatMessage {
     int? transferAcked,
     int? transferTotal,
     bool? pinned,
+    SafetyLevel? safetyLevel,
+    String? safetyRule,
+    String? safetyWhy,
+    SafetyCategory? safetyCategory,
   }) {
     return ChatMessage(
       id: id,
@@ -326,6 +346,10 @@ class ChatMessage {
       transferTotal: transferTotal ?? this.transferTotal,
       transferAcked: transferAcked ?? this.transferAcked,
       pinned: pinned ?? this.pinned,
+      safetyLevel: safetyLevel ?? this.safetyLevel,
+      safetyRule: safetyRule ?? this.safetyRule,
+      safetyWhy: safetyWhy ?? this.safetyWhy,
+      safetyCategory: safetyCategory ?? this.safetyCategory,
     );
   }
 
@@ -349,6 +373,10 @@ class ChatMessage {
     'total': transferTotal,
     'acked': transferAcked,
     'pinned': pinned,
+    'safety': safetyLevel.name,
+    'safetyRule': safetyRule,
+    'safetyWhy': safetyWhy,
+    'safetyCat': safetyCategory?.name,
   };
 
   static ChatMessage fromJson(Map<String, dynamic> json) {
@@ -373,6 +401,12 @@ class ChatMessage {
       transferTotal: (json['total'] as int?) ?? 0,
       transferAcked: (json['acked'] as int?) ?? 0,
       pinned: json['pinned'] == true,
+      safetyLevel: SafetyLevel.fromId(json['safety'] as String?),
+      safetyRule: json['safetyRule'] as String?,
+      safetyWhy: json['safetyWhy'] as String?,
+      safetyCategory: json['safetyCat'] == null
+          ? null
+          : SafetyCategory.fromId(json['safetyCat'] as String?),
     );
   }
 }

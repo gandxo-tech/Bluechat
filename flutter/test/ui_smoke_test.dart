@@ -63,6 +63,10 @@ void main() {
 
     await tester.tap(find.text('Suivant'));
     await tester.pumpAndSettle();
+    expect(find.textContaining('Bluechat veille'), findsWidgets);
+
+    await tester.tap(find.text('Suivant'));
+    await tester.pumpAndSettle();
     expect(find.text('Avant de commencer.'), findsWidgets);
     expect(find.text('Créer mon profil'), findsOneWidget);
 

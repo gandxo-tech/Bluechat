@@ -33,7 +33,13 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
     super.initState();
     _state.addListener(_onState);
     _state.mesh.addListener(_onState);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _state.startNearby());
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await _state.veille.refresh();
+      await _state.startNearby();
+      await _state.drainVeille();
+      final bool open = await _state.veille.takeOpenVeille();
+      if (open && mounted) _openSettings();
+    });
   }
 
   @override

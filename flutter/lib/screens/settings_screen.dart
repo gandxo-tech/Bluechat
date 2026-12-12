@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import '../data/format.dart';
 import '../data/legal.dart';
 import '../data/models.dart';
+import '../data/veille.dart';
 import '../data/photo.dart';
 import '../state/app_state.dart';
 import '../theme/bc_theme.dart';
@@ -13,6 +14,7 @@ import 'contacts_screen.dart';
 import 'diagnostics_screen.dart';
 import 'legal_screen.dart';
 import 'lock_screen.dart';
+import 'veille_help_screen.dart';
 
 const String appVersion = '1.0.0 (1)';
 
@@ -27,6 +29,23 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   AppState get _state => widget.state;
+
+  @override
+  void initState() {
+    super.initState();
+    _state.addListener(_onState);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _state.veille.refresh());
+  }
+
+  @override
+  void dispose() {
+    _state.removeListener(_onState);
+    super.dispose();
+  }
+
+  void _onState() {
+    if (mounted) setState(() {});
+  }
 
   void _say(String message) {
     if (!mounted) return;
@@ -457,6 +476,191 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ),
                     const SizedBox(height: 20),
+                    const BcSectionTitle('Veille'),
+                    const SizedBox(height: 10),
+                    BcCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            'La veille garde le Bluetooth actif quand l\'app est fermée. '
+                            'Android affiche une notification permanente, sans son.',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: Bc.muted,
+                              height: 1.45,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          for (final VeilleLevel level in VeilleLevel.values)
+                            _VeilleChoice(
+                              level: level,
+                              selected: _state.veille.level == level,
+                              onTap: () async {
+                                await _state.veille.setLevel(level);
+                                if (level != VeilleLevel.off &&
+                                    !_state.veille.notifications) {
+                                  await _state.veille.askNotifications();
+                                }
+                                if (mounted) setState(() {});
+                              },
+                            ),
+                          const Divider(height: 20),
+                          Row(
+                            children: <Widget>[
+                              BcIcon(
+                                name: _state.veille.state == VeilleRunState.running
+                                    ? BcIconName.bluetooth
+                                    : BcIconName.bellOff,
+                                size: 18,
+                                color: _state.veille.state == VeilleRunState.running
+                                    ? Bc.blueSoft
+                                    : Bc.muted,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  _state.veille.state.label,
+                                  style: const TextStyle(fontSize: 13),
+                                ),
+                              ),
+                              BcPill(
+                                label: '${_state.veille.battery} %',
+                                active: _state.veille.charging,
+                              ),
+                            ],
+                          ),
+                          if (_state.veille.state == VeilleRunState.paused)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: Text(
+                                'Reprise seule à ${_state.veille.pauseLabel}.',
+                                style: TextStyle(fontSize: 11.5, color: Bc.muted),
+                              ),
+                            ),
+                          if (_state.veille.state == VeilleRunState.lowBattery)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: Text(
+                                'La veille reprend dès que le téléphone est branché.',
+                                style: TextStyle(fontSize: 11.5, color: Bc.muted),
+                              ),
+                            ),
+                          if (_state.veille.state == VeilleRunState.off)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: Text(
+                                'Plus de messages jusqu\'à la réouverture de l\'app.',
+                                style: TextStyle(fontSize: 11.5, color: Bc.red),
+                              ),
+                            ),
+                          const SizedBox(height: 10),
+                          if (_state.veille.state == VeilleRunState.paused)
+                            BcGhost(
+                              label: 'Reprendre maintenant',
+                              icon: BcIconName.play,
+                              expand: true,
+                              onPressed: () async {
+                                await _state.veille.resume();
+                                if (mounted) setState(() {});
+                              },
+                            )
+                          else
+                            Row(
+                              children: <Widget>[
+                                for (final MapEntry<String, Duration?> item
+                                    in <String, Duration?>{
+                                      '1 h': const Duration(hours: 1),
+                                      '8 h': const Duration(hours: 8),
+                                      'Demain': null,
+                                    }.entries)
+                                  Expanded(
+                                    child: Padding(
+                                      padding: const EdgeInsets.only(right: 6),
+                                      child: BcGhost(
+                                        label: item.key,
+                                        expand: true,
+                                        onPressed: () async {
+                                          await _state.veille.pause(item.value);
+                                          if (mounted) setState(() {});
+                                        },
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          const SizedBox(height: 8),
+                          SwitchListTile(
+                            contentPadding: EdgeInsets.zero,
+                            value: _state.veille.boot,
+                            onChanged: (bool value) async {
+                              await _state.veille.setBoot(value);
+                              if (mounted) setState(() {});
+                            },
+                            title: const Text(
+                              'Reprendre au redémarrage',
+                              style: TextStyle(fontSize: 13),
+                            ),
+                            subtitle: Text(
+                              _state.veille.boot
+                                  ? 'La veille se relance après un redémarrage du téléphone.'
+                                  : 'Après un redémarrage, la veille attend l\'ouverture de l\'app.',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: Bc.muted,
+                                height: 1.4,
+                              ),
+                            ),
+                          ),
+                          if (!_state.veille.notifications) ...<Widget>[
+                            const SizedBox(height: 8),
+                            Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: Bc.blue.withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: <Widget>[
+                                  Text(
+                                    'Android a besoin de la permission de notification pour afficher la veille. Sans elle, la veille ne peut pas rester active.',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      color: Bc.muted,
+                                      height: 1.45,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  BcGhost(
+                                    label: 'Autoriser les notifications',
+                                    icon: BcIconName.bell,
+                                    expand: true,
+                                    onPressed: () async {
+                                      await _state.veille.askNotifications();
+                                      if (mounted) setState(() {});
+                                    },
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 8),
+                          BcGhost(
+                            label: 'Si Bluechat s\'arrête tout seul',
+                            icon: BcIconName.info,
+                            expand: true,
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (BuildContext context) =>
+                                    VeilleHelpScreen(state: _state),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 20),
                     const BcSectionTitle('Visibilité'),
                     const SizedBox(height: 10),
                     for (final BcVisibility option in BcVisibility.values)
@@ -831,6 +1035,79 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _VeilleChoice extends StatelessWidget {
+  const _VeilleChoice({
+    required this.level,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final VeilleLevel level;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            BcIcon(
+              name: selected ? BcIconName.radioOn : BcIconName.radioOff,
+              size: 20,
+              color: selected ? Bc.blue : Bc.muted,
+              filled: selected,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: Text(
+                          level.label,
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: selected
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        level.cost,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: selected ? Bc.blueSoft : Bc.muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    level.description,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: Bc.muted,
+                      height: 1.4,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );

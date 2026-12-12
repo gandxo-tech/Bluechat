@@ -94,6 +94,12 @@ const BcLegalPage conditionsPage = BcLegalPage(
       'Pour une question ou un problème, écris à bluechat.app@gmail.com. '
           'Nous répondons dans les meilleurs délais, sans promesse de délai fixe.',
     ),
+    BcLegalSection(
+      '10. La veille',
+      'La veille est un service qui tourne en arrière-plan pour garder le Bluetooth actif. '
+          'Android impose une notification permanente pour ce service. '
+          'Tu peux arrêter la veille à tout moment dans les réglages.',
+    ),
   ],
 );
 
@@ -129,6 +135,11 @@ const BcLegalPage privacyPage = BcLegalPage(
       'Tes droits',
       'Tu peux voir, modifier et effacer tes données depuis les réglages. '
           'Aucune demande à nous faire : tout est sur ton téléphone.',
+    ),
+    BcLegalSection(
+      'La veille',
+      'La veille ne collecte rien et n\'envoie rien. Elle garde seulement le Bluetooth actif '
+          'pour recevoir les messages déjà chiffrés. La position Bluetooth ne sort pas du téléphone.',
     ),
     BcLegalSection(
       'Enfants',

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/legal.dart';
+import '../data/veille.dart';
 import '../state/app_state.dart';
 import '../theme/bc_theme.dart';
 import '../theme/bc_widgets.dart';
@@ -30,7 +31,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   bool _age = false;
   bool _saving = false;
 
-  static const int _pageCount = 5;
+  static const int _pageCount = 6;
 
   @override
   void initState() {
@@ -67,6 +68,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     if (!_canStart) return;
     setState(() => _saving = true);
     try {
+      await widget.state.veille.setLevel(widget.state.veille.level);
       await widget.state.acceptTerms();
       if (!mounted) return;
       setState(() => _saving = false);
@@ -123,6 +125,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           'Bluechat relie deux téléphones proches par Bluetooth. '
                           'Aucun réseau mobile, aucun wifi.',
                       art: _ArtKind.relay,
+                      image: 'assets/entree/message-qui-voyage.jpg',
                     ),
                     const _SlideView(
                       title: 'Aucun compte, aucun serveur.',
@@ -144,6 +147,22 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           'Un code court identifie les téléphones entre eux. '
                           'S\'il est identique des deux côtés, c\'est bien ton contact.',
                       art: _ArtKind.code,
+                    ),
+                    _VeilleView(
+                      level: widget.state.veille.level,
+                      notifications: widget.state.veille.notifications,
+                      onLevel: (VeilleLevel value) async {
+                        await widget.state.veille.setLevel(value);
+                        if (value != VeilleLevel.off &&
+                            !widget.state.veille.notifications) {
+                          await widget.state.veille.askNotifications();
+                        }
+                        if (mounted) setState(() {});
+                      },
+                      onAllowNotifications: () async {
+                        await widget.state.veille.askNotifications();
+                        if (mounted) setState(() {});
+                      },
                     ),
                     _ConsentView(
                       terms: _terms,
@@ -218,11 +237,13 @@ class _SlideView extends StatelessWidget {
     required this.title,
     required this.body,
     required this.art,
+    this.image,
   });
 
   final String title;
   final String body;
   final _ArtKind art;
+  final String? image;
 
   @override
   Widget build(BuildContext context) {
@@ -237,13 +258,19 @@ class _SlideView extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               SizedBox(
-                height: artHeight.clamp(140.0, 260.0),
-                child: CustomPaint(
-                  painter: _IllustrationPainter(kind: art),
-                  size: Size.infinite,
-                ),
+                height: artHeight.clamp(150.0, 300.0),
+                width: double.infinity,
+                child: image == null
+                    ? CustomPaint(
+                        painter: _IllustrationPainter(kind: art),
+                        size: Size.infinite,
+                      )
+                    : ClipRRect(
+                        borderRadius: BorderRadius.circular(14),
+                        child: Image.asset(image!, fit: BoxFit.contain),
+                      ),
               ),
-              const SizedBox(height: 22),
+              const SizedBox(height: 18),
               BcTitle(title, size: 30),
               const SizedBox(height: 12),
               Text(
@@ -254,6 +281,148 @@ class _SlideView extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+class _VeilleView extends StatelessWidget {
+  const _VeilleView({
+    required this.level,
+    required this.notifications,
+    required this.onLevel,
+    required this.onAllowNotifications,
+  });
+
+  final VeilleLevel level;
+  final bool notifications;
+  final ValueChanged<VeilleLevel> onLevel;
+  final VoidCallback onAllowNotifications;
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(22, 6, 22, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          SizedBox(
+            height: 150,
+            width: double.infinity,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: Image.asset(
+                'assets/entree/veille-discrete.jpg',
+                fit: BoxFit.contain,
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          const BcTitle('Bluechat veille, discrètement.', size: 26),
+          const SizedBox(height: 8),
+          Text(
+            'Tes messages arrivent même quand l\'app est fermée, tant que le Bluetooth est allumé. '
+            'Rien ne sort du téléphone.',
+            style: TextStyle(fontSize: 13.5, color: Bc.muted, height: 1.5),
+          ),
+          const SizedBox(height: 10),
+          for (final VeilleLevel option in VeilleLevel.values)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: _OnboardingLevel(
+                level: option,
+                selected: level == option,
+                onTap: () => onLevel(option),
+              ),
+            ),
+          Text(
+            'Android impose une notification permanente. Elle reste discrète : '
+            'aucun son, priorité basse, et deux boutons : Arrêter et Régler.',
+            style: TextStyle(fontSize: 11.5, color: Bc.muted, height: 1.45),
+          ),
+          if (!notifications) ...<Widget>[
+            const SizedBox(height: 8),
+            BcGhost(
+              label: 'Autoriser les notifications',
+              icon: BcIconName.bell,
+              expand: true,
+              onPressed: onAllowNotifications,
+            ),
+          ],
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 110,
+            width: double.infinity,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: Image.asset(
+                'assets/entree/batterie-protegee.jpg',
+                fit: BoxFit.contain,
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Sous 15 %, la veille s\'arrête seule et reprend dès que tu branches le téléphone. '
+            'Sur un Tecno ou un Infinix, ajoute Bluechat aux applications protégées pour que le système ne la coupe pas.',
+            style: TextStyle(fontSize: 11.5, color: Bc.muted, height: 1.45),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _OnboardingLevel extends StatelessWidget {
+  const _OnboardingLevel({
+    required this.level,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final VeilleLevel level;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? Bc.blue.withValues(alpha: 0.1) : Bc.surface,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: selected ? Bc.blue : Bc.line),
+        ),
+        child: Row(
+          children: <Widget>[
+            BcIcon(
+              name: selected ? BcIconName.radioOn : BcIconName.radioOff,
+              size: 20,
+              color: selected ? Bc.blueSoft : Bc.muted,
+              filled: selected,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                level.label,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
+            ),
+            Text(
+              level.cost,
+              style: TextStyle(
+                fontSize: 11,
+                color: selected ? Bc.blueSoft : Bc.muted,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

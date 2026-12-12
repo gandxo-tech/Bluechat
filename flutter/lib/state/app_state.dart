@@ -12,6 +12,7 @@ import '../data/local_store.dart';
 import '../data/models.dart';
 import '../nearby/mesh.dart';
 import '../nearby/nearby_transport.dart';
+import 'veille_controller.dart';
 
 class _IncomingTransfer {
   _IncomingTransfer({
@@ -48,7 +49,13 @@ class _IncomingTransfer {
 /// session est dérivée en local (ECDH + HKDF) et reste sur l'appareil : aucun
 /// mot de passe, aucune clé qui circule en clair.
 class AppState extends ChangeNotifier {
-  AppState(this.store, {NearbyTransport? transport}) {
+  AppState(
+    this.store, {
+    NearbyTransport? transport,
+    VeilleController? veilleController,
+  }) {
+    veille = veilleController ?? VeilleController();
+    veille.addListener(notifyListeners);
     mesh = MeshController(transport ?? AndroidNearbyTransport())..attach(this);
     mesh.addListener(_onMesh);
   }
@@ -57,6 +64,7 @@ class AppState extends ChangeNotifier {
 
   final LocalStore store;
   late final MeshController mesh;
+  late final VeilleController veille;
 
   Profile? profile;
   BcVisibility visibility = BcVisibility.visible;
@@ -404,7 +412,36 @@ class AppState extends ChangeNotifier {
 
   Future<void> startNearby() async {
     await _ensureIdentity();
+    await veille.configure(name: displayName, hello: await _helloJson());
     await mesh.start();
+  }
+
+  Future<String> _helloJson() async {
+    await _ensureIdentity();
+    return jsonEncode(<String, dynamic>{
+      'v': 1,
+      'k': 'hello',
+      'name': displayName,
+      'pub': base64Encode(_publicKey!),
+      'bio': profile?.bio ?? '',
+      'reply': false,
+    });
+  }
+
+  /// Messages reçus par la veille pendant que l'app était fermée.
+  Future<int> drainVeille() async {
+    final List<Map<String, String>> rows = await veille.drain();
+    for (final Map<String, String> row in rows) {
+      final String data = row['data'] ?? '';
+      if (data.isEmpty) continue;
+      try {
+        await onTransportPayload(row['id'] ?? 'veille', base64Decode(data));
+      } on Object {
+        // Un bloc illisible ne doit pas bloquer les suivants.
+      }
+    }
+    if (rows.isNotEmpty) notifyListeners();
+    return rows.length;
   }
 
   Future<void> stopNearby() => mesh.stop();

@@ -69,7 +69,7 @@ jobs:
         working-directory: flutter
         run: |
           set +e
-          flutter build apk --release --build-name=1.0.0 --build-number=${GITHUB_RUN_NUMBER} 2>&1 | tee /tmp/bluechat-build.log
+          flutter build apk --release --split-per-abi --build-name=1.0.0 --build-number=${GITHUB_RUN_NUMBER} 2>&1 | tee /tmp/bluechat-build.log
           code=${PIPESTATUS[0]}
           if [ "$code" -ne 0 ]; then
             grep -i -m 15 -E "what went wrong|error:|caused by|licen|sdk|ndk|cmake|exception" /tmp/bluechat-build.log | while IFS= read -r line; do echo "::error::$line"; done
@@ -77,17 +77,23 @@ jobs:
             exit "$code"
           fi
 
-      - name: Préparer le fichier
+      - name: Préparer les fichiers
         run: |
+          set -e
           mkdir -p dist
-          cp flutter/build/app/outputs/flutter-apk/app-release.apk dist/bluechat.apk
-          ls -lh dist/bluechat.apk
+          OUT=flutter/build/app/outputs/flutter-apk
+          # Le lien existant reste l'APK arm64-v8a, renommé bluechat.apk.
+          cp "$OUT/app-arm64-v8a-release.apk" dist/bluechat.apk
+          cp "$OUT/app-armeabi-v7a-release.apk" dist/bluechat-armeabi-v7a.apk
+          cp "$OUT/app-x86_64-release.apk" dist/bluechat-x86_64.apk
+          ls -lh dist/*.apk
+          echo "Poids arm64 en octets : $(stat -c %s dist/bluechat.apk)"
 
-      - name: Garder l'APK en artefact
+      - name: Garder les APK en artefact
         uses: actions/upload-artifact@v4
         with:
           name: bluechat-apk
-          path: dist/bluechat.apk
+          path: dist/*.apk
           if-no-files-found: error
 
       - name: Publier dans la release
@@ -98,7 +104,11 @@ jobs:
           body: |
             APK release construit automatiquement depuis le commit ${{ github.sha }}.
 
-            Installation : transfère `bluechat.apk` sur le téléphone, puis
+            `bluechat.apk` est la version arm64-v8a (téléphones récents).
+            `bluechat-armeabi-v7a.apk` sert aux téléphones 32 bits et
+            `bluechat-x86_64.apk` aux émulateurs.
+
+            Installation : transfère l'APK qui correspond au téléphone, puis
             `adb install -r bluechat.apk`.
           files: dist/bluechat.apk
           make_latest: true

@@ -19,6 +19,7 @@ class RoomScreen extends StatefulWidget {
 
 class _RoomScreenState extends State<RoomScreen> {
   final TextEditingController _field = TextEditingController();
+  final FocusNode _composerFocus = FocusNode();
   final ScrollController _scroll = ScrollController();
   ChatMessage? _replyingTo;
   bool _markingRead = false;
@@ -43,6 +44,7 @@ class _RoomScreenState extends State<RoomScreen> {
   void dispose() {
     _state.removeListener(_onState);
     _field.dispose();
+    _composerFocus.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -172,12 +174,36 @@ class _RoomScreenState extends State<RoomScreen> {
               ),
               Expanded(
                 child: messages.isEmpty
-                    ? Padding(
-                        padding: EdgeInsets.all(28),
-                        child: Text(
-                          'Aucun message dans ce salon. Ce que tu écris ici part à tous les membres connectés.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 12.5, color: Bc.muted, height: 1.6),
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(28),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: <Widget>[
+                              BcIcon(
+                                name: BcIconName.users,
+                                size: 24,
+                                color: Bc.muted,
+                              ),
+                              const SizedBox(height: 10),
+                              Text(
+                                'Aucun message dans ce salon. Ce que tu écris ici part à tous les membres connectés.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  color: Bc.muted,
+                                  height: 1.6,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              BcGhost(
+                                label: 'Écrire le premier message',
+                                icon: BcIconName.send,
+                                onPressed: () =>
+                                    _composerFocus.requestFocus(),
+                              ),
+                            ],
+                          ),
                         ),
                       )
                     : ListView.builder(
@@ -244,6 +270,7 @@ class _RoomScreenState extends State<RoomScreen> {
                       Expanded(
                         child: TextField(
                           controller: _field,
+                          focusNode: _composerFocus,
                           minLines: 1,
                           maxLines: 4,
                           onSubmitted: (_) => _send(),

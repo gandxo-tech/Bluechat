@@ -238,6 +238,7 @@ class MessageBubble extends StatelessWidget {
                           ? Bc.blueSoft
                           : quiet,
                       stroke: 1.7,
+                      filled: message.state == MessageState.read,
                     ),
                     const SizedBox(width: 4),
                     Flexible(

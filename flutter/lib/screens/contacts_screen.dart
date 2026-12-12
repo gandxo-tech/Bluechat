@@ -351,12 +351,32 @@ class _ContactsScreenState extends State<ContactsScreen> {
                     const BcSectionTitle('À portée'),
                     const SizedBox(height: 10),
                     if (atRange.isEmpty)
-                      Text(
-                        'Aucun appareil pour l\'instant. Laisse les deux téléphones ouverts et proches.',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Bc.muted,
-                          height: 1.5,
+                      BcCard(
+                        child: Column(
+                          children: <Widget>[
+                            BcIcon(
+                              name: BcIconName.bluetooth,
+                              size: 20,
+                              color: Bc.muted,
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Aucun appareil pour l\'instant. Laisse les deux téléphones ouverts et proches.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Bc.muted,
+                                height: 1.5,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            BcGhost(
+                              label: 'Relancer la recherche',
+                              icon: BcIconName.refresh,
+                              expand: true,
+                              onPressed: () => _mesh.refresh(),
+                            ),
+                          ],
                         ),
                       )
                     else
@@ -366,7 +386,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
                           child: BcCard(
                             child: Row(
                               children: <Widget>[
-                                const BcIcon(
+                                BcIcon(
                                   name: BcIconName.bluetooth,
                                   size: 18,
                                 ),
@@ -447,12 +467,32 @@ class _ContactsScreenState extends State<ContactsScreen> {
                     BcSectionTitle('Contacts enregistrés (${known.length})'),
                     const SizedBox(height: 10),
                     if (known.isEmpty)
-                      Text(
-                        'Aucun contact enregistré. Appaire un appareil pour échanger les clés.',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Bc.muted,
-                          height: 1.5,
+                      BcCard(
+                        child: Column(
+                          children: <Widget>[
+                            BcIcon(
+                              name: BcIconName.userX,
+                              size: 20,
+                              color: Bc.muted,
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Aucun contact enregistré. Appaire un appareil pour échanger les clés.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Bc.muted,
+                                height: 1.5,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            BcGhost(
+                              label: 'Chercher un appareil',
+                              icon: BcIconName.search,
+                              expand: true,
+                              onPressed: () => _mesh.refresh(),
+                            ),
+                          ],
                         ),
                       )
                     else

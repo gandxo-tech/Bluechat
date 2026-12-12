@@ -478,13 +478,36 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     const SizedBox(height: 10),
                     BcCard(
                       child: _state.blockedContacts.isEmpty
-                          ? Text(
-                              'Aucun contact bloqué. Un contact bloqué ne peut plus t\'écrire.',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: Bc.muted,
-                                height: 1.5,
-                              ),
+                          ? Column(
+                              children: <Widget>[
+                                BcIcon(
+                                  name: BcIconName.userX,
+                                  size: 20,
+                                  color: Bc.muted,
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  'Aucun contact bloqué. Un contact bloqué ne peut plus t\'écrire.',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: Bc.muted,
+                                    height: 1.5,
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                BcGhost(
+                                  label: 'Voir les contacts',
+                                  icon: BcIconName.users,
+                                  expand: true,
+                                  onPressed: () => Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      builder: (BuildContext context) =>
+                                          ContactsScreen(state: _state),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             )
                           : Column(
                               children: <Widget>[
@@ -869,8 +892,9 @@ class _ChoiceRow extends StatelessWidget {
           children: <Widget>[
             BcIcon(
               name: icon,
-              size: 19,
+              size: 20,
               color: selected ? Bc.blueSoft : Bc.muted,
+              filled: selected,
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -976,6 +1000,7 @@ class _VisibilityRow extends StatelessWidget {
                 name: _icon,
                 size: 20,
                 color: selected ? Bc.blueSoft : Bc.muted,
+                filled: selected,
               ),
               const SizedBox(width: 12),
               Expanded(

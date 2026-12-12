@@ -18,6 +18,7 @@ class RoomsScreen extends StatefulWidget {
 
 class _RoomsScreenState extends State<RoomsScreen> {
   final TextEditingController _name = TextEditingController();
+  final FocusNode _nameFocus = FocusNode();
   final Set<String> _invited = <String>{};
 
   AppState get _state => widget.state;
@@ -34,6 +35,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
     _state.removeListener(_onState);
     _state.mesh.removeListener(_onState);
     _name.dispose();
+    _nameFocus.dispose();
     super.dispose();
   }
 
@@ -135,9 +137,32 @@ class _RoomsScreenState extends State<RoomsScreen> {
                     const SizedBox(height: 10),
                     if (active.isEmpty)
                       BcCard(
-                        child: Text(
-                          'Aucun salon. Crée le premier et invite un contact à portée.',
-                          style: TextStyle(fontSize: 12.5, color: Bc.muted, height: 1.5),
+                        child: Column(
+                          children: <Widget>[
+                            BcIcon(
+                              name: BcIconName.users,
+                              size: 20,
+                              color: Bc.muted,
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Aucun salon. Crée le premier et invite un contact à portée.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: Bc.muted,
+                                height: 1.5,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            BcGhost(
+                              label: 'Créer un salon',
+                              icon: BcIconName.plus,
+                              expand: true,
+                              onPressed: () =>
+                                  _nameFocus.requestFocus(),
+                            ),
+                          ],
                         ),
                       )
                     else
@@ -163,6 +188,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
                         children: <Widget>[
                           TextField(
                             controller: _name,
+                            focusNode: _nameFocus,
                             maxLength: 28,
                             onChanged: (_) => setState(() {}),
                             style: const TextStyle(fontSize: 15),

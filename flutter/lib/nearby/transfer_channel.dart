@@ -37,7 +37,7 @@ class TransferSession extends ChangeNotifier {
   final bool receiving;
   final String code;
   final String displayName;
-  final Map<String, dynamic> Function(TransferScope scope) buildBundle;
+  final Future<Map<String, dynamic>> Function(TransferScope scope) buildBundle;
   final Future<void> Function(Map<String, dynamic> bundle) applyBundle;
   final Future<void> Function()? onDone;
 
@@ -80,8 +80,12 @@ class TransferSession extends ChangeNotifier {
 
   Future<void> selectScope(TransferScope value) async {
     scope = value;
-    _bundle = buildBundle(value);
-    _conversations = splitConversations(_bundle!);
+    _bundle = await buildBundle(value);
+    _conversations = splitConversations(
+      _bundle!,
+      media: (_bundle!['media'] as Map<String, dynamic>?) ??
+          <String, dynamic>{},
+    );
     total = _conversations.length;
     notifyListeners();
   }
@@ -255,8 +259,12 @@ class TransferSession extends ChangeNotifier {
   /// Envoie le paquet, une discussion à la fois, avec reprise.
   Future<void> _resume() async {
     if (receiving || _cipher == null || _pumping) return;
-    _bundle ??= buildBundle(scope);
-    _conversations = splitConversations(_bundle!);
+    _bundle ??= await buildBundle(scope);
+    _conversations = splitConversations(
+      _bundle!,
+      media: (_bundle!['media'] as Map<String, dynamic>?) ??
+          <String, dynamic>{},
+    );
     _plan ??= TransferPlan(_conversations);
     total = _plan!.total;
     _pumping = true;

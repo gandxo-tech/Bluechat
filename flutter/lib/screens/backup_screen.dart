@@ -63,7 +63,7 @@ class _BackupScreenState extends State<BackupScreen> {
     try {
       final DateTime now = DateTime.now();
       final Uint8List bytes = await BcBackupFile.encrypt(
-        widget.state.buildBundle(includeIdentity: true),
+        await widget.state.buildBundle(includeIdentity: true),
         password,
       );
       final String name = BcBackupFile.fileName(now);

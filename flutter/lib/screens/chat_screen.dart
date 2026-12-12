@@ -15,7 +15,10 @@ import '../theme/bc_theme.dart';
 import '../theme/bc_widgets.dart';
 import '../widgets/bc_avatar.dart';
 import '../widgets/emoji_picker.dart';
+import '../data/stickers.dart';
 import '../widgets/message_bubble.dart';
+import '../widgets/sticker_keyboard.dart';
+import 'sticker_pack_screens.dart';
 import '../widgets/send_sheets.dart';
 
 class ChatScreen extends StatefulWidget {
@@ -44,6 +47,7 @@ class _ChatScreenState extends State<ChatScreen> {
   final Set<String> _selected = <String>{};
   bool _markingRead = false;
   bool _emojiOpen = false;
+  bool _stickerOpen = false;
 
   AppState get _state => widget.state;
   String get _contactId => widget.contactId;
@@ -163,7 +167,55 @@ class _ChatScreenState extends State<ChatScreen> {
 
   void _toggleEmoji() {
     FocusScope.of(context).unfocus();
-    setState(() => _emojiOpen = !_emojiOpen);
+    setState(() {
+      _emojiOpen = !_emojiOpen;
+      _stickerOpen = false;
+    });
+  }
+
+  void _toggleStickers() {
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _stickerOpen = !_stickerOpen;
+      _emojiOpen = false;
+    });
+  }
+
+  Future<void> _sendStickerItem(StickerItem item) async {
+    setState(() => _stickerOpen = false);
+    await _state.sendSticker(item, contactId: _contactId);
+    if (!mounted) return;
+    setState(() {});
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+    if (!mounted || !_scroll.hasClients) return;
+    _scroll.animateTo(
+      _scroll.position.maxScrollExtent,
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOut,
+    );
+  }
+
+  Future<void> _installPack(ChatMessage message) async {
+    final String? path = message.filePath;
+    if (path == null) return;
+    try {
+      final StickerPack pack = await _state.stickers.importPack(
+        await File(path).readAsBytes(),
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(content: Text('Paquet « ${pack.name} » installé.')),
+        );
+    } on Object {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          const SnackBar(content: Text('Ce paquet ne peut pas être installé.')),
+        );
+    }
   }
 
   void _insertEmoji(String char) {
@@ -175,14 +227,10 @@ class _ChatScreenState extends State<ChatScreen> {
   Future<void> _sendSticker(String first, String second) async {
     try {
       final String path = await renderEmojiSticker(_state, first, second);
-      final int size = await File(path).length();
-      await _state.sendAttachment(
-        path: path,
-        name: 'autocollant.png',
-        size: size,
-        kind: MessageKind.photo,
-        contactId: _contactId,
+      final StickerItem item = await _state.stickers.addMix(
+        await File(path).readAsBytes(),
       );
+      await _state.sendSticker(item, contactId: _contactId);
       if (!mounted) return;
       setState(() {});
       await Future<void>.delayed(const Duration(milliseconds: 80));
@@ -827,11 +875,18 @@ class _ChatScreenState extends State<ChatScreen> {
                   focusNode: _focus,
                   canSend: _field.text.trim().isNotEmpty,
                   emojiOpen: _emojiOpen,
+                  stickerOpen: _stickerOpen,
                   onSend: _send,
                   onAttach: _attachmentMenu,
                   onEmoji: _toggleEmoji,
+                  onStickers: _toggleStickers,
                   onTyping: () {
-                    if (_emojiOpen) setState(() => _emojiOpen = false);
+                    if (_emojiOpen || _stickerOpen) {
+                      setState(() {
+                        _emojiOpen = false;
+                        _stickerOpen = false;
+                      });
+                    }
                   },
                 ),
                 if (_emojiOpen)
@@ -840,6 +895,21 @@ class _ChatScreenState extends State<ChatScreen> {
                     onSticker: _sendSticker,
                     onClose: () => setState(() => _emojiOpen = false),
                     recents: _state.recentEmojis,
+                  ),
+                if (_stickerOpen)
+                  StickerKeyboard(
+                    store: _state.stickers,
+                    onPick: _sendStickerItem,
+                    onClose: () => setState(() => _stickerOpen = false),
+                    onCreatePack: () async {
+                      await Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (BuildContext context) =>
+                              StickerPackGalleryScreen(state: _state),
+                        ),
+                      );
+                      if (mounted) setState(() {});
+                    },
                   ),
               ],
             ),
@@ -911,6 +981,9 @@ class _ChatScreenState extends State<ChatScreen> {
               ..showSnackBar(const SnackBar(content: Text('Texte copié.')));
           },
           onPin: () => _state.togglePinMessage(message.id),
+          onInstallPack: message.fileName?.endsWith('.bluechatstickers') == true
+              ? () => _installPack(message)
+              : null,
           onOpenQuoted: message.replyToId == null
               ? null
               : () {
@@ -1100,9 +1173,11 @@ class _Composer extends StatelessWidget {
     required this.focusNode,
     required this.canSend,
     required this.emojiOpen,
+    required this.stickerOpen,
     required this.onSend,
     required this.onAttach,
     required this.onEmoji,
+    required this.onStickers,
     required this.onTyping,
   });
 
@@ -1110,9 +1185,11 @@ class _Composer extends StatelessWidget {
   final FocusNode focusNode;
   final bool canSend;
   final bool emojiOpen;
+  final bool stickerOpen;
   final VoidCallback onSend;
   final VoidCallback onAttach;
   final VoidCallback onEmoji;
+  final VoidCallback onStickers;
   final VoidCallback onTyping;
 
   @override
@@ -1120,7 +1197,12 @@ class _Composer extends StatelessWidget {
     final double bottom = MediaQuery.of(context).viewInsets.bottom;
     final bool dark = Bc.isDark;
     return Container(
-      padding: EdgeInsets.fromLTRB(6, 8, 8, bottom > 0 || emojiOpen ? 8 : 12),
+      padding: EdgeInsets.fromLTRB(
+        6,
+        8,
+        8,
+        bottom > 0 || emojiOpen || stickerOpen ? 8 : 12,
+      ),
       decoration: BoxDecoration(
         color: Bc.bg,
         border: Border(top: BorderSide(color: Bc.line)),
@@ -1166,6 +1248,16 @@ class _Composer extends StatelessWidget {
                     borderSide: BorderSide(color: Bc.blue),
                   ),
                 ),
+              ),
+            ),
+            IconButton(
+              onPressed: onStickers,
+              tooltip: stickerOpen
+                  ? 'Fermer les autocollants'
+                  : 'Ouvrir les autocollants',
+              icon: BcIcon(
+                name: BcIconName.mix,
+                color: stickerOpen ? Bc.blueSoft : Bc.muted,
               ),
             ),
             IconButton(

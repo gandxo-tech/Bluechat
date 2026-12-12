@@ -15,6 +15,7 @@ import 'diagnostics_screen.dart';
 import 'backup_screen.dart';
 import 'legal_screen.dart';
 import 'lock_screen.dart';
+import 'stickers_settings_screen.dart';
 import 'transfer_screen.dart';
 import 'veille_help_screen.dart';
 
@@ -877,6 +878,38 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 ),
                               ],
                             ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    const BcSectionTitle('Autocollants'),
+                    const SizedBox(height: 10),
+                    BcCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            'Les paquets s\'ouvrent dans le clavier, à côté des '
+                            'émojis. Tu peux en créer un avec tes photos et le '
+                            'partager par Bluetooth.',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: Bc.muted,
+                              height: 1.5,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          BcGhost(
+                            label: 'Gérer les paquets',
+                            icon: BcIconName.mix,
+                            expand: true,
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (BuildContext context) =>
+                                    StickersSettingsScreen(state: _state),
+                              ),
+                            ),
                           ),
                         ],
                       ),

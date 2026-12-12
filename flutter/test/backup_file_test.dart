@@ -42,7 +42,7 @@ void main() {
     final AppState state = AppState(MemoryStore()..snapshot = _snapshot());
     await state.load();
     final Uint8List bytes = await BcBackupFile.encrypt(
-      state.buildBundle(includeIdentity: true),
+      await state.buildBundle(includeIdentity: true),
       'mot-de-passe-solide-42',
     );
 
@@ -86,7 +86,7 @@ void main() {
     final AppState state = AppState(MemoryStore()..snapshot = _snapshot());
     await state.load();
     final Uint8List bytes = await BcBackupFile.encrypt(
-      state.buildBundle(includeIdentity: true),
+      await state.buildBundle(includeIdentity: true),
       'test1234',
     );
     final Uint8List cut = bytes.sublist(0, bytes.length ~/ 2);
@@ -111,7 +111,7 @@ void main() {
     final AppState state = AppState(store);
     await state.load();
     final Uint8List bytes = await BcBackupFile.encrypt(
-      state.buildBundle(includeIdentity: true),
+      await state.buildBundle(includeIdentity: true),
       'test1234',
     );
     final int writes = store.writes.length;

@@ -188,6 +188,7 @@ enum MessageKind {
   photo,
   file,
   audio,
+  sticker,
   system;
 
   static MessageKind fromId(String? value) {

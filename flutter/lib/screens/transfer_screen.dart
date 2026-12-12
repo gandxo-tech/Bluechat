@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../data/bundle.dart';
 import '../data/format.dart';
 import '../data/transfer.dart';
 import '../nearby/transfer_channel.dart';
@@ -38,15 +37,20 @@ class _TransferScreenState extends State<TransferScreen> {
   @override
   void initState() {
     super.initState();
-    final Map<String, dynamic> all = widget.state.buildBundle();
-    final Map<String, dynamic> discussions = widget.state.buildBundle(
-      everything: false,
-    );
-    _allSize = bundleSize(all);
-    _discussionsSize = bundleSize(discussions);
+    _weigh();
     if (widget.receiving) {
       _receiveCode = TransferCode.generate();
     }
+  }
+
+  Future<void> _weigh() async {
+    final int all = await widget.state.bundleWeight();
+    final int text = await widget.state.bundleWeight(withMedia: false);
+    if (!mounted) return;
+    setState(() {
+      _allSize = all;
+      _discussionsSize = text;
+    });
   }
 
   @override
@@ -87,8 +91,10 @@ class _TransferScreenState extends State<TransferScreen> {
       receiving: true,
       code: _receiveCode,
       displayName: widget.state.displayName,
-      buildBundle: (TransferScope scope) =>
-          widget.state.buildBundle(everything: scope == TransferScope.all),
+      buildBundle: (TransferScope scope) => widget.state.buildBundle(
+        everything: scope == TransferScope.all,
+        withMedia: scope == TransferScope.all,
+      ),
       applyBundle: (Map<String, dynamic> bundle) =>
           widget.state.applyBundle(bundle, replace: false),
     );
@@ -121,8 +127,10 @@ class _TransferScreenState extends State<TransferScreen> {
       receiving: false,
       code: code,
       displayName: widget.state.displayName,
-      buildBundle: (TransferScope scope) =>
-          widget.state.buildBundle(everything: scope == TransferScope.all),
+      buildBundle: (TransferScope scope) => widget.state.buildBundle(
+        everything: scope == TransferScope.all,
+        withMedia: scope == TransferScope.all,
+      ),
       applyBundle: (Map<String, dynamic> bundle) =>
           widget.state.applyBundle(bundle, replace: false),
     );

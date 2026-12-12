@@ -6,8 +6,11 @@ import 'dart:math';
 import 'package:crypto/crypto.dart' as hashing;
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
+import '../data/bundle.dart';
 import '../data/format.dart';
+import '../data/stickers.dart';
 import '../data/local_store.dart';
 import '../data/models.dart';
 import '../nearby/mesh.dart';
@@ -65,6 +68,7 @@ class AppState extends ChangeNotifier {
   final LocalStore store;
   late final MeshController mesh;
   late final VeilleController veille;
+  final StickerStore stickers = StickerStore();
 
   Profile? profile;
   BcVisibility visibility = BcVisibility.visible;
@@ -188,6 +192,7 @@ class AppState extends ChangeNotifier {
       }
     }
     await refreshBackups();
+    await stickers.load();
     notifyListeners();
   }
 
@@ -1708,30 +1713,61 @@ class AppState extends ChangeNotifier {
   ///
   /// `includeIdentity` n'est vrai que pour une sauvegarde : un transfert vers
   /// un autre téléphone garde l'identité de chaque appareil.
-  Map<String, dynamic> buildBundle({
+  Future<Map<String, dynamic>> buildBundle({
     bool everything = true,
     bool includeIdentity = false,
-  }) => <String, dynamic>{
-    'kind': 'bluechat-bundle',
-    'v': 1,
-    'createdAt': DateTime.now().millisecondsSinceEpoch,
-    if (everything) 'profile': profile?.toJson(),
-    if (everything) 'visibility': visibility.id,
-    'contacts': contacts.values
-        .map((NearbyContact item) => item.toJson())
-        .toList(),
-    'rooms': rooms.map((Room item) => item.toJson()).toList(),
-    'messages': messages.map((ChatMessage item) => item.toJson()).toList(),
-    'prefs': prefs.map(
-      (String key, ChatPrefs value) =>
-          MapEntry<String, dynamic>(key, value.toJson()),
-    ),
-    if (includeIdentity && _identity != null)
-      'identity': <String, dynamic>{
-        'seed': base64Encode(_identitySeed!),
-        'pub': base64Encode(_publicKey!),
-      },
-  };
+    bool withMedia = true,
+  }) async {
+    final List<ChatMessage> kept = withMedia
+        ? messages
+        : messages
+              .where(
+                (ChatMessage item) =>
+                    item.kind == MessageKind.text ||
+                    item.kind == MessageKind.system,
+              )
+              .toList();
+    final Map<String, String> media = <String, String>{};
+    if (withMedia) {
+      for (final ChatMessage item in kept) {
+        final String? path = item.filePath;
+        if (path == null || item.kind == MessageKind.text) continue;
+        final File file = File(path);
+        if (!await file.exists()) continue;
+        try {
+          media[item.id] = base64Encode(await file.readAsBytes());
+        } on Object {
+          // Une pièce jointe illisible ne bloque pas le reste.
+        }
+      }
+    }
+    return <String, dynamic>{
+      'kind': 'bluechat-bundle',
+      'v': 1,
+      'createdAt': DateTime.now().millisecondsSinceEpoch,
+      if (everything) 'profile': profile?.toJson(),
+      if (everything) 'visibility': visibility.id,
+      'contacts': contacts.values
+          .map((NearbyContact item) => item.toJson())
+          .toList(),
+      'rooms': rooms.map((Room item) => item.toJson()).toList(),
+      'messages': kept.map((ChatMessage item) => item.toJson()).toList(),
+      'media': media,
+      'prefs': prefs.map(
+        (String key, ChatPrefs value) =>
+            MapEntry<String, dynamic>(key, value.toJson()),
+      ),
+      if (includeIdentity && _identity != null)
+        'identity': <String, dynamic>{
+          'seed': base64Encode(_identitySeed!),
+          'pub': base64Encode(_publicKey!),
+        },
+    };
+  }
+
+  /// Poids estimé d'un paquet, pièces jointes comprises.
+  Future<int> bundleWeight({bool withMedia = true}) async =>
+      bundleSize(await buildBundle(withMedia: withMedia));
 
   /// Applique un paquet reçu. Rien n'est remplacé sans `replace: true`.
   Future<void> applyBundle(
@@ -1749,13 +1785,38 @@ class AppState extends ChangeNotifier {
         ((bundle['rooms'] as List<dynamic>?) ?? <dynamic>[])
             .map((dynamic row) => Room.fromJson(row as Map<String, dynamic>))
             .toList();
-    final List<ChatMessage> incomingMessages =
+    List<ChatMessage> incomingMessages =
         ((bundle['messages'] as List<dynamic>?) ?? <dynamic>[])
             .map(
               (dynamic row) =>
                   ChatMessage.fromJson(row as Map<String, dynamic>),
             )
             .toList();
+    // Les pièces jointes arrivent dans le paquet, jamais en clair sur le disque
+    // avant la fin du transfert. On les écrit seulement maintenant.
+    final Map<String, dynamic> media =
+        (bundle['media'] as Map<String, dynamic>?) ?? <String, dynamic>{};
+    if (media.isNotEmpty) {
+      final List<ChatMessage> restored = <ChatMessage>[];
+      for (final ChatMessage item in incomingMessages) {
+        final String? encoded = media[item.id] as String?;
+        if (encoded == null) {
+          restored.add(item);
+          continue;
+        }
+        try {
+          final String path = await _storeIncomingMedia(
+            item.id,
+            base64Decode(encoded),
+            item.fileName ?? 'fichier',
+          );
+          restored.add(item.copyWith(filePath: path));
+        } on Object {
+          restored.add(item);
+        }
+      }
+      incomingMessages = restored;
+    }
     final Map<String, ChatPrefs> incomingPrefs =
         ((bundle['prefs'] as Map<String, dynamic>?) ?? <String, dynamic>{})
             .map(
@@ -1817,6 +1878,55 @@ class AppState extends ChangeNotifier {
     }
     await _persist();
     notifyListeners();
+  }
+
+  Future<String> _storeIncomingMedia(
+    String id,
+    Uint8List bytes,
+    String name,
+  ) async {
+    final String dir = await store.attachmentsDir();
+    final int dot = name.lastIndexOf('.');
+    String ext = dot > 0 && dot < name.length - 1
+        ? name.substring(dot + 1).toLowerCase().replaceAll(
+            RegExp(r'[^a-z0-9]'),
+            '',
+          )
+        : 'bin';
+    if (ext.isEmpty || ext.length > 5) ext = 'bin';
+    final File file = File(
+      '$dir/${DateTime.now().microsecondsSinceEpoch}-${id.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '')}.$ext',
+    );
+    await file.writeAsBytes(bytes, flush: true);
+    return file.path;
+  }
+
+  /// Envoie un autocollant comme pièce jointe, sans bulle chez le destinataire.
+  Future<void> sendSticker(
+    StickerItem item, {
+    String? contactId,
+    String? roomId,
+  }) async {
+    String path = item.path;
+    if (item.asset) {
+      final ByteData data = await rootBundle.load(item.path);
+      final String dir = await store.attachmentsDir();
+      final File file = File(
+        '$dir/autocollant-${DateTime.now().microsecondsSinceEpoch}.webp',
+      );
+      await file.writeAsBytes(data.buffer.asUint8List(), flush: true);
+      path = file.path;
+    }
+    final int size = await File(path).length();
+    await sendAttachment(
+      path: path,
+      name: 'autocollant.webp',
+      size: size,
+      kind: MessageKind.sticker,
+      contactId: contactId,
+      roomId: roomId,
+    );
+    await stickers.touchRecent(item);
   }
 
   /// Le transfert prend le pont Bluetooth : la veille et le maillage s'arrêtent.

@@ -25,6 +25,7 @@ class MessageBubble extends StatelessWidget {
     this.onDeleteForAll,
     this.onPin,
     this.onOpenQuoted,
+    this.onInstallPack,
   });
 
   final ChatMessage message;
@@ -43,6 +44,9 @@ class MessageBubble extends StatelessWidget {
   final VoidCallback? onDeleteForAll;
   final VoidCallback? onPin;
   final VoidCallback? onOpenQuoted;
+
+  /// Installe un paquet d'autocollants reçu (fichier .bluechatstickers).
+  final VoidCallback? onInstallPack;
 
   static String formatDuration(int ms) => BcFormat.duration(ms);
 
@@ -148,6 +152,33 @@ class MessageBubble extends StatelessWidget {
     final bool sending =
         out && message.progress != null && message.progress! < 1;
 
+    if (message.kind == MessageKind.sticker) {
+      final bool exists =
+          message.filePath != null && File(message.filePath!).existsSync();
+      return Align(
+        alignment: out ? Alignment.centerRight : Alignment.centerLeft,
+        child: GestureDetector(
+          onLongPress: onLongPress ?? () => _menu(context),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 8, left: 4, right: 4),
+            child: exists
+                ? Image.file(
+                    File(message.filePath!),
+                    width: 168,
+                    height: 168,
+                    fit: BoxFit.contain,
+                    cacheWidth: 512,
+                  )
+                : Text(
+                    'Autocollant',
+                    style: TextStyle(fontSize: 13, color: quiet),
+                  ),
+          ),
+        ),
+      );
+    }
+
     return Align(
       alignment: out ? Alignment.centerRight : Alignment.centerLeft,
       child: GestureDetector(
@@ -210,6 +241,7 @@ class MessageBubble extends StatelessWidget {
                   text: text,
                   quiet: quiet,
                   sending: sending,
+                  onInstallPack: onInstallPack,
                 ),
               const SizedBox(height: 4),
               Row(
@@ -329,6 +361,7 @@ class _Body extends StatelessWidget {
     required this.text,
     required this.quiet,
     required this.sending,
+    this.onInstallPack,
   });
 
   final ChatMessage message;
@@ -336,6 +369,7 @@ class _Body extends StatelessWidget {
   final Color text;
   final Color quiet;
   final bool sending;
+  final VoidCallback? onInstallPack;
 
   @override
   Widget build(BuildContext context) {
@@ -396,11 +430,29 @@ class _Body extends StatelessWidget {
                 ),
               ],
             ),
+            if (message.fileName?.endsWith('.bluechatstickers') == true &&
+                onInstallPack != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: TextButton(
+                  onPressed: onInstallPack,
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    minimumSize: const Size(0, 32),
+                  ),
+                  child: Text(
+                    'Installer ce paquet',
+                    style: TextStyle(fontSize: 12, color: Bc.blueSoft),
+                  ),
+                ),
+              ),
             if (sending) _Progress(value: message.progress!, text: text),
           ],
         );
       case MessageKind.audio:
         return _AudioContent(message: message, out: out);
+      case MessageKind.sticker:
+        return const SizedBox.shrink();
       case MessageKind.system:
         return Text(message.text, style: TextStyle(fontSize: 12, color: quiet));
       case MessageKind.text:

@@ -94,6 +94,63 @@ void main() {
     expect(cut.current!['key'], 'direct:b');
   });
 
+  test('les pièces jointes voyagent avec leur discussion', () {
+    final Map<String, dynamic> bundle = <String, dynamic>{
+      'kind': 'bluechat-bundle',
+      'v': 1,
+      'contacts': <dynamic>[],
+      'rooms': <dynamic>[],
+      'prefs': <String, dynamic>{},
+      'messages': <dynamic>[
+        <String, dynamic>{
+          'id': 'm1',
+          'kind': 'photo',
+          'contact': 'a',
+          'at': 2,
+        },
+        <String, dynamic>{
+          'id': 'm2',
+          'kind': 'text',
+          'contact': 'b',
+          'at': 1,
+        },
+      ],
+      'media': <String, dynamic>{'m1': 'AAAA'},
+    };
+    final List<Map<String, dynamic>> conversations = splitConversations(
+      bundle,
+      media: bundle['media'] as Map<String, dynamic>,
+    );
+    expect(conversations.length, 2);
+    final Map<String, dynamic> withPhoto = conversations.firstWhere(
+      (Map<String, dynamic> item) => item['key'] == 'direct:a',
+    );
+    expect(
+      ((withPhoto['messages'] as List<dynamic>).first as Map<String, dynamic>)[
+          'media'],
+      'AAAA',
+    );
+
+    final Map<String, dynamic>? assembled = assembleBundle(
+      <String, dynamic>{
+        'contacts': <dynamic>[],
+        'rooms': <dynamic>[],
+        'prefs': <String, dynamic>{},
+        'createdAt': 1,
+      },
+      conversations,
+      total: 2,
+    );
+    expect(assembled, isNotNull);
+    expect((assembled!['media'] as Map<String, dynamic>)['m1'], 'AAAA');
+    expect(
+      ((assembled['messages'] as List<dynamic>).first
+          as Map<String, dynamic>)
+          .containsKey('media'),
+      isFalse,
+    );
+  });
+
   test('le code saute les discussions déjà reçues', () {
     final TransferSessionState state = TransferSessionState(
       total: 4,

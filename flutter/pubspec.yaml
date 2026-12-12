@@ -41,6 +41,7 @@ dependencies:
   record: ^7.2.0
   audioplayers: ^6.8.1
   hugeicons: ^4.4.0
+  image: ^4.13.1
 
 dev_dependencies:
   flutter_test:
@@ -66,6 +67,7 @@ flutter:
 
   assets:
     - assets/entree/
+    - assets/stickers/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

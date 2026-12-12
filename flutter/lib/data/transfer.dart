@@ -8,8 +8,14 @@ import 'bundle.dart';
 
 /// Ce qu'on envoie : tout, ou seulement les discussions.
 enum TransferScope {
-  all('Tout envoyer', 'Profil, contacts, salons et discussions.'),
-  discussions('Seulement les discussions', 'Messages, contacts et salons.');
+  all(
+    'Tout, avec les photos et les notes vocales',
+    'Profil, contacts, salons, messages et pièces jointes.',
+  ),
+  discussions(
+    'Discussions seulement',
+    'Les messages texte, contacts et salons. Sans les pièces jointes.',
+  );
 
   const TransferScope(this.label, this.description);
 

@@ -125,7 +125,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           'Bluechat relie deux téléphones proches par Bluetooth. '
                           'Aucun réseau mobile, aucun wifi.',
                       art: _ArtKind.relay,
-                      image: 'assets/entree/message-qui-voyage.jpg',
+                      image: 'assets/entree/message-qui-voyage.png',
+                      imageColor: Color(0xFFE5EBF3),
                     ),
                     const _SlideView(
                       title: 'Aucun compte, aucun serveur.',
@@ -238,12 +239,14 @@ class _SlideView extends StatelessWidget {
     required this.body,
     required this.art,
     this.image,
+    this.imageColor,
   });
 
   final String title;
   final String body;
   final _ArtKind art;
   final String? image;
+  final Color? imageColor;
 
   @override
   Widget build(BuildContext context) {
@@ -267,7 +270,10 @@ class _SlideView extends StatelessWidget {
                       )
                     : ClipRRect(
                         borderRadius: BorderRadius.circular(14),
-                        child: Image.asset(image!, fit: BoxFit.contain),
+                        child: ColoredBox(
+                          color: imageColor ?? const Color(0xFFE5EBF3),
+                          child: Image.asset(image!, fit: BoxFit.contain),
+                        ),
                       ),
               ),
               const SizedBox(height: 18),
@@ -310,9 +316,12 @@ class _VeilleView extends StatelessWidget {
             width: double.infinity,
             child: ClipRRect(
               borderRadius: BorderRadius.circular(14),
-              child: Image.asset(
-                'assets/entree/veille-discrete.jpg',
-                fit: BoxFit.contain,
+              child: ColoredBox(
+                color: const Color(0xFFD5DCE7),
+                child: Image.asset(
+                  'assets/entree/veille-discrete.png',
+                  fit: BoxFit.contain,
+                ),
               ),
             ),
           ),
@@ -354,9 +363,12 @@ class _VeilleView extends StatelessWidget {
             width: double.infinity,
             child: ClipRRect(
               borderRadius: BorderRadius.circular(14),
-              child: Image.asset(
-                'assets/entree/batterie-protegee.jpg',
-                fit: BoxFit.contain,
+              child: ColoredBox(
+                color: const Color(0xFFE7EBF3),
+                child: Image.asset(
+                  'assets/entree/batterie-protegee.png',
+                  fit: BoxFit.contain,
+                ),
               ),
             ),
           ),

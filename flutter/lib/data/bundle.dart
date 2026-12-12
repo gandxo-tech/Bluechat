@@ -18,8 +18,10 @@ class BundleSummary {
         (bundle['messages'] as List<dynamic>?) ?? <dynamic>[];
     for (final dynamic row in messages) {
       final Map<String, dynamic> message = row as Map<String, dynamic>;
-      final String? room = message['roomId'] as String?;
-      final String? contact = message['contactId'] as String?;
+      final String? room =
+          (message['roomId'] ?? message['room']) as String?;
+      final String? contact =
+          (message['contactId'] ?? message['contact']) as String?;
       if (room != null) {
         keys.add('room:$room');
       } else if (contact != null) {
@@ -50,14 +52,23 @@ int bundleSize(Map<String, dynamic> bundle) =>
     utf8.encode(jsonEncode(bundle)).length;
 
 /// Découpe un paquet en discussions, pour reprendre un transfert coupé.
-List<Map<String, dynamic>> splitConversations(Map<String, dynamic> bundle) {
+List<Map<String, dynamic>> splitConversations(
+  Map<String, dynamic> bundle, {
+  Map<String, dynamic> media = const <String, dynamic>{},
+}) {
   final Map<String, List<Map<String, dynamic>>> threads =
       <String, List<Map<String, dynamic>>>{};
   for (final dynamic row
       in (bundle['messages'] as List<dynamic>?) ?? <dynamic>[]) {
-    final Map<String, dynamic> message = row as Map<String, dynamic>;
-    final String? room = message['roomId'] as String?;
-    final String? contact = message['contactId'] as String?;
+    final Map<String, dynamic> message = <String, dynamic>{
+      ...(row as Map<String, dynamic>),
+    };
+    final dynamic attachment = media[message['id']];
+    if (attachment != null) message['media'] = attachment;
+    final String? room =
+        (message['roomId'] ?? message['room']) as String?;
+    final String? contact =
+        (message['contactId'] ?? message['contact']) as String?;
     final String key = room != null
         ? 'room:$room'
         : (contact != null ? 'direct:$contact' : 'other');
@@ -96,10 +107,16 @@ Map<String, dynamic>? assembleBundle(
 }) {
   if (conversations.length != total) return null;
   final List<Map<String, dynamic>> messages = <Map<String, dynamic>>[];
+  final Map<String, dynamic> media = <String, dynamic>{};
   for (final Map<String, dynamic> conversation in conversations) {
     for (final dynamic row
         in (conversation['messages'] as List<dynamic>?) ?? <dynamic>[]) {
-      messages.add(row as Map<String, dynamic>);
+      final Map<String, dynamic> message = <String, dynamic>{
+        ...(row as Map<String, dynamic>),
+      };
+      final dynamic attachment = message.remove('media');
+      if (attachment != null) media[message['id']] = attachment;
+      messages.add(message);
     }
   }
   return <String, dynamic>{
@@ -107,6 +124,7 @@ Map<String, dynamic>? assembleBundle(
     'kind': 'bluechat-bundle',
     'v': 1,
     'messages': messages,
+    'media': media,
   };
 }
 

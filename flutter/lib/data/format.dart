@@ -67,6 +67,8 @@ class BcFormat {
         return '${prefix}Fichier';
       case MessageKind.audio:
         return '${prefix}Note vocale';
+      case MessageKind.sticker:
+        return '${prefix}Autocollant';
       case MessageKind.system:
         return message.text;
       case MessageKind.text:

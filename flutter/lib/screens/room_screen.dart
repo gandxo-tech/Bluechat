@@ -301,50 +301,34 @@ class _RoomScreenState extends State<RoomScreen> {
           bottom: false,
           child: Column(
             children: <Widget>[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(4, 8, 16, 4),
-                child: Row(
-                  children: <Widget>[
-                    IconButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      tooltip: 'Retour',
-                      icon: BcIcon(name: BcIconName.back, color: Bc.muted),
-                    ),
-                    Expanded(
-                      child: BcTitle(room.name, size: 22, depth: 0),
-                    ),
-                    IconButton(
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => SearchScreen(state: _state),
-                        ),
-                      ),
-                      tooltip: 'Chercher',
-                      icon: BcIcon(
-                        name: BcIconName.search,
-                        color: Bc.muted,
+              BcHeader(
+                title: room.name,
+                onBack: () => Navigator.of(context).pop(),
+                actions: <BcHeaderAction>[
+                  BcHeaderAction(
+                    'Chercher',
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => SearchScreen(state: _state),
                       ),
                     ),
-                    BcPill(label: '${room.members.length + 1} MEMBRES'),
-                  ],
-                ),
+                  ),
+                ],
               ),
               if (_pinned.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
-                  child: InkWell(
+                                      child: InkWell(
                     onTap: _openPinnedSheet,
-                    borderRadius: BorderRadius.circular(10),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 12,
                         vertical: 8,
                       ),
                       decoration: BoxDecoration(
-                        color: Bc.blue.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: Bc.blue.withValues(alpha: 0.28),
+                        color: Bc.blue.withValues(alpha: 0.06),
+                        border: Border(
+                          left: BorderSide(color: Bc.blue, width: 2),
                         ),
                       ),
                       child: Row(
@@ -717,15 +701,15 @@ class _RoomScreenState extends State<RoomScreen> {
                             contentPadding:
                                 const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                             border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(999),
+                              borderRadius: BorderRadius.circular(Bc.radius),
                               borderSide: BorderSide(color: Bc.line),
                             ),
                             enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(999),
+                              borderRadius: BorderRadius.circular(Bc.radius),
                               borderSide: BorderSide(color: Bc.line),
                             ),
                             focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(999),
+                              borderRadius: BorderRadius.circular(Bc.radius),
                               borderSide: BorderSide(color: Bc.blueSoft),
                             ),
                           ),
@@ -739,13 +723,13 @@ class _RoomScreenState extends State<RoomScreen> {
                           onPressed: _send,
                           style: TextButton.styleFrom(
                             padding: EdgeInsets.zero,
-                            backgroundColor: Bc.white,
+                            backgroundColor: Bc.blue,
                             shape: const CircleBorder(),
                           ),
                           child: BcIcon(
                             name: BcIconName.send,
                             size: 20,
-                            color: Bc.bg,
+                            color: Bc.outgoingText,
                           ),
                         ),
                       ),

@@ -396,10 +396,10 @@ class MessageBubble extends StatelessWidget {
           decoration: BoxDecoration(
             color: bubble,
             borderRadius: BorderRadius.only(
-              topLeft: Radius.circular(grouped ? 6 : 14),
-              topRight: Radius.circular(grouped ? 6 : 14),
-              bottomLeft: Radius.circular(out ? 14 : 4),
-              bottomRight: Radius.circular(out ? 4 : 14),
+              topLeft: const Radius.circular(2),
+              topRight: const Radius.circular(2),
+              bottomLeft: Radius.circular(out ? 2 : 0),
+              bottomRight: Radius.circular(out ? 0 : 2),
             ),
             border: Border.all(
               color: selected
@@ -577,8 +577,8 @@ class _Quoted extends StatelessWidget {
           ),
           color: tone.withValues(alpha: 0.08),
           borderRadius: const BorderRadius.only(
-            topRight: Radius.circular(6),
-            bottomRight: Radius.circular(6),
+            topRight: Radius.circular(2),
+            bottomRight: Radius.circular(2),
           ),
         ),
         child: Column(

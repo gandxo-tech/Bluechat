@@ -94,24 +94,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         child: SafeArea(
           child: Column(
             children: <Widget>[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(22, 16, 22, 4),
-                child: Row(
-                  children: <Widget>[
-                    const BcPastille(),
-                    const SizedBox(width: 10),
-                    const BcTitle('Bluechat', size: 22),
-                    const Spacer(),
-                    Text(
-                      '0${_index + 1} / 0$_pageCount',
-                      style: TextStyle(
-                        fontSize: 11,
-                        letterSpacing: 2,
-                        fontWeight: FontWeight.w600,
-                        color: Bc.muted,
-                      ),
+              BcHeader(
+                title: 'Bluechat',
+                trailing: Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: Text(
+                    '0${_index + 1} / 0$_pageCount',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      letterSpacing: 1.2,
+                      fontWeight: FontWeight.w600,
+                      color: Bc.muted,
                     ),
-                  ],
+                  ),
                 ),
               ),
               Expanded(
@@ -286,12 +281,9 @@ class _SlideView extends StatelessWidget {
                         painter: _IllustrationPainter(kind: art),
                         size: Size.infinite,
                       )
-                    : ClipRRect(
-                        borderRadius: BorderRadius.circular(14),
-                        child: ColoredBox(
-                          color: imageColor ?? const Color(0xFFE5EBF3),
-                          child: Image.asset(image!, fit: BoxFit.contain),
-                        ),
+                    : ColoredBox(
+                        color: imageColor ?? const Color(0xFFF7F9FC),
+                        child: Image.asset(image!, fit: BoxFit.contain),
                       ),
               ),
               const SizedBox(height: 18),

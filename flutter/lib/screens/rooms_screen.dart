@@ -8,9 +8,12 @@ import '../theme/bc_widgets.dart';
 import 'room_screen.dart';
 
 class RoomsScreen extends StatefulWidget {
-  const RoomsScreen({required this.state, super.key});
+  const RoomsScreen({required this.state, super.key, this.embedded = false});
 
   final AppState state;
+
+  /// Vrai quand l'écran vit dans l'onglet Salons, sans bouton retour.
+  final bool embedded;
 
   @override
   State<RoomsScreen> createState() => _RoomsScreenState();
@@ -67,36 +70,33 @@ class _RoomsScreenState extends State<RoomsScreen> {
     final List<Room> invites = _state.invitations;
 
     return Scaffold(
-      body: GridBackground(
-        opacity: 0.04,
-        child: SafeArea(
-          child: Column(
+      backgroundColor: Bc.surface,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
             children: <Widget>[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(6, 8, 20, 4),
-                child: Row(
-                  children: <Widget>[
-                    IconButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      tooltip: 'Retour',
-                      icon: BcIcon(name: BcIconName.back, color: Bc.muted),
-                    ),
-                    const BcTitle('Salons', size: 24),
-                    const Spacer(),
-                    const BcPastille(),
-                  ],
-                ),
+              BcHeader(
+                title: 'Salons',
+                onBack: widget.embedded
+                    ? null
+                    : () => Navigator.of(context).pop(),
+                actions: <BcHeaderAction>[
+                  BcHeaderAction(
+                    'Créer',
+                    onPressed: () => _nameFocus.requestFocus(),
+                  ),
+                ],
               ),
               Expanded(
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+                  padding: const EdgeInsets.only(bottom: 28),
                   children: <Widget>[
                     if (invites.isNotEmpty) ...<Widget>[
                       const BcSectionTitle('Invitations'),
                       const SizedBox(height: 10),
                       for (final Room room in invites)
                         Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
+                          padding: const EdgeInsets.only(bottom: 0),
                           child: BcCard(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -133,7 +133,10 @@ class _RoomsScreenState extends State<RoomsScreen> {
                         ),
                       const SizedBox(height: 14),
                     ],
-                    const BcSectionTitle('Mes salons'),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 16),
+                      child: BcSectionTitle('Mes salons'),
+                    ),
                     const SizedBox(height: 10),
                     if (active.isEmpty)
                       BcCard(
@@ -180,9 +183,13 @@ class _RoomsScreenState extends State<RoomsScreen> {
                           ),
                         ),
                     const SizedBox(height: 22),
-                    const BcSectionTitle('Créer un salon'),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 16),
+                      child: BcSectionTitle('Créer un salon'),
+                    ),
                     const SizedBox(height: 10),
                     BcCard(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
@@ -256,7 +263,6 @@ class _RoomsScreenState extends State<RoomsScreen> {
             ],
           ),
         ),
-      ),
     );
   }
 }
@@ -271,10 +277,20 @@ class _RoomRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final int pending = room.requests.length;
     return BcCard(
-      padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+      padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
       child: Row(
         children: <Widget>[
-          BcIcon(name: BcIconName.users, size: 18, color: Bc.blueSoft),
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: Bc.surface,
+              border: Border.all(color: Bc.line),
+            ),
+            alignment: Alignment.center,
+            child: BcIcon(name: BcIconName.room, size: 20, color: Bc.blueSoft),
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(

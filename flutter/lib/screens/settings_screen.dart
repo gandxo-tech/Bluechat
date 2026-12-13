@@ -25,9 +25,16 @@ const String appVersion = '1.16.0 (16)';
 const String appVersionLine = 'Version $appVersion — 13 décembre 2026';
 
 class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({required this.state, super.key});
+  const SettingsScreen({
+    required this.state,
+    super.key,
+    this.embedded = false,
+  });
 
   final AppState state;
+
+  /// Vrai dans l'onglet Profil : pas de bouton retour.
+  final bool embedded;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -403,33 +410,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final Profile? profile = _state.profile;
 
     return Scaffold(
-      body: GridBackground(
-        child: SafeArea(
-          child: Column(
+      backgroundColor: Bc.surface,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
             children: <Widget>[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(4, 6, 18, 4),
-                child: Row(
-                  children: <Widget>[
-                    IconButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      tooltip: 'Retour',
-                      icon: BcIcon(name: BcIconName.back, color: Bc.muted),
-                    ),
-                    const Expanded(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: BcTitle('Réglages', size: 25),
-                      ),
-                    ),
-                    BcPastille(),
-                  ],
-                ),
+              BcHeader(
+                title: widget.embedded ? 'Profil' : 'Réglages',
+                onBack: widget.embedded
+                    ? null
+                    : () => Navigator.of(context).pop(),
               ),
               Expanded(
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(18, 6, 18, 30),
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 30),
                   children: <Widget>[
                     if (profile != null)
                       BcCard(
@@ -1314,7 +1308,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ],
           ),
         ),
-      ),
     );
   }
 }

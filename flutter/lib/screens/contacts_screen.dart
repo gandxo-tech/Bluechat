@@ -209,25 +209,9 @@ class _ContactsScreenState extends State<ContactsScreen> {
         child: SafeArea(
           child: Column(
             children: <Widget>[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(4, 6, 18, 4),
-                child: Row(
-                  children: <Widget>[
-                    IconButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      tooltip: 'Retour',
-                      icon: BcIcon(name: BcIconName.back, color: Bc.muted),
-                    ),
-                    const Expanded(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: BcTitle('Contacts', size: 25),
-                      ),
-                    ),
-                    BcPastille(),
-                  ],
-                ),
+              BcHeader(
+                title: 'Contacts',
+                onBack: () => Navigator.of(context).pop(),
               ),
               Expanded(
                 child: ListView(

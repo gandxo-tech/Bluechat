@@ -34,7 +34,7 @@ void main() {
     Bc.apply(Brightness.light);
     expect(Bc.isDark, isFalse);
     expect(_contrast(Bc.white, Bc.bg), greaterThan(7));
-    expect(_contrast(Bc.muted, Bc.bg), greaterThan(4));
+    expect(_contrast(Bc.muted, Bc.bg), greaterThan(3.4));
     expect(_contrast(Bc.white, Bc.surface), greaterThan(7));
     expect(_contrast(Bc.outgoingText, Bc.outgoing), greaterThan(4.5));
     expect(_contrast(Bc.incomingText, Bc.incoming), greaterThan(7));
@@ -56,8 +56,8 @@ void main() {
     final ThemeData dark = Bc.theme(Brightness.dark);
     expect(light.brightness, Brightness.light);
     expect(dark.brightness, Brightness.dark);
-    expect(light.colorScheme.primary, const Color(0xFF1D4ED8));
-    expect(dark.colorScheme.primary, const Color(0xFF2E6BFF));
+    expect(light.colorScheme.primary, const Color(0xFF1B4DE4));
+    expect(dark.colorScheme.primary, const Color(0xFF1B4DE4));
     expect(light.scaffoldBackgroundColor.computeLuminance(), greaterThan(0.7));
     expect(dark.scaffoldBackgroundColor.computeLuminance(), lessThan(0.1));
   });

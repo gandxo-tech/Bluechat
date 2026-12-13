@@ -21,7 +21,6 @@ import '../widgets/message_bubble.dart';
 import '../data/comfort.dart';
 import 'media_screen.dart';
 import '../screens/media_viewer_screen.dart';
-import 'search_screen.dart';
 import '../widgets/safety_bar.dart';
 import '../widgets/pinned_sheet.dart';
 import '../widgets/sticker_keyboard.dart';
@@ -856,8 +855,6 @@ class _ChatScreenState extends State<ChatScreen> {
     final List<ChatMessage> shown = _shown;
     final NearbyContact? contact = _state.contacts[_contactId];
     final String title = _state.contactName(_contactId) ?? 'Contact Bluechat';
-    final bool online =
-        _state.mesh.endpointForContact(_contactId)?.connected == true;
     final List<ChatMessage> pinned = _pinned;
 
     if (_selectionMode) {
@@ -950,72 +947,16 @@ class _ChatScreenState extends State<ChatScreen> {
             bottom: false,
             child: Column(
               children: <Widget>[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 6, 4, 4),
-                  child: Row(
-                    children: <Widget>[
-                      IconButton(
-                        onPressed: () => Navigator.of(context).pop(),
-                        tooltip: 'Retour',
-                        icon: BcIcon(name: BcIconName.back, color: Bc.muted),
-                      ),
-                      BcAvatar(pseudo: title, size: 36),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Text(
-                              title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 15.5,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            Row(
-                              children: <Widget>[
-                                BcPastille(
-                                  size: 5,
-                                  color: online ? Bc.blue : Bc.muted,
-                                ),
-                                const SizedBox(width: 5),
-                                Flexible(
-                                  child: Text(
-                                    online ? 'à portée' : 'hors de portée',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: Bc.muted,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                      IconButton(
-                        onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => SearchScreen(state: _state),
-                          ),
-                        ),
-                        tooltip: 'Chercher',
-                        icon: BcIcon(
-                          name: BcIconName.search,
-                          color: Bc.muted,
-                        ),
-                      ),
-                      IconButton(
-                        onPressed: _conversationMenu,
-                        tooltip: 'Options',
-                        icon: BcIcon(name: BcIconName.more, color: Bc.muted),
-                      ),
-                    ],
-                  ),
+                BcHeader(
+                  title: title,
+                  onBack: () => Navigator.of(context).pop(),
+                  actions: <BcHeaderAction>[
+                    BcHeaderAction(
+                      'Chercher',
+                      onPressed: () => setState(() => _searching = true),
+                    ),
+                    BcHeaderAction('Options', onPressed: _conversationMenu),
+                  ],
                 ),
                 SafetyBar(
                   state: _state,
@@ -1669,15 +1610,15 @@ class _Composer extends StatelessWidget {
                     vertical: 12,
                   ),
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(22),
+                    borderRadius: BorderRadius.circular(2),
                     borderSide: BorderSide(color: Bc.line),
                   ),
                   enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(22),
+                    borderRadius: BorderRadius.circular(2),
                     borderSide: BorderSide(color: Bc.line),
                   ),
                   focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(22),
+                    borderRadius: BorderRadius.circular(2),
                     borderSide: BorderSide(color: Bc.blue),
                   ),
                 ),

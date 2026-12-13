@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/format.dart';
 import '../data/models.dart';
 import '../state/app_state.dart';
+import '../theme/bc_theme.dart';
 import '../theme/bc_widgets.dart';
 import 'chat_screen.dart';
 import 'room_screen.dart';
@@ -37,10 +38,10 @@ class _SearchScreenState extends State<SearchScreen> {
   _Filter _filter = _Filter.all;
   String _query = '';
 
-  static const Color _ink = Color(0xFF16213A);
-  static const Color _quiet = Color(0xFF6B7A90);
-  static const Color _blue = Color(0xFF2E6BFF);
-  static const Color _line = Color(0xFFE3EAF5);
+  Color get _ink => Bc.white;
+  Color get _quiet => Bc.muted;
+  Color get _blue => Bc.blueSoft;
+  Color get _line => Bc.line;
 
   @override
   void dispose() {
@@ -120,13 +121,13 @@ class _SearchScreenState extends State<SearchScreen> {
       maxLines: 3,
       overflow: TextOverflow.ellipsis,
       text: TextSpan(
-        style: const TextStyle(fontSize: 12.5, color: _quiet, height: 1.45),
+        style: TextStyle(fontSize: 12.5, color: _quiet, height: 1.45),
         children: <TextSpan>[
           TextSpan(text: start > 0 ? '… $before' : before),
           if (hit.isNotEmpty)
             TextSpan(
               text: hit,
-              style: const TextStyle(
+              style: TextStyle(
                 color: _blue,
                 fontWeight: FontWeight.w800,
                 backgroundColor: Color(0xFFE8F0FF),
@@ -143,7 +144,7 @@ class _SearchScreenState extends State<SearchScreen> {
     final List<ChatMessage> results = _results;
     final bool emptyQuery = _query.trim().isEmpty;
     return Scaffold(
-      backgroundColor: const Color(0xFFFFFFFF),
+      backgroundColor: Bc.surface,
       body: SafeArea(
         child: Column(
           children: <Widget>[
@@ -166,10 +167,13 @@ class _SearchScreenState extends State<SearchScreen> {
                       autofocus: true,
                       onChanged: (String value) =>
                           setState(() => _query = value),
-                      style: const TextStyle(fontSize: 15, color: _ink),
+                      style: TextStyle(fontSize: 15, color: _ink),
                       decoration: InputDecoration(
                         isDense: true,
+                        filled: false,
                         border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
                         hintText: 'Chercher un mot',
                         hintStyle: TextStyle(color: _quiet),
                         prefixIcon: Padding(
@@ -229,8 +233,8 @@ class _SearchScreenState extends State<SearchScreen> {
                             size: 26,
                             color: _quiet,
                           ),
-                          const SizedBox(height: 10),
-                          const Text(
+                          SizedBox(height: 10),
+                          Text(
                             'Cherche un mot dans tes messages',
                             style: TextStyle(fontSize: 13, color: _quiet),
                           ),
@@ -244,14 +248,14 @@ class _SearchScreenState extends State<SearchScreen> {
                         child: Text(
                           'Rien trouvé pour “${_query.trim()}”',
                           textAlign: TextAlign.center,
-                          style: const TextStyle(fontSize: 13.5, color: _quiet),
+                          style: TextStyle(fontSize: 13.5, color: _quiet),
                         ),
                       ),
                     )
                   : ListView.separated(
                       itemCount: results.length,
                       separatorBuilder: (_, _) =>
-                          const Divider(height: 1, color: _line),
+                          Divider(height: 1, color: _line),
                       itemBuilder: (BuildContext context, int index) {
                         final ChatMessage message = results[index];
                         return InkWell(
@@ -268,7 +272,7 @@ class _SearchScreenState extends State<SearchScreen> {
                                         _conversationOf(message),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 12,
                                           fontWeight: FontWeight.w800,
                                           color: _blue,
@@ -278,22 +282,22 @@ class _SearchScreenState extends State<SearchScreen> {
                                     Text(
                                       '${message.at.day}/${message.at.month} '
                                       '${BcFormat.time(message.at)}',
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 10.5,
                                         color: _quiet,
                                       ),
                                     ),
                                   ],
                                 ),
-                                const SizedBox(height: 2),
+                                SizedBox(height: 2),
                                 Text(
                                   _authorOf(message),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 10.5,
                                     color: _quiet,
                                   ),
                                 ),
-                                const SizedBox(height: 3),
+                                SizedBox(height: 3),
                                 _snippet(message),
                               ],
                             ),

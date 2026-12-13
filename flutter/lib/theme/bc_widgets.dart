@@ -1,57 +1,41 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
 
 import 'bc_theme.dart';
 
-/// Titre de la maison : blanc, ombre rouge, extrusion bleue.
+/// Titre de la maison : plat, à gauche, sans ombre ni relief.
 class BcTitle extends StatelessWidget {
   const BcTitle(
     this.text, {
     super.key,
     this.size = 34,
-    this.depth = 1,
+    this.depth = 0,
     this.align = TextAlign.left,
   });
 
   final String text;
   final double size;
 
-  /// 1 = ombre rouge + extrusion bleue. 0 = titre simple.
+  /// Gardé pour compatibilité : le titre est toujours plat.
   final double depth;
   final TextAlign align;
 
   @override
   Widget build(BuildContext context) {
-    final TextStyle style = Bc.base.copyWith(
-      fontSize: size,
-      fontWeight: FontWeight.w800,
-      letterSpacing: -0.02 * size,
-      height: 1.02,
-    );
-    if (depth <= 0) {
-      return Text(text, style: style, textAlign: align);
-    }
-    final double unit = math.max(1.0, size * 0.055);
-    return Stack(
-      clipBehavior: Clip.none,
-      children: <Widget>[
-        Transform.translate(
-          offset: Offset(unit * 1.6, unit * 1.6),
-          child: Text(
-            text,
-            style: style.copyWith(color: Bc.blue.withValues(alpha: 0.9)),
-            textAlign: align,
-          ),
-        ),
-        Text(text, style: style, textAlign: align),
-      ],
+    return Text(
+      text,
+      textAlign: align,
+      style: Bc.base.copyWith(
+        fontSize: size,
+        fontWeight: FontWeight.w800,
+        letterSpacing: size >= 26 ? -0.6 : -0.2,
+        height: 1.15,
+      ),
     );
   }
 }
 
-/// Pastille rouge de la maison.
+/// Ancienne pastille de la maison : supprimée du dessin.
 class BcPastille extends StatelessWidget {
   const BcPastille({super.key, this.size = 8, this.color});
 
@@ -59,13 +43,157 @@ class BcPastille extends StatelessWidget {
   final Color? color;
 
   @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
+}
+
+/// Action en texte bleu, à droite d'un en-tête.
+class BcHeaderAction {
+  const BcHeaderAction(this.label, {this.onPressed});
+
+  final String label;
+  final VoidCallback? onPressed;
+}
+
+/// En-tête unique : titre à gauche, actions en texte bleu à droite,
+/// trait fin de séparation dessous. Rien d'autre.
+class BcHeader extends StatelessWidget {
+  const BcHeader({
+    required this.title,
+    super.key,
+    this.onBack,
+    this.actions = const <BcHeaderAction>[],
+    this.trailing,
+    this.compact = false,
+  });
+
+  final String title;
+  final VoidCallback? onBack;
+  final List<BcHeaderAction> actions;
+  final Widget? trailing;
+  final bool compact;
+
+  @override
   Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
+    return Material(
+        color: Bc.surface,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: Bc.line, width: 1)),
+          ),
+          child: SizedBox(
+        height: compact ? 50 : 56,
+        child: Row(
+          children: <Widget>[
+            if (onBack != null)
+              InkResponse(
+                onTap: onBack,
+                radius: 24,
+                child: SizedBox(
+                  width: 46,
+                  height: 56,
+                  child: Center(
+                    child: BcIcon(name: BcIconName.back, size: 20, color: Bc.blueSoft),
+                  ),
+                ),
+              )
+            else
+              const SizedBox(width: 16),
+            Expanded(
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Bc.base.copyWith(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.2,
+                ),
+              ),
+            ),
+            for (final BcHeaderAction action in actions)
+              TextButton(
+                onPressed: action.onPressed,
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(0, 40),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  foregroundColor: Bc.blueSoft,
+                  shape: const RoundedRectangleBorder(),
+                  textStyle: const TextStyle(
+                    fontFamily: 'Roboto',
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                child: Text(action.label),
+              ),
+            if (trailing != null) trailing!,
+            const SizedBox(width: 6),
+          ],
+        ),
+          ),
+        ),
+    );
+  }
+}
+
+/// Barre de navigation du bas : plate, blanche, trait fin en haut.
+class BcNavBar extends StatelessWidget {
+  const BcNavBar({required this.index, required this.onSelect, super.key});
+
+  final int index;
+  final ValueChanged<int> onSelect;
+
+  static const List<(String, BcIconName)> items = <(String, BcIconName)>[
+    ('Discussions', BcIconName.chat),
+    ('Salons', BcIconName.room),
+    ('Profil', BcIconName.person),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
       decoration: BoxDecoration(
-        color: color ?? Bc.blue,
-        shape: BoxShape.circle,
+        color: Bc.surface,
+        border: Border(top: BorderSide(color: Bc.line, width: 1)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 56,
+          child: Row(
+            children: <Widget>[
+              for (int i = 0; i < items.length; i++)
+                Expanded(
+                  child: InkResponse(
+                    onTap: () => onSelect(i),
+                    radius: 40,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: <Widget>[
+                        BcIcon(
+                          name: items[i].$2,
+                          size: 21,
+                          color: i == index ? Bc.blueSoft : Bc.muted,
+                          stroke: 1.4,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          items[i].$1,
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: i == index
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                            color: i == index ? Bc.blueSoft : Bc.muted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -91,16 +219,14 @@ class BcBar extends StatelessWidget {
     final bool enabled = onPressed != null && !busy;
     return SizedBox(
       width: double.infinity,
-      height: 52,
-      child: TextButton(
+              height: 50,
+        child: TextButton(
         onPressed: enabled ? onPressed : null,
         style: TextButton.styleFrom(
-          backgroundColor: enabled ? Bc.blue : Bc.blue.withValues(alpha: 0.45),
+          backgroundColor: enabled ? Bc.blue : Bc.blue.withValues(alpha: 0.4),
           foregroundColor: Bc.outgoingText,
-          disabledBackgroundColor: Bc.blue.withValues(alpha: 0.35),
-          shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.all(Radius.circular(10)),
-          ),
+          disabledBackgroundColor: Bc.line,
+          shape: const RoundedRectangleBorder(),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -126,7 +252,7 @@ class BcBar extends StatelessWidget {
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 0.2,
-                  color: Bc.outgoingText,
+                  color: enabled ? Bc.outgoingText : Bc.muted,
                 ),
               ),
             ),
@@ -156,7 +282,7 @@ class BcGhost extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color tone = danger ? Bc.red : Bc.white;
+    final Color tone = danger ? Bc.red : Bc.blueSoft;
     final Widget content = Row(
       mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
       mainAxisAlignment: expand
@@ -189,9 +315,9 @@ class BcGhost extends StatelessWidget {
         minimumSize: expand
             ? const Size(double.infinity, 46)
             : const Size(0, 44),
-        backgroundColor: Bc.surfaceSoft,
+        backgroundColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(Bc.radius),
           side: BorderSide(
             color: danger ? Bc.red.withValues(alpha: 0.5) : Bc.line,
           ),
@@ -218,12 +344,8 @@ class BcPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: active ? Bc.blue.withValues(alpha: 0.14) : Colors.transparent,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: active ? Colors.transparent : Bc.line),
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
+      decoration: const BoxDecoration(),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
@@ -236,7 +358,7 @@ class BcPill extends StatelessWidget {
               style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w600,
-                letterSpacing: 0.5,
+                letterSpacing: 0.8,
                 color: active ? Bc.blueSoft : Bc.muted,
               ),
             ),
@@ -275,12 +397,12 @@ class BcSectionTitle extends StatelessWidget {
   }
 }
 
-/// Carte sombre, bord fin.
+/// Bloc plat : fond blanc, aucun arrondi, aucun bord, trait fin en bas.
 class BcCard extends StatelessWidget {
   const BcCard({
     required this.child,
     super.key,
-    this.padding = const EdgeInsets.all(14),
+    this.padding = const EdgeInsets.fromLTRB(16, 14, 16, 14),
   });
 
   final Widget child;
@@ -288,15 +410,109 @@ class BcCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: padding,
-      decoration: BoxDecoration(
-        color: Bc.surface,
-        borderRadius: BorderRadius.circular(Bc.radius),
-        border: Border.all(color: Bc.line),
+    return Material(
+      color: Bc.surface,
+      child: Container(
+        width: double.infinity,
+        padding: padding,
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: Bc.line, width: 1)),
+        ),
+        child: child,
       ),
-      child: child,
+    );
+  }
+}
+
+/// Ligne de liste plate : avatar, titre, sous-titre, heure, séparateur.
+class BcListRow extends StatelessWidget {
+  const BcListRow({
+    required this.title,
+    super.key,
+    this.subtitle,
+    this.trailing,
+    this.leading,
+    this.onTap,
+    this.onLongPress,
+    this.height = 72,
+    this.indent = 0,
+    this.tint,
+  });
+
+  final String title;
+  final String? subtitle;
+  final Widget? trailing;
+  final Widget? leading;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+  final double height;
+  final double indent;
+  final Color? tint;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Bc.surface,
+      child: InkWell(
+        onTap: onTap,
+        onLongPress: onLongPress,
+        child: Column(
+          children: <Widget>[
+            SizedBox(
+              height: height,
+              child: Padding(
+                padding: const EdgeInsets.only(left: 16, right: 16),
+                child: Row(
+                  children: <Widget>[
+                    if (leading != null) ...<Widget>[
+                      leading!,
+                      const SizedBox(width: 12),
+                    ],
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: tint ?? Bc.white,
+                            ),
+                          ),
+                          if (subtitle != null) ...<Widget>[
+                            const SizedBox(height: 3),
+                            Text(
+                              subtitle!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: Bc.muted,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    if (trailing != null) ...<Widget>[
+                      const SizedBox(width: 10),
+                      trailing!,
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            Padding(
+              padding: EdgeInsets.only(left: indent),
+              child: Container(height: 1, color: Bc.line),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -354,6 +570,9 @@ enum BcIconName {
   shield,
   doc,
   refresh,
+  chat,
+  room,
+  person,
 }
 
 /// Une seule famille d'icônes : Hugeicons, style trait arrondi.
@@ -433,6 +652,9 @@ class BcIcon extends StatelessWidget {
         BcIconName.shield: HugeIcons.strokeRoundedShield01,
         BcIconName.doc: HugeIcons.strokeRoundedDoc01,
         BcIconName.refresh: HugeIcons.strokeRoundedRefresh,
+        BcIconName.chat: HugeIcons.strokeRoundedChat01,
+        BcIconName.room: HugeIcons.strokeRoundedHashtag,
+        BcIconName.person: HugeIcons.strokeRoundedUser,
       };
 
   @override

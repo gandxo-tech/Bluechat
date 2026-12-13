@@ -15,6 +15,7 @@ import '../data/local_store.dart';
 import '../data/comfort.dart';
 import '../data/models.dart';
 import '../data/safety.dart';
+import '../data/relay.dart';
 import '../nearby/mesh.dart';
 import '../nearby/nearby_transport.dart';
 import 'veille_controller.dart';
@@ -93,6 +94,21 @@ class AppState extends ChangeNotifier {
   BcTextSize textSize = BcTextSize.normal;
   bool notifications = true;
   bool notifyPreview = true;
+
+  /// Relais des messages des autres téléphones (actif par défaut).
+  bool relayEnabled = true;
+
+  /// Statistiques du relais, en local.
+  int relayedMessages = 0;
+  int relayedBytes = 0;
+
+  /// File des enveloppes en attente, chiffrées et persistées.
+  final Map<String, Map<String, dynamic>> relayQueue =
+      <String, Map<String, dynamic>>{};
+  final Set<String> relaySeen = <String>{};
+
+  /// Phrase affichée quand la file a été nettoyée.
+  String? relayNotice;
 
   /// Discussion visible à l'écran : elle ne produit pas de notification.
   String? activeThread;
@@ -207,6 +223,24 @@ class AppState extends ChangeNotifier {
       textSize = BcTextSize.fromId(snapshot['textSize'] as String?);
       notifications = snapshot['notifications'] != false;
       notifyPreview = snapshot['notifyPreview'] != false;
+      relayEnabled = snapshot['relayEnabled'] != false;
+      relayedMessages = (snapshot['relayedMessages'] as num?)?.toInt() ?? 0;
+      relayedBytes = (snapshot['relayedBytes'] as num?)?.toInt() ?? 0;
+      final List<dynamic> queued =
+          (snapshot['relayQueue'] as List<dynamic>?) ?? <dynamic>[];
+      for (final dynamic row in queued) {
+        final Map<String, dynamic> entry = row as Map<String, dynamic>;
+        final String? id = entry['id'] as String?;
+        if (id != null) relayQueue[id] = entry;
+      }
+      final List<dynamic> seen =
+          (snapshot['relaySeen'] as List<dynamic>?) ?? <dynamic>[];
+      relaySeen.addAll(seen.whereType<String>());
+      final int cleaned = purgeRelayQueue(relayQueue);
+      if (cleaned > 0) {
+        relayNotice =
+            'Les messages en attente depuis plus de 7 jours ont été supprimés.';
+      }
       final int? accepted = snapshot['termsAt'] as int?;
       if (accepted != null) {
         termsAcceptedAt = DateTime.fromMillisecondsSinceEpoch(accepted);
@@ -278,6 +312,11 @@ class AppState extends ChangeNotifier {
     'textSize': textSize.name,
     'notifications': notifications,
     'notifyPreview': notifyPreview,
+    'relayEnabled': relayEnabled,
+    'relayedMessages': relayedMessages,
+    'relayedBytes': relayedBytes,
+    'relayQueue': relayQueue.values.toList(),
+    'relaySeen': relaySeen.take(200).toList(),
     'termsAt': termsAcceptedAt?.millisecondsSinceEpoch,
     'recentEmojis': recentEmojis,
     'prefs': prefs.map(
@@ -334,6 +373,255 @@ class AppState extends ChangeNotifier {
 
   Future<void> setNotifyPreview(bool value) async {
     notifyPreview = value;
+    await _persist();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Portée et relais
+  // ---------------------------------------------------------------------------
+
+  String? get myContactId {
+    final Uint8List? pub = _publicKey;
+    return pub == null ? null : contactIdFor(pub);
+  }
+
+  /// Le relais s'arrête sous 15 % : même veille de batterie que la veille.
+  bool get relayBatteryOk => !veille.lowBattery && veille.battery > 15;
+
+  bool get relayActive => relayEnabled && relayBatteryOk;
+
+  int get relayActiveCount => relayQueue.length;
+
+  String get relayStateLabel {
+    if (!relayBatteryOk) return 'Relais arrêté : batterie sous 15 %.';
+    if (!relayEnabled) return 'Relais coupé dans les réglages.';
+    return 'Relais actif.';
+  }
+
+  Future<void> setRelayEnabled(bool value) async {
+    relayEnabled = value;
+    await _persist();
+    if (value) await flushRelay();
+  }
+
+  /// Phrase d'état sous l'en-tête d'une conversation.
+  String relayStatusFor(String contactId) {
+    if (mesh.endpointForContact(contactId) != null) return 'À portée';
+    final bool waiting = relayQueue.values.any((Map<String, dynamic> entry) {
+      final Map<String, dynamic>? env = entry['env'] as Map<String, dynamic>?;
+      return env != null && env['to'] == contactId;
+    });
+    if (waiting) return 'En attente — personne à portée';
+    final Iterable<ChatMessage> outgoing = messages.where(
+      (ChatMessage item) =>
+          item.contactId == contactId &&
+          item.outgoing &&
+          !item.deleted,
+    );
+    if (outgoing.isNotEmpty && outgoing.last.relayVia > 0) {
+      return 'En route (par ${outgoing.last.relayVia} relais)';
+    }
+    return 'En attente — personne à portée';
+  }
+
+  Future<void> _queueRelay(ChatMessage message, String contactId) async {
+    final NearbyContact? contact = contacts[contactId];
+    final String? me = myContactId;
+    if (contact == null || me == null || _identity == null) return;
+    try {
+      if (base64Decode(contact.publicKey).length != 32) return;
+    } on Object {
+      return;
+    }
+    final Map<String, dynamic> payload = message.kind == MessageKind.location
+        ? <String, dynamic>{
+            't': 'loc',
+            'id': message.id,
+            'lat': double.tryParse(message.text.split(',').first),
+            'lng': double.tryParse(message.text.split(',').last),
+            'at': message.at.millisecondsSinceEpoch,
+          }
+        : <String, dynamic>{
+            't': 'msg',
+            'id': message.id,
+            'text': message.text,
+            'at': message.at.millisecondsSinceEpoch,
+            'reply': message.replyToId,
+            'replyText': message.replyText,
+            'replyName': message.replyName,
+          };
+    final RelayEnvelope envelope = await buildRelayEnvelope(
+      senderIdentity: _identity!,
+      senderPublic: _publicKey!,
+      senderName: displayName,
+      from: me,
+      to: contactId,
+      recipientPublicBase64: contact.publicKey,
+      messageId: message.id,
+      payload: payload,
+    );
+    relayQueue[message.id] = <String, dynamic>{
+      'id': message.id,
+      'env': envelope.toJson(),
+      'at': DateTime.now().millisecondsSinceEpoch,
+    };
+    await _persist();
+    await flushRelay();
+  }
+
+  /// Envoie les enveloppes en attente dès qu'un téléphone est à portée.
+  Future<int> flushRelay() async {
+    if (relayQueue.isEmpty) return 0;
+    final int cleaned = purgeRelayQueue(relayQueue);
+    if (cleaned > 0) {
+      relayNotice =
+          'Les messages en attente depuis plus de 7 jours ont été supprimés.';
+      await _persist();
+    }
+    if (!relayActive) return 0;
+    final String? me = myContactId;
+    if (me == null) return 0;
+    int sentCount = 0;
+    for (final Map<String, dynamic> entry
+        in relayQueue.values.toList(growable: false)) {
+      final Map<String, dynamic>? raw = entry['env'] as Map<String, dynamic>?;
+      final RelayEnvelope? envelope = raw == null
+          ? null
+          : RelayEnvelope.fromJson(raw);
+      if (envelope == null) continue;
+      final MeshEndpoint? target = mesh.endpointForContact(envelope.to);
+      final List<MeshEndpoint> neighbours = mesh.connectedEndpoints
+          .where(
+            (MeshEndpoint endpoint) =>
+                endpoint.contactId != null &&
+                !envelope.path.contains(endpoint.contactId) &&
+                endpoint.contactId != envelope.to,
+          )
+          .take(2)
+          .toList();
+      final List<MeshEndpoint> targets = target != null
+          ? <MeshEndpoint>[target]
+          : neighbours;
+      if (targets.isEmpty) continue;
+      final Uint8List bytes = Uint8List.fromList(
+        utf8.encode(jsonEncode(envelope.toJson())),
+      );
+      bool sent = false;
+      for (final MeshEndpoint endpoint in targets) {
+        if (await mesh.sendTo(endpoint.id, bytes)) sent = true;
+      }
+      if (!sent) continue;
+      relayQueue.remove(envelope.id);
+      sentCount += 1;
+      final int hops = target != null
+          ? 0
+          : (envelope.path.length - 1) + 1;
+      await _updateMessage(
+        envelope.id,
+        (ChatMessage item) => item.copyWith(
+          state: item.state.index < MessageState.sent.index
+              ? MessageState.sent
+              : item.state,
+          relayVia: hops,
+        ),
+      );
+    }
+    if (sentCount > 0) await _persist();
+    return sentCount;
+  }
+
+  Future<void> _handleRelay(
+    String endpointId,
+    Map<String, dynamic> wire,
+  ) async {
+    final RelayEnvelope? envelope = RelayEnvelope.fromJson(wire);
+    final String? me = myContactId;
+    if (envelope == null || me == null) return;
+
+    if (envelope.to == me) {
+      if (relaySeen.contains(envelope.id)) return;
+      relaySeen.add(envelope.id);
+      final Map<String, dynamic>? inner = await openRelayEnvelope(
+        identity: _identity!,
+        envelope: envelope,
+        myContactId: me,
+      );
+      if (inner == null) {
+        wireNotice = 'Message relayé illisible.';
+        notifyListeners();
+        return;
+      }
+      if (!contacts.containsKey(envelope.from) &&
+          envelope.fromPub.isNotEmpty) {
+        contacts[envelope.from] = NearbyContact(
+          id: envelope.from,
+          name: envelope.fromName,
+          publicKey: envelope.fromPub,
+          lastSeen: DateTime.now(),
+        );
+      }
+      switch (inner['t']) {
+        case 'msg':
+          await _handleIncomingText('', envelope.from, inner);
+        case 'loc':
+          await _handleIncomingLocation(envelope.from, inner);
+      }
+      await _persist();
+      return;
+    }
+
+    if (relayAlreadySeen(envelope, relaySeen, me)) return;
+    relaySeen.add(envelope.id);
+    if (!canForwardRelay(envelope, me)) return;
+
+    final Uint8List bytes = Uint8List.fromList(
+      utf8.encode(jsonEncode(envelope.toJson())),
+    );
+    if (!relayActive) {
+      relayNotice = relayBatteryOk
+          ? 'Relais coupé : ce message attend.'
+          : 'Relais arrêté : batterie sous 15 %.';
+      relayQueue[envelope.id] = <String, dynamic>{
+        'id': envelope.id,
+        'env': envelope.toJson(),
+        'at': DateTime.now().millisecondsSinceEpoch,
+      };
+      await _persist();
+      return;
+    }
+
+    final RelayEnvelope next = envelope.next(envelope, me);
+    final MeshEndpoint? target = mesh.endpointForContact(envelope.to);
+    final List<MeshEndpoint> neighbours = mesh.connectedEndpoints
+        .where(
+          (MeshEndpoint endpoint) =>
+              endpoint.id != endpointId &&
+              endpoint.contactId != null &&
+              !next.path.contains(endpoint.contactId) &&
+              endpoint.contactId != envelope.to,
+        )
+        .take(2)
+        .toList();
+    final List<MeshEndpoint> targets = target != null
+        ? <MeshEndpoint>[target]
+        : neighbours;
+    final Uint8List forwardBytes = Uint8List.fromList(
+      utf8.encode(jsonEncode(next.toJson())),
+    );
+    bool sent = false;
+    for (final MeshEndpoint endpoint in targets) {
+      if (await mesh.sendTo(endpoint.id, forwardBytes)) sent = true;
+    }
+    if (sent) {
+      relayedMessages += 1;
+      relayedBytes += bytes.length;
+    } else {
+      relayQueue[next.id] = <String, dynamic>{
+        'id': next.id,
+        'env': next.toJson(),
+        'at': DateTime.now().millisecondsSinceEpoch,
+      };
+    }
     await _persist();
   }
 
@@ -608,6 +896,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> onTransportConnected(String endpointId) async {
     await _sendHello(endpointId);
+    await flushRelay();
   }
 
   void onTransportDisconnected(String endpointId) {
@@ -640,6 +929,12 @@ class AppState extends ChangeNotifier {
 
     if (envelope['k'] == 'hello') {
       await _handleHello(endpointId, envelope);
+      await flushRelay();
+      return;
+    }
+
+    if (envelope['k'] == 'relay') {
+      await _handleRelay(endpointId, envelope);
       return;
     }
 
@@ -901,6 +1196,12 @@ class AppState extends ChangeNotifier {
       final String? contactId = endpoint.contactId;
       if (contactId == null) continue;
       await _deliver(message, endpoint.id, contactId);
+    }
+    if (recipients.isEmpty &&
+        message.contactId != null &&
+        (message.kind == MessageKind.text ||
+            message.kind == MessageKind.location)) {
+      await _queueRelay(message, message.contactId!);
     }
   }
 

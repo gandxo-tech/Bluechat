@@ -1021,6 +1021,33 @@ class _ChatScreenState extends State<ChatScreen> {
                   state: _state,
                   threadKey: AppState.conversationKey(contactId: _contactId),
                 ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                  child: Row(
+                    children: <Widget>[
+                      BcIcon(
+                        name: _state.relayStatusFor(_contactId) == 'À portée'
+                            ? BcIconName.check
+                            : _state.relayStatusFor(_contactId).startsWith(
+                                'En route',
+                              )
+                            ? BcIconName.check
+                            : BcIconName.clock,
+                        size: 12,
+                        color: Bc.muted,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          _state.relayStatusFor(_contactId),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 10.5, color: Bc.muted),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
                 if (_state.prefsFor(contactId: _contactId).disappearSeconds >
                     0)
                   Padding(

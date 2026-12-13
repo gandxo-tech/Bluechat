@@ -15,6 +15,7 @@ import 'diagnostics_screen.dart';
 import 'backup_screen.dart';
 import 'legal_screen.dart';
 import 'lock_screen.dart';
+import 'relay_screen.dart';
 import 'security_settings_screen.dart';
 import 'stickers_settings_screen.dart';
 import 'transfer_screen.dart';
@@ -829,6 +830,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               );
                               if (mounted) setState(() {});
                             },
+                          ),
+                          const SizedBox(height: 8),
+                          BcGhost(
+                            label: 'Portée et relais',
+                            icon: BcIconName.bluetooth,
+                            expand: true,
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (BuildContext context) =>
+                                    RelayScreen(state: _state),
+                              ),
+                            ),
                           ),
                           const SizedBox(height: 8),
                           BcGhost(

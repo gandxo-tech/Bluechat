@@ -283,6 +283,7 @@ class ChatMessage {
     this.albumId,
     this.albumCount = 1,
     this.expiresAt,
+    this.relayVia = 0,
   });
 
   final String id;
@@ -323,6 +324,9 @@ class ChatMessage {
   /// Photos envoyées ensemble : même identifiant pour tout l'album.
   final String? albumId;
   final int albumCount;
+
+  /// Nombre de téléphones qui ont relayé ce message (0 = direct).
+  final int relayVia;
 
   /// Moment où le message disparaît, seulement sur ce téléphone.
   final DateTime? expiresAt;
@@ -366,6 +370,7 @@ class ChatMessage {
     String? text,
     String? albumId,
     int? albumCount,
+    int? relayVia,
     DateTime? expiresAt,
   }) {
     return ChatMessage(
@@ -397,6 +402,7 @@ class ChatMessage {
       editedAt: editedAt ?? this.editedAt,
       albumId: albumId ?? this.albumId,
       albumCount: albumCount ?? this.albumCount,
+      relayVia: relayVia ?? this.relayVia,
       expiresAt: expiresAt ?? this.expiresAt,
     );
   }
@@ -430,6 +436,7 @@ class ChatMessage {
     'editedAt': editedAt?.millisecondsSinceEpoch,
     'album': albumId,
     'albumCount': albumCount,
+    'relayVia': relayVia,
     'expiresAt': expiresAt?.millisecondsSinceEpoch,
   };
 
@@ -473,6 +480,7 @@ class ChatMessage {
           : DateTime.fromMillisecondsSinceEpoch(json['editedAt'] as int),
       albumId: json['album'] as String?,
       albumCount: (json['albumCount'] as num?)?.toInt() ?? 1,
+      relayVia: (json['relayVia'] as num?)?.toInt() ?? 0,
       expiresAt: json['expiresAt'] == null
           ? null
           : DateTime.fromMillisecondsSinceEpoch(json['expiresAt'] as int),

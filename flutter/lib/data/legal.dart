@@ -114,6 +114,14 @@ const BcLegalPage conditionsPage = BcLegalPage(
           'nous. Si tu perds le mot de passe, le contenu est perdu. Une fois le '
           'fichier sorti de l\'application, tu restes responsable de ce fichier.',
     ),
+    BcLegalSection(
+      '13. Le relais entre téléphones',
+      'Un téléphone entre deux peut transporter un message sans pouvoir le lire. '
+          'Le message est chiffré pour son destinataire seul : le téléphone qui '
+          'relaie ne voit que l\'adresse et le nombre de sauts restants. '
+          'Tu peux couper le relais dans Réglages → Portée. Sous 15 % de batterie, '
+          'il s\'arrête tout seul.',
+    ),
   ],
 );
 
@@ -160,6 +168,15 @@ const BcLegalPage privacyPage = BcLegalPage(
       'Ni le transfert vers un autre téléphone ni la sauvegarde ne passent par internet. '
           'Aucune donnée ne quitte les deux téléphones. Le fichier de sauvegarde est chiffré '
           'sur l\'appareil avant d\'être enregistré.',
+    ),
+    BcLegalSection(
+      'Le relais entre téléphones',
+      'Un message peut passer par un téléphone entre toi et ton contact, par exemple '
+          'quand vous êtes trop loin. Ce téléphone transporte le message sans '
+          'pouvoir le lire : il est chiffré pour ton contact seul. Il ne garde que '
+          'l\'adresse, le nombre de sauts et la liste des téléphones déjà traversés. '
+          'Le relais s\'arrête sous 15 % de batterie et tu peux le couper dans '
+          'Réglages → Portée.',
     ),
     BcLegalSection(
       'Le filtre de sécurité',

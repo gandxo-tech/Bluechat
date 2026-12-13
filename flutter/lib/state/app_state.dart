@@ -31,6 +31,7 @@ class _IncomingTransfer {
     required this.msgId,
     required this.contactId,
     required this.endpointId,
+    this.caption = '',
   });
 
   final String id;
@@ -51,6 +52,7 @@ class _IncomingTransfer {
   final String msgId;
   final String contactId;
   final String endpointId;
+  final String caption;
   int received = 0;
 }
 
@@ -100,6 +102,9 @@ class AppState extends ChangeNotifier {
   /// Contrôles en attente (réactions, modifications) quand le contact est
   /// hors de portée. Ils partent dès que la clé est partagée.
   List<Map<String, dynamic>> outbox = <Map<String, dynamic>>[];
+
+  /// Transferts en attente quand le destinataire est hors de portée.
+  List<Map<String, dynamic>> transfers = <Map<String, dynamic>>[];
 
   /// Filtre local des messages reçus. Jamais les messages envoyés.
   SafetySettings safety = const SafetySettings();
@@ -210,6 +215,9 @@ class AppState extends ChangeNotifier {
           ),
         );
       }
+      transfers = ((snapshot['transfers'] as List<dynamic>?) ?? <dynamic>[])
+          .map((dynamic row) => Map<String, dynamic>.from(row as Map))
+          .toList();
       outbox = ((snapshot['outbox'] as List<dynamic>?) ?? <dynamic>[])
           .map((dynamic row) => Map<String, dynamic>.from(row as Map))
           .toList();
@@ -266,6 +274,7 @@ class AppState extends ChangeNotifier {
     ),
     'roomLog': roomLog,
     'outbox': outbox,
+    'transfers': transfers,
     'safety': safety.toJson(),
     'safetyLog': safetyLog
         .map((SafetyLogEntry entry) => entry.toJson())
@@ -722,13 +731,14 @@ class AppState extends ChangeNotifier {
     int durationMs = 0,
     String? contactId,
     String? roomId,
+    String caption = '',
   }) async {
     if (roomId != null && roomById(roomId)?.status != RoomStatus.active) {
       return;
     }
     final ChatMessage message = ChatMessage(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
-      text: '',
+      text: caption,
       at: DateTime.now(),
       outgoing: true,
       kind: kind,
@@ -1554,7 +1564,150 @@ class AppState extends ChangeNotifier {
   }
 
   /// Renvoie les contrôles qui attendaient un contact à portée.
+  /// Transfère des messages vers des contacts ou des salons.
+  /// Renvoie les noms des destinataires touchés.
+  Future<List<String>> transferMessages(
+    List<String> messageIds,
+    List<String> destinations,
+  ) async {
+    final List<String> names = <String>[];
+    for (final String destination in destinations) {
+      final bool room = destination.startsWith('room:');
+      final String id = destination.substring(destination.indexOf(':') + 1);
+      final String? destinationName = room
+          ? roomById(id)?.name
+          : contactName(id);
+      if (destinationName != null) names.add(destinationName);
+      for (final String messageId in messageIds) {
+        final ChatMessage? message = messages
+            .where((ChatMessage item) => item.id == messageId)
+            .firstOrNull;
+        if (message == null || message.deleted) continue;
+        final bool online = room
+            ? _roomHasEndpoint(id)
+            : mesh.endpointForContact(id) != null;
+        if (!online) {
+          _queueTransfer(destination, messageId);
+          continue;
+        }
+        if (room) {
+          await _sendTransferCopy(message, roomId: id);
+        } else {
+          await _sendTransferCopy(message, contactId: id);
+        }
+      }
+    }
+    await _persist();
+    return names;
+  }
+
+  bool _roomHasEndpoint(String roomId) =>
+      _recipientsFor(
+        ChatMessage(
+          id: '',
+          text: '',
+          at: DateTime.now(),
+          outgoing: true,
+          state: MessageState.sent,
+          roomId: roomId,
+        ),
+      ).isNotEmpty;
+
+  void _queueTransfer(String destination, String messageId) {
+    final bool exists = transfers.any(
+      (Map<String, dynamic> item) =>
+          item['to'] == destination && item['mid'] == messageId,
+    );
+    if (exists) return;
+    transfers = <Map<String, dynamic>>[
+      <String, dynamic>{
+        'id': '${DateTime.now().microsecondsSinceEpoch}-$destination',
+        'to': destination,
+        'mid': messageId,
+        'at': DateTime.now().millisecondsSinceEpoch,
+      },
+      ...transfers,
+    ].take(200).toList();
+  }
+
+  Future<void> _sendTransferCopy(
+    ChatMessage message, {
+    String? contactId,
+    String? roomId,
+  }) async {
+    if (message.kind == MessageKind.text) {
+      if (message.text.trim().isEmpty) return;
+      await sendText(message.text, contactId: contactId, roomId: roomId);
+      return;
+    }
+    final String? path = message.filePath;
+    if (path == null || !File(path).existsSync()) return;
+    await sendAttachment(
+      path: path,
+      name: message.fileName ?? 'fichier',
+      size: message.fileSize,
+      kind: message.kind,
+      durationMs: message.durationMs,
+      contactId: contactId,
+      roomId: roomId,
+      caption: message.text,
+    );
+  }
+
+  /// Supprime une sélection, mais seulement les messages envoyés par nous.
+  Future<int> deleteOwnMessages(List<String> ids) async {
+    final Set<String> own = messages
+        .where(
+          (ChatMessage item) =>
+              ids.contains(item.id) && item.outgoing && !item.deleted,
+        )
+        .map((ChatMessage item) => item.id)
+        .toSet();
+    if (own.isEmpty) return 0;
+    messages = messages.where((ChatMessage item) => !own.contains(item.id)).toList();
+    await _persist();
+    return own.length;
+  }
+
+  /// Renvoie les transferts qui attendaient un destinataire à portée.
+  Future<void> _flushTransfers() async {
+    if (transfers.isEmpty) return;
+    final List<Map<String, dynamic>> pending = List<Map<String, dynamic>>.from(
+      transfers,
+    );
+    for (final Map<String, dynamic> entry in pending) {
+      final String? destination = entry['to'] as String?;
+      final String? messageId = entry['mid'] as String?;
+      if (destination == null || messageId == null) continue;
+      final bool room = destination.startsWith('room:');
+      final String id = destination.substring(destination.indexOf(':') + 1);
+      final bool online = room
+          ? _roomHasEndpoint(id)
+          : mesh.endpointForContact(id) != null;
+      if (!online) continue;
+      final ChatMessage? message = messages
+          .where((ChatMessage item) => item.id == messageId)
+          .firstOrNull;
+      if (message == null || message.deleted) {
+        transfers = transfers
+            .where((Map<String, dynamic> item) => item['id'] != entry['id'])
+            .toList();
+        continue;
+      }
+      if (room) {
+        await _sendTransferCopy(message, roomId: id);
+      } else {
+        await _sendTransferCopy(message, contactId: id);
+      }
+      transfers = transfers
+          .where((Map<String, dynamic> item) => item['id'] != entry['id'])
+          .toList();
+      await _persist();
+    }
+  }
+
   Future<void> _flushOutbox() async {
+    await _flushTransfers();
     if (outbox.isEmpty) return;
     final List<Map<String, dynamic>> pending = List<Map<String, dynamic>>.from(
       outbox,
@@ -2064,6 +2217,7 @@ class AppState extends ChangeNotifier {
         'kind': message.kind.name,
         'dur': message.durationMs,
         'room': message.roomId,
+        'text': message.text,
       });
       // Le destinataire prépare son fichier et répond fileAck last=-1.
       await _waitForChunkAck(message.id, -1);
@@ -2146,6 +2300,7 @@ class AppState extends ChangeNotifier {
       msgId: (inner['msgId'] as String?) ?? tid,
       contactId: contactId,
       endpointId: endpointId,
+      caption: (inner['text'] as String?) ?? '',
     );
     final ({SafetyLevel action, SafetyHit? hit}) screened =
         await _screenReceived(
@@ -2244,7 +2399,7 @@ class AppState extends ChangeNotifier {
       ...messages,
       ChatMessage(
         id: transfer.msgId,
-        text: '',
+        text: transfer.caption,
         at: DateTime.now(),
         outgoing: false,
         kind: transfer.kind,

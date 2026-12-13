@@ -35,6 +35,7 @@ class MessageBubble extends StatelessWidget {
     this.onEdit,
     this.onSelect,
     this.nameFor,
+    this.onForward,
   });
 
   final ChatMessage message;
@@ -62,6 +63,7 @@ class MessageBubble extends StatelessWidget {
   final VoidCallback? onEdit;
   final VoidCallback? onSelect;
   final String Function(String key)? nameFor;
+  final VoidCallback? onForward;
 
   static String formatDuration(int ms) => BcFormat.duration(ms);
 
@@ -127,6 +129,15 @@ class MessageBubble extends StatelessWidget {
                     onTap: () {
                       Navigator.of(sheet).pop();
                       onEdit!();
+                    },
+                  ),
+                if (onForward != null)
+                  _Action(
+                    icon: BcIconName.send,
+                    label: 'Transférer',
+                    onTap: () {
+                      Navigator.of(sheet).pop();
+                      onForward!();
                     },
                   ),
                 if (onSelect != null && (onReply != null || onCopy != null))
@@ -846,7 +857,14 @@ class _Action extends StatelessWidget {
         children: <Widget>[
           BcIcon(name: icon, size: 18, color: tone),
           const SizedBox(width: 12),
-          Text(label, style: TextStyle(fontSize: 14, color: tone)),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 14, color: tone),
+            ),
+          ),
         ],
       ),
     );

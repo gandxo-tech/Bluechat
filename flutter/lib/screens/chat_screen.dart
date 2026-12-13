@@ -19,6 +19,7 @@ import '../data/stickers.dart';
 import '../widgets/message_bubble.dart';
 import '../widgets/safety_bar.dart';
 import '../widgets/sticker_keyboard.dart';
+import '../widgets/transfer_sheet.dart';
 import 'sticker_pack_screens.dart';
 import '../widgets/send_sheets.dart';
 
@@ -293,6 +294,21 @@ class _ChatScreenState extends State<ChatScreen> {
     });
   }
 
+  Future<void> _forwardMessages(List<ChatMessage> picked) async {
+    if (picked.isEmpty) return;
+    final List<String>? targets = await pickTransferTargets(context, _state);
+    if (targets == null || targets.isEmpty || !mounted) return;
+    final List<String> names = await _state.transferMessages(
+      picked.map((ChatMessage item) => item.id).toList(),
+      targets,
+    );
+    if (!mounted) return;
+    final String label = names.isEmpty ? 'destinataire' : names.join(', ');
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(SnackBar(content: Text('Transféré à $label.')));
+  }
+
   Future<void> _deleteSelected() async {
     final bool? ok = await showDialog<bool>(
       context: context,
@@ -314,12 +330,21 @@ class _ChatScreenState extends State<ChatScreen> {
       ),
     );
     if (ok != true) return;
-    await _state.deleteMessages(_selected.toList());
+    final int count = await _state.deleteOwnMessages(_selected.toList());
     if (!mounted) return;
     setState(() {
       _selected.clear();
       _selectionMode = false;
     });
+    if (count == 0) {
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Suppression impossible : ce message est reçu.'),
+          ),
+        );
+    }
   }
 
   Future<void> _attachmentMenu() async {
@@ -670,6 +695,20 @@ class _ChatScreenState extends State<ChatScreen> {
                         ),
                       ),
                       IconButton(
+                        onPressed: _selected.isEmpty
+                            ? null
+                            : () => _forwardMessages(
+                                _messages
+                                    .where(
+                                      (ChatMessage item) =>
+                                          _selected.contains(item.id),
+                                    )
+                                    .toList(),
+                              ),
+                        tooltip: 'Transférer',
+                        icon: BcIcon(name: BcIconName.send, color: Bc.white),
+                      ),
+                      IconButton(
                         onPressed: _selected.isEmpty ? null : _copySelected,
                         tooltip: 'Copier',
                         icon: BcIcon(name: BcIconName.copy, color: Bc.white),
@@ -994,6 +1033,7 @@ class _ChatScreenState extends State<ChatScreen> {
           highlight: _highlight == message.id,
           onTap: _selectionMode ? () => _toggleSelection(message) : null,
           onReact: (String emoji) => _state.setReaction(message.id, emoji),
+          onForward: () => _forwardMessages(<ChatMessage>[message]),
           onSelect: () => _toggleSelection(message),
           nameFor: (String key) => _state.contactName(key) ?? 'Quelqu\'un',
           onEdit: message.editable

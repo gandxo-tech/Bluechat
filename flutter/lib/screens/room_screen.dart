@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../data/format.dart';
 import '../data/models.dart';
 import '../state/app_state.dart';
 import '../theme/bc_theme.dart';
 import '../theme/bc_widgets.dart';
 import '../widgets/message_bubble.dart';
+import '../widgets/transfer_sheet.dart';
 
 class RoomScreen extends StatefulWidget {
   const RoomScreen({required this.state, required this.roomId, super.key});
@@ -23,6 +25,8 @@ class _RoomScreenState extends State<RoomScreen> {
   final ScrollController _scroll = ScrollController();
   ChatMessage? _replyingTo;
   ChatMessage? _editing;
+  bool _selectionMode = false;
+  final Set<String> _selected = <String>{};
   bool _markingRead = false;
 
   AppState get _state => widget.state;
@@ -124,6 +128,114 @@ class _RoomScreenState extends State<RoomScreen> {
     );
   }
 
+  void _toggleSelection(ChatMessage message) {
+    setState(() {
+      _selectionMode = true;
+      if (!_selected.remove(message.id)) _selected.add(message.id);
+      if (_selected.isEmpty) _selectionMode = false;
+    });
+  }
+
+  Future<void> _forwardSelected() async {
+    final List<ChatMessage> picked = _messages
+        .where((ChatMessage item) => _selected.contains(item.id))
+        .toList();
+    if (picked.isEmpty) return;
+    final List<String>? targets = await pickTransferTargets(context, _state);
+    if (targets == null || targets.isEmpty || !mounted) return;
+    final List<String> names = await _state.transferMessages(
+      picked.map((ChatMessage item) => item.id).toList(),
+      targets,
+    );
+    if (!mounted) return;
+    setState(() {
+      _selected.clear();
+      _selectionMode = false;
+    });
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            'Transféré à ${names.isEmpty ? 'destinataire' : names.join(', ')}.',
+          ),
+        ),
+      );
+  }
+
+  Future<void> _forwardSelectedOne(ChatMessage message) async {
+    final List<String>? targets = await pickTransferTargets(context, _state);
+    if (targets == null || targets.isEmpty || !mounted) return;
+    final List<String> names = await _state.transferMessages(
+      <String>[message.id],
+      targets,
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            'Transféré à ${names.isEmpty ? 'destinataire' : names.join(', ')}.',
+          ),
+        ),
+      );
+  }
+
+  Future<void> _copySelected() async {
+    final String text = _messages
+        .where((ChatMessage item) => _selected.contains(item.id))
+        .map(
+          (ChatMessage item) =>
+              item.text.isEmpty ? BcFormat.preview(item) : item.text,
+        )
+        .join('\n');
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) return;
+    setState(() {
+      _selected.clear();
+      _selectionMode = false;
+    });
+  }
+
+  Future<void> _deleteSelected() async {
+    final bool? ok = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) => AlertDialog(
+        title: const Text('Supprimer ces messages ?'),
+        content: const Text(
+          'Seuls tes propres messages seront supprimés de ce téléphone.',
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Annuler'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text('Supprimer', style: TextStyle(color: Bc.red)),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    final int count = await _state.deleteOwnMessages(_selected.toList());
+    if (!mounted) return;
+    setState(() {
+      _selected.clear();
+      _selectionMode = false;
+    });
+    if (count == 0) {
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Suppression impossible : ce message est reçu.'),
+          ),
+        );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final Room? room = _room;
@@ -156,6 +268,59 @@ class _RoomScreenState extends State<RoomScreen> {
                   ],
                 ),
               ),
+              if (_selectionMode)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 8, 4),
+                  child: Row(
+                    children: <Widget>[
+                      Text(
+                        '${_selected.length} sélectionné(s)',
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const Spacer(),
+                      IconButton(
+                        onPressed: _selected.isEmpty
+                            ? null
+                            : _forwardSelected,
+                        tooltip: 'Transférer',
+                        icon: BcIcon(
+                          name: BcIconName.send,
+                          color: Bc.white,
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: _selected.isEmpty ? null : _copySelected,
+                        tooltip: 'Copier',
+                        icon: BcIcon(
+                          name: BcIconName.copy,
+                          color: Bc.white,
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: _selected.isEmpty ? null : _deleteSelected,
+                        tooltip: 'Supprimer',
+                        icon: BcIcon(
+                          name: BcIconName.trash,
+                          color: Bc.red,
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => setState(() {
+                          _selectionMode = false;
+                          _selected.clear();
+                        }),
+                        tooltip: 'Quitter',
+                        icon: BcIcon(
+                          name: BcIconName.close,
+                          color: Bc.white,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
                 child: Column(
@@ -281,6 +446,13 @@ class _RoomScreenState extends State<RoomScreen> {
                           final ChatMessage message = messages[index];
                           return MessageBubble(
                             message: message,
+                            selected: _selected.contains(message.id),
+                            selectionMode: _selectionMode,
+                            onTap: _selectionMode
+                                ? () => _toggleSelection(message)
+                                : null,
+                            onSelect: () => _toggleSelection(message),
+                            onForward: () => _forwardSelectedOne(message),
                             senderName: message.outgoing
                                 ? null
                                 : (_state.contactName(message.contactId) ?? 'Membre'),

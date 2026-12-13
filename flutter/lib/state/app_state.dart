@@ -12,6 +12,7 @@ import '../data/bundle.dart';
 import '../data/format.dart';
 import '../data/stickers.dart';
 import '../data/local_store.dart';
+import '../data/comfort.dart';
 import '../data/models.dart';
 import '../data/safety.dart';
 import '../nearby/mesh.dart';
@@ -91,6 +92,11 @@ class AppState extends ChangeNotifier {
   BcThemeMode themeMode = BcThemeMode.system;
   BcTextSize textSize = BcTextSize.normal;
   bool notifications = true;
+  bool notifyPreview = true;
+
+  /// Discussion visible à l'écran : elle ne produit pas de notification.
+  String? activeThread;
+  bool appInBackground = false;
   DateTime? termsAcceptedAt;
   List<String> recentEmojis = <String>[];
   Map<String, ChatPrefs> prefs = <String, ChatPrefs>{};
@@ -179,6 +185,10 @@ class AppState extends ChangeNotifier {
           .map(
             (dynamic row) => ChatMessage.fromJson(row as Map<String, dynamic>),
           )
+          .where(
+            (ChatMessage item) =>
+                item.expiresAt == null || item.expiresAt!.isAfter(DateTime.now()),
+          )
           .toList();
       final List<dynamic> people =
           (snapshot['contacts'] as List<dynamic>?) ?? <dynamic>[];
@@ -196,6 +206,7 @@ class AppState extends ChangeNotifier {
       themeMode = BcThemeMode.fromId(snapshot['appearance'] as String?);
       textSize = BcTextSize.fromId(snapshot['textSize'] as String?);
       notifications = snapshot['notifications'] != false;
+      notifyPreview = snapshot['notifyPreview'] != false;
       final int? accepted = snapshot['termsAt'] as int?;
       if (accepted != null) {
         termsAcceptedAt = DateTime.fromMillisecondsSinceEpoch(accepted);
@@ -266,6 +277,7 @@ class AppState extends ChangeNotifier {
     'appearance': themeMode.name,
     'textSize': textSize.name,
     'notifications': notifications,
+    'notifyPreview': notifyPreview,
     'termsAt': termsAcceptedAt?.millisecondsSinceEpoch,
     'recentEmojis': recentEmojis,
     'prefs': prefs.map(
@@ -318,6 +330,81 @@ class AppState extends ChangeNotifier {
   Future<void> setNotifications(bool value) async {
     notifications = value;
     await _persist();
+  }
+
+  Future<void> setNotifyPreview(bool value) async {
+    notifyPreview = value;
+    await _persist();
+  }
+
+  Future<void> setDisappear({
+    String? contactId,
+    String? roomId,
+    required int seconds,
+  }) async {
+    final String key = conversationKey(contactId: contactId, roomId: roomId);
+    await updatePrefs(
+      key,
+      (ChatPrefs item) => item.copyWith(disappearSeconds: seconds),
+    );
+  }
+
+  /// Supprime localement les messages arrivés à échéance.
+  Future<int> purgeExpired([DateTime? at]) async {
+    final DateTime now = at ?? DateTime.now();
+    final List<ChatMessage> expired = messages
+        .where(
+          (ChatMessage item) =>
+              item.expiresAt != null && !item.expiresAt!.isAfter(now),
+        )
+        .toList();
+    if (expired.isEmpty) return 0;
+    for (final ChatMessage message in expired) {
+      final String? path = message.filePath;
+      if (path != null) {
+        try {
+          final File file = File(path);
+          if (file.existsSync()) file.deleteSync();
+        } on Object {
+          // Fichier déjà absent.
+        }
+      }
+    }
+    final Set<String> ids = expired.map((ChatMessage item) => item.id).toSet();
+    messages = messages
+        .where((ChatMessage item) => !ids.contains(item.id))
+        .toList();
+    await _persist();
+    return expired.length;
+  }
+
+  /// Vrai si une notification doit s'afficher pour ce message.
+  bool shouldNotify(ChatMessage message) {
+    if (!notifications || !appInBackground) return false;
+    if (message.deleted) return false;
+    if (prefsFor(contactId: message.contactId, roomId: message.roomId).muted) {
+      return false;
+    }
+    return activeThread !=
+        conversationKey(contactId: message.contactId, roomId: message.roomId);
+  }
+
+  Future<void> _notifyFor(ChatMessage message) async {
+    if (!shouldNotify(message)) return;
+    final String title = message.roomId != null
+        ? (roomById(message.roomId!)?.name ?? 'Salon')
+        : (contactName(message.contactId) ?? 'Bluechat');
+    final String body = switch (message.kind) {
+      MessageKind.photo => 'Photo',
+      MessageKind.file => 'Fichier',
+      MessageKind.audio => 'Message vocal',
+      MessageKind.location => 'Position',
+      MessageKind.sticker => 'Autocollant',
+      MessageKind.text || MessageKind.system => notifyPreview
+          ? (message.text.isEmpty ? 'Nouveau message' : message.text)
+          : 'Nouveau message',
+    };
+    await Comfort.notify(title, body);
   }
 
   /// Les deux cases de l'entrée sont obligatoires : l'accord est gardé ici.
@@ -593,6 +680,8 @@ class AppState extends ChangeNotifier {
         await _handleReaction(contactId, inner);
       case 'edit':
         await _handleEdit(contactId, inner);
+      case 'loc':
+        await _handleIncomingLocation(contactId, inner);
       case 'fileDone':
         await _handleFileDone(inner);
       default:
@@ -732,6 +821,8 @@ class AppState extends ChangeNotifier {
     String? contactId,
     String? roomId,
     String caption = '',
+    String? albumId,
+    int albumCount = 1,
   }) async {
     if (roomId != null && roomById(roomId)?.status != RoomStatus.active) {
       return;
@@ -749,6 +840,55 @@ class AppState extends ChangeNotifier {
       fileSize: size,
       durationMs: durationMs,
       transferTotal: size == 0 ? 1 : (size / chunkSize).ceil(),
+      albumId: albumId,
+      albumCount: albumCount,
+    );
+    messages = <ChatMessage>[...messages, message];
+    await _persist();
+    await _dispatch(message);
+  }
+
+  /// Envoie plusieurs photos en un seul album, avec une légende unique.
+  Future<void> sendAlbum({
+    required List<String> paths,
+    required List<int> sizes,
+    String caption = '',
+    String? contactId,
+    String? roomId,
+  }) async {
+    if (paths.isEmpty) return;
+    final String albumId =
+        'album-${DateTime.now().microsecondsSinceEpoch.toString()}';
+    for (int index = 0; index < paths.length; index += 1) {
+      await sendAttachment(
+        path: paths[index],
+        name: 'photo-${index + 1}.jpg',
+        size: sizes[index],
+        kind: MessageKind.photo,
+        contactId: contactId,
+        roomId: roomId,
+        caption: index == 0 ? caption : '',
+        albumId: albumId,
+        albumCount: paths.length,
+      );
+    }
+  }
+
+  /// Envoie une position approximative, sans réseau.
+  Future<void> sendLocation({
+    required double lat,
+    required double lng,
+    String? contactId,
+    String? roomId,
+  }) async {
+    final ChatMessage message = ChatMessage(
+      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      text: '$lat,$lng',
+      at: DateTime.now(),
+      outgoing: true,
+      kind: MessageKind.location,
+      contactId: contactId,
+      roomId: roomId,
     );
     messages = <ChatMessage>[...messages, message];
     await _persist();
@@ -769,6 +909,29 @@ class AppState extends ChangeNotifier {
     String endpointId,
     String contactId,
   ) async {
+    if (message.kind == MessageKind.location) {
+      final List<String> parts = message.text.split(',');
+      if (parts.length != 2) return;
+      final String sealed = await _seal(contactId, <String, dynamic>{
+        't': 'loc',
+        'id': message.id,
+        'lat': double.tryParse(parts[0]),
+        'lng': double.tryParse(parts[1]),
+        'at': message.at.millisecondsSinceEpoch,
+        'room': message.roomId,
+      });
+      final bool sent = await mesh.sendTo(
+        endpointId,
+        Uint8List.fromList(utf8.encode(sealed)),
+      );
+      if (sent) {
+        await _updateMessage(
+          message.id,
+          (ChatMessage item) => item.copyWith(state: MessageState.sent),
+        );
+      }
+      return;
+    }
     if (message.kind == MessageKind.text) {
       final String sealed = await _seal(contactId, <String, dynamic>{
         't': 'msg',
@@ -1318,6 +1481,37 @@ class AppState extends ChangeNotifier {
     return list;
   }
 
+  Future<void> _handleIncomingLocation(
+    String contactId,
+    Map<String, dynamic> inner,
+  ) async {
+    final String? id = inner['id'] as String?;
+    final num? lat = inner['lat'] as num?;
+    final num? lng = inner['lng'] as num?;
+    if (id == null || lat == null || lng == null) return;
+    if (isBlocked(contactId) || isAutoBlocked(contactId)) return;
+    final String? roomId = inner['room'] as String?;
+    if (roomId != null) {
+      await _ensureRoomFromWire(roomId, inner, contactId);
+    }
+    if (messages.any((ChatMessage item) => item.id == id)) return;
+    final ChatMessage message = ChatMessage(
+      id: id,
+      text: '${lat.toDouble()},${lng.toDouble()}',
+      at: DateTime.fromMillisecondsSinceEpoch(
+        (inner['at'] as int?) ?? DateTime.now().millisecondsSinceEpoch,
+      ),
+      outgoing: false,
+      kind: MessageKind.location,
+      contactId: contactId,
+      roomId: roomId,
+      state: MessageState.delivered,
+    );
+    messages = <ChatMessage>[...messages, message];
+    await _persist();
+    await _notifyFor(message);
+  }
+
   Future<void> _handleIncomingText(
     String endpointId,
     String contactId,
@@ -1383,6 +1577,7 @@ class AppState extends ChangeNotifier {
         ),
       ];
       await _persist();
+      await _notifyFor(messages.last);
     }
     await _sendAck(endpointId, contactId, id, MessageState.delivered);
   }
@@ -1784,6 +1979,8 @@ class AppState extends ChangeNotifier {
         )
         .toList();
     if (unread.isEmpty) return;
+    final int disappear = prefsForKey(key).disappearSeconds;
+    final DateTime until = DateTime.now().add(Duration(seconds: disappear));
     messages = messages
         .map(
           (ChatMessage item) =>
@@ -1792,7 +1989,10 @@ class AppState extends ChangeNotifier {
                   (roomId != null
                       ? item.roomId == roomId
                       : item.roomId == null && item.contactId == contactId)
-              ? item.copyWith(state: MessageState.read)
+              ? item.copyWith(
+                  state: MessageState.read,
+                  expiresAt: disappear > 0 ? until : null,
+                )
               : item,
         )
         .toList();
@@ -2449,6 +2649,7 @@ class AppState extends ChangeNotifier {
       ),
     ];
     await _persist();
+    await _notifyFor(messages.last);
     await _sendControl(
       transfer.endpointId,
       transfer.contactId,

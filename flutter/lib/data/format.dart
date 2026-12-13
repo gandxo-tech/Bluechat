@@ -63,6 +63,8 @@ class BcFormat {
     switch (message.kind) {
       case MessageKind.photo:
         return '${prefix}Photo';
+      case MessageKind.location:
+        return '${prefix}Position';
       case MessageKind.file:
         return '${prefix}Fichier';
       case MessageKind.audio:

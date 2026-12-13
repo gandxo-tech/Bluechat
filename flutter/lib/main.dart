@@ -66,10 +66,13 @@ class _BluechatAppState extends State<BluechatApp> with WidgetsBindingObserver {
     // L'app passe au second plan : la veille native prend le relais du pont
     // Bluetooth. Au retour, l'app reprend et traite les messages en attente.
     if (state == AppLifecycleState.paused) {
+      widget.state.appInBackground = true;
       widget.state.stopNearby();
     } else if (state == AppLifecycleState.resumed) {
+      widget.state.appInBackground = false;
       widget.state.startNearby();
       widget.state.drainVeille();
+      widget.state.purgeExpired();
     }
   }
 

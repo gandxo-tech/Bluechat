@@ -1,7 +1,12 @@
 package tech.gandxo.bluechat
 
 import android.Manifest
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Intent
+import android.location.LocationManager
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -18,6 +23,7 @@ class MainActivity : FlutterActivity() {
     private lateinit var bridge: NearbyBridge
     private var pendingPermissionResult: MethodChannel.Result? = null
     private var pendingNotificationResult: MethodChannel.Result? = null
+    private var pendingLocationResult: MethodChannel.Result? = null
     private var lastPermissionResult: Map<String, Any?> = emptyMap<String, Any?>()
 
     private fun summary(denied: List<String>): Map<String, Any?> = mapOf(
@@ -74,6 +80,8 @@ class MainActivity : FlutterActivity() {
                     }
                 },
             )
+
+        configureComfort(flutterEngine)
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "tech.gandxo.bluechat/veille")
             .setMethodCallHandler { call, result ->
@@ -166,6 +174,98 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    private fun configureComfort(flutterEngine: FlutterEngine) {
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "tech.gandxo.bluechat/comfort")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "notify" -> {
+                        showMessageNotification(
+                            call.argument<String>("title") ?: "Bluechat",
+                            call.argument<String>("body") ?: "Nouveau message",
+                        )
+                        result.success(null)
+                    }
+                    "location" -> requestOrSendLocation(result)
+                    "openMap" -> {
+                        val lat = call.argument<Number>("lat")?.toDouble()
+                        val lng = call.argument<Number>("lng")?.toDouble()
+                        if (lat != null && lng != null) {
+                            openSafely(
+                                Intent(
+                                    Intent.ACTION_VIEW,
+                                    Uri.parse("geo:$lat,$lng?q=$lat,$lng"),
+                                ),
+                            )
+                        }
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    private fun showMessageNotification(title: String, body: String) {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+        val manager = getSystemService(NotificationManager::class.java)
+        if (Build.VERSION.SDK_INT >= 26) {
+            manager.createNotificationChannel(
+                NotificationChannel(
+                    "bluechat_messages",
+                    "Messages Bluechat",
+                    NotificationManager.IMPORTANCE_HIGH,
+                ),
+            )
+        }
+        val intent = Intent(this, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        val pending = PendingIntent.getActivity(
+            this,
+            0,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val notification = Notification.Builder(this, "bluechat_messages")
+            .setSmallIcon(android.R.drawable.ic_dialog_email)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setAutoCancel(true)
+            .setContentIntent(pending)
+            .build()
+        manager.notify(7301, notification)
+    }
+
+    private fun requestOrSendLocation(result: MethodChannel.Result) {
+        if (ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.ACCESS_COARSE_LOCATION,
+            ) == PackageManager.PERMISSION_GRANTED
+        ) {
+            result.success(lastLocation())
+            return
+        }
+        pendingLocationResult = result
+        ActivityCompat.requestPermissions(
+            this,
+            arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION),
+            LOCATION_REQUEST,
+        )
+    }
+
+    private fun lastLocation(): Map<String, Any?>? {
+        val manager = getSystemService(LOCATION_SERVICE) as LocationManager
+        val location = manager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+            ?: manager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
+            ?: return null
+        return mapOf("lat" to location.latitude, "lng" to location.longitude)
     }
 
     private fun veilleStatus(): Map<String, Any?> {
@@ -266,6 +366,17 @@ class MainActivity : FlutterActivity() {
         grantResults: IntArray,
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == LOCATION_REQUEST) {
+            if (grantResults.isNotEmpty() &&
+                grantResults[0] == PackageManager.PERMISSION_GRANTED
+            ) {
+                pendingLocationResult?.success(lastLocation())
+            } else {
+                pendingLocationResult?.success(null)
+            }
+            pendingLocationResult = null
+            return
+        }
         if (requestCode == NOTIFICATION_REQUEST) {
             pendingNotificationResult?.success(
                 grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED,
@@ -298,6 +409,7 @@ class MainActivity : FlutterActivity() {
     companion object {
         private const val PERMISSION_REQUEST = 4311
         private const val NOTIFICATION_REQUEST = 4312
+        private const val LOCATION_REQUEST = 4313
 
         /** Le bouton « Régler » de la notification demande l'écran Veille. */
         @Volatile

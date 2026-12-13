@@ -3,8 +3,10 @@ import 'dart:io';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 
+import '../data/comfort.dart';
 import '../data/emojis.dart';
 import '../data/safety.dart';
+import '../screens/media_viewer_screen.dart';
 import 'emoji_picker.dart';
 import 'safety_notice.dart';
 
@@ -626,6 +628,68 @@ class _Body extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     switch (message.kind) {
+      case MessageKind.location:
+        final List<String> coords = message.text.split(',');
+        final double? lat = coords.length == 2
+            ? double.tryParse(coords[0])
+            : null;
+        final double? lng = coords.length == 2
+            ? double.tryParse(coords[1])
+            : null;
+        return Container(
+          width: 220,
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF3F6FC),
+            border: Border.all(color: const Color(0xFFD9E2F0)),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Row(
+                children: <Widget>[
+                  BcIcon(
+                    name: BcIconName.pin,
+                    size: 18,
+                    color: Color(0xFF2E6BFF),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Position approximative',
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF16213A),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                lat == null || lng == null
+                    ? 'Position'
+                    : '${lat.toStringAsFixed(3)}, ${lng.toStringAsFixed(3)}',
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: Color(0xFF6B7A90),
+                ),
+              ),
+              if (lat != null && lng != null)
+                TextButton(
+                  onPressed: () => Comfort.openMap(lat, lng),
+                  style: TextButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(0, 30),
+                  ),
+                  child: const Text(
+                    'Ouvrir dans Plans',
+                    style: TextStyle(fontSize: 11.5),
+                  ),
+                ),
+            ],
+          ),
+        );
       case MessageKind.photo:
         final bool exists =
             message.filePath != null && File(message.filePath!).existsSync();
@@ -633,13 +697,23 @@ class _Body extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             if (exists)
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: Image.file(
-                  File(message.filePath!),
-                  width: 220,
-                  fit: BoxFit.cover,
-                  cacheWidth: 640,
+              GestureDetector(
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => MediaViewerScreen(
+                      paths: <String>[message.filePath!],
+                      caption: message.text,
+                    ),
+                  ),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: Image.file(
+                    File(message.filePath!),
+                    width: 220,
+                    fit: BoxFit.cover,
+                    cacheWidth: 640,
+                  ),
                 ),
               )
             else

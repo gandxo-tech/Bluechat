@@ -49,6 +49,7 @@ class _RoomScreenState extends State<RoomScreen> {
   void initState() {
     super.initState();
     _state.addListener(_onState);
+    _state.activeThread = AppState.conversationKey(roomId: widget.roomId);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await _state.markConversationRead(roomId: widget.roomId);
       final String? focusId = widget.focusMessageId;
@@ -63,6 +64,10 @@ class _RoomScreenState extends State<RoomScreen> {
   @override
   void dispose() {
     _state.removeListener(_onState);
+    if (_state.activeThread ==
+        AppState.conversationKey(roomId: widget.roomId)) {
+      _state.activeThread = null;
+    }
     _field.dispose();
     _composerFocus.dispose();
     _scroll.dispose();

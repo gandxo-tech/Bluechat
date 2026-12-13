@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -17,6 +18,9 @@ import '../widgets/bc_avatar.dart';
 import '../widgets/emoji_picker.dart';
 import '../data/stickers.dart';
 import '../widgets/message_bubble.dart';
+import '../data/comfort.dart';
+import 'media_screen.dart';
+import '../screens/media_viewer_screen.dart';
 import 'search_screen.dart';
 import '../widgets/safety_bar.dart';
 import '../widgets/pinned_sheet.dart';
@@ -83,6 +87,7 @@ class _ChatScreenState extends State<ChatScreen> {
     super.initState();
     _state.addListener(_onState);
     _state.mesh.addListener(_onState);
+    _state.activeThread = AppState.conversationKey(contactId: _contactId);
     _field.text = _state.prefsFor(contactId: _contactId).draft;
     _field.addListener(_onTyping);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -106,6 +111,10 @@ class _ChatScreenState extends State<ChatScreen> {
     _saveDraft(_field.text);
     _state.removeListener(_onState);
     _state.mesh.removeListener(_onState);
+    if (_state.activeThread ==
+        AppState.conversationKey(contactId: _contactId)) {
+      _state.activeThread = null;
+    }
     _field.dispose();
     _search.dispose();
     _scroll.dispose();
@@ -391,6 +400,14 @@ class _ChatScreenState extends State<ChatScreen> {
               },
             ),
             _Option(
+              icon: BcIconName.gallery,
+              label: 'Plusieurs photos (10)',
+              onTap: () {
+                Navigator.of(sheet).pop();
+                _pickAlbum();
+              },
+            ),
+            _Option(
               icon: BcIconName.camera,
               label: 'Photo de l\'appareil',
               onTap: () {
@@ -454,6 +471,126 @@ class _ChatScreenState extends State<ChatScreen> {
           const SnackBar(content: Text('Photo impossible à lire.')),
         );
     }
+  }
+
+  Future<void> _pickAlbum() async {
+    try {
+      final List<XFile> picked = await ImagePicker().pickMultiImage(
+        limit: 10,
+      );
+      if (picked.isEmpty) return;
+      final String dir = await _state.store.attachmentsDir();
+      final List<String> paths = <String>[];
+      final List<int> sizes = <int>[];
+      for (int i = 0; i < picked.length; i += 1) {
+        final Uint8List bytes = await picked[i].readAsBytes();
+        final String path = '$dir/album-${DateTime.now().microsecondsSinceEpoch}-$i.jpg';
+        await File(path).writeAsBytes(bytes, flush: true);
+        paths.add(path);
+        sizes.add(bytes.length);
+      }
+      final String caption = _field.text.trim();
+      _field.clear();
+      await _state.sendAlbum(
+        paths: paths,
+        sizes: sizes,
+        caption: caption,
+        contactId: _contactId,
+      );
+    } on Object {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          const SnackBar(content: Text('Photos impossibles à lire.')),
+        );
+    }
+  }
+
+  String _disappearLabel(int seconds) => switch (seconds) {
+    90 => '90 secondes',
+    86400 => '24 heures',
+    604800 => '7 jours',
+    _ => 'un moment',
+  };
+
+  Future<void> _sendLocation() async {
+    final ({double lat, double lng})? position = await Comfort.location();
+    if (!mounted) return;
+    if (position == null) {
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Position indisponible. Vérifie l\'autorisation.'),
+          ),
+        );
+      return;
+    }
+    await _state.sendLocation(
+      lat: position.lat,
+      lng: position.lng,
+      contactId: _contactId,
+    );
+  }
+
+  Future<void> _disappearMenu() async {
+    final ChatPrefs pref = _state.prefsFor(contactId: _contactId);
+    const Map<int, String> choices = <int, String>{
+      0: 'Désactivé',
+      90: '90 secondes après lecture',
+      86400: '24 heures après lecture',
+      604800: '7 jours après lecture',
+    };
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (BuildContext sheet) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            const Padding(
+              padding: EdgeInsets.fromLTRB(18, 14, 18, 6),
+              child: Text(
+                'Messages qui disparaissent',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 0, 18, 8),
+              child: Text(
+                'La suppression se fait sur ce téléphone seulement. '
+                'L\'autre téléphone garde sa copie.',
+                style: TextStyle(fontSize: 11.5, color: Bc.muted),
+              ),
+            ),
+            for (final MapEntry<int, String> entry in choices.entries)
+              ListTile(
+                dense: true,
+                leading: BcIcon(
+                  name: entry.key == pref.disappearSeconds
+                      ? BcIconName.radioOn
+                      : BcIconName.radioOff,
+                  size: 17,
+                  color: entry.key == pref.disappearSeconds
+                      ? Bc.blueSoft
+                      : Bc.muted,
+                ),
+                title: Text(entry.value),
+                onTap: () async {
+                  Navigator.of(sheet).pop();
+                  await _state.setDisappear(
+                    contactId: _contactId,
+                    seconds: entry.key,
+                  );
+                  if (mounted) setState(() {});
+                },
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _pickFile() async {
@@ -651,6 +788,37 @@ class _ChatScreenState extends State<ChatScreen> {
               onTap: () {
                 Navigator.of(sheet).pop();
                 setState(() => _searching = true);
+              },
+            ),
+            _Option(
+              icon: BcIconName.gallery,
+              label: 'Médias, liens et docs',
+              onTap: () {
+                Navigator.of(sheet).pop();
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => MediaScreen(
+                      state: _state,
+                      contactId: _contactId,
+                    ),
+                  ),
+                );
+              },
+            ),
+            _Option(
+              icon: BcIconName.pin,
+              label: 'Envoyer ma position',
+              onTap: () {
+                Navigator.of(sheet).pop();
+                _sendLocation();
+              },
+            ),
+            _Option(
+              icon: BcIconName.clock,
+              label: 'Messages qui disparaissent',
+              onTap: () {
+                Navigator.of(sheet).pop();
+                _disappearMenu();
               },
             ),
             _Option(
@@ -853,6 +1021,26 @@ class _ChatScreenState extends State<ChatScreen> {
                   state: _state,
                   threadKey: AppState.conversationKey(contactId: _contactId),
                 ),
+                if (_state.prefsFor(contactId: _contactId).disappearSeconds >
+                    0)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                    child: Row(
+                      children: <Widget>[
+                        BcIcon(
+                          name: BcIconName.clock,
+                          size: 12,
+                          color: Bc.muted,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Les messages disparaissent au bout de '
+                          '${_disappearLabel(_state.prefsFor(contactId: _contactId).disappearSeconds)}.',
+                          style: TextStyle(fontSize: 10.5, color: Bc.muted),
+                        ),
+                      ],
+                    ),
+                  ),
                 if (_searching)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(14, 2, 14, 6),
@@ -1027,6 +1215,15 @@ class _ChatScreenState extends State<ChatScreen> {
     final List<Widget> children = <Widget>[];
     for (int index = 0; index < shown.length; index++) {
       final ChatMessage message = shown[index];
+      if (message.albumId != null) {
+        final List<ChatMessage> album = shown
+            .where((ChatMessage item) => item.albumId == message.albumId)
+            .toList();
+        if (album.isNotEmpty && album.first.id == message.id) {
+          children.add(_AlbumGroup(messages: album));
+        }
+        continue;
+      }
       final ChatMessage? previous = index == 0 ? null : shown[index - 1];
       final bool newDay =
           previous == null || !BcFormat.sameDay(previous.at, message.at);
@@ -1231,6 +1428,91 @@ class _ReplyBar extends StatelessWidget {
             icon: BcIcon(name: BcIconName.close, size: 16, color: Bc.muted),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Album : grille de 2 ou 3 colonnes, une seule légende.
+class _AlbumGroup extends StatelessWidget {
+  const _AlbumGroup({required this.messages});
+
+  final List<ChatMessage> messages;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool out = messages.first.outgoing;
+    final String caption = messages
+        .map((ChatMessage item) => item.text)
+        .firstWhere((String text) => text.isNotEmpty, orElse: () => '');
+    final List<String> paths = messages
+        .map((ChatMessage item) => item.filePath)
+        .whereType<String>()
+        .toList();
+    return Align(
+      alignment: out ? Alignment.centerRight : Alignment.centerLeft,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.all(4),
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.of(context).size.width * 0.8,
+        ),
+        decoration: BoxDecoration(
+          color: out ? Bc.outgoing : Bc.incoming,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints box) {
+                final int columns = messages.length <= 4 ? 2 : 3;
+                final double width =
+                    (box.maxWidth - (columns - 1) * 2) / columns;
+                return Wrap(
+                  spacing: 2,
+                  runSpacing: 2,
+                  children: <Widget>[
+                    for (int i = 0; i < messages.length; i += 1)
+                      GestureDetector(
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => MediaViewerScreen(
+                              paths: paths,
+                              initial: i,
+                              caption: caption,
+                            ),
+                          ),
+                        ),
+                        child: SizedBox(
+                          width: width,
+                          height: width,
+                          child: messages[i].filePath == null
+                              ? ColoredBox(color: Bc.surfaceSoft)
+                              : Image.file(
+                                  File(messages[i].filePath!),
+                                  fit: BoxFit.cover,
+                                  cacheWidth: 480,
+                                ),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+            if (caption.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(6, 6, 6, 4),
+                child: Text(
+                  caption,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    color: out ? Bc.outgoingText : Bc.incomingText,
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

@@ -456,27 +456,52 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     const BcSectionTitle('Notifications'),
                     const SizedBox(height: 10),
                     BcCard(
-                      child: SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        value: _state.notifications,
-                        onChanged: (bool value) async {
-                          await _state.setNotifications(value);
-                          if (mounted) setState(() {});
-                        },
-                        title: const Text(
-                          'Bandeau de nouveaux messages',
-                          style: TextStyle(fontSize: 13.5),
-                        ),
-                        subtitle: Text(
-                          _state.notifications
-                              ? 'Le nombre de messages non lus s\'affiche en haut des discussions.'
-                              : 'Aucun bandeau. Les conversations en sourdine restent silencieuses.',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            color: Bc.muted,
-                            height: 1.4,
+                      child: Column(
+                        children: <Widget>[
+                          SwitchListTile(
+                            contentPadding: EdgeInsets.zero,
+                            value: _state.notifications,
+                            onChanged: (bool value) async {
+                              await _state.setNotifications(value);
+                              if (mounted) setState(() {});
+                            },
+                            title: const Text(
+                              'Notifications Bluechat',
+                              style: TextStyle(fontSize: 13.5),
+                            ),
+                            subtitle: Text(
+                              'Coupe les notifications de messages sans couper la veille.',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: Bc.muted,
+                                height: 1.4,
+                              ),
+                            ),
                           ),
-                        ),
+                          Divider(height: 1, color: Bc.line),
+                          SwitchListTile(
+                            contentPadding: EdgeInsets.zero,
+                            value: _state.notifyPreview,
+                            onChanged: (bool value) async {
+                              await _state.setNotifyPreview(value);
+                              if (mounted) setState(() {});
+                            },
+                            title: const Text(
+                              'Aperçu du texte',
+                              style: TextStyle(fontSize: 13.5),
+                            ),
+                            subtitle: Text(
+                              _state.notifyPreview
+                                  ? 'Le texte du message s\'affiche dans la notification.'
+                                  : 'La notification dit seulement « Nouveau message ».',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: Bc.muted,
+                                height: 1.4,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     const SizedBox(height: 20),

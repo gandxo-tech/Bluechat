@@ -1,4 +1,3 @@
-import 'package:bluechat/data/models.dart';
 import 'package:bluechat/screens/search_screen.dart';
 import 'package:bluechat/state/app_state.dart';
 import 'package:bluechat/theme/bc_theme.dart';

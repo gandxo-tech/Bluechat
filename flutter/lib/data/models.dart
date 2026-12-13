@@ -48,6 +48,7 @@ class ChatPrefs {
     this.alias,
     this.blocked = false,
     this.hidden = false,
+    this.disappearSeconds = 0,
   });
 
   final bool pinned;
@@ -61,6 +62,9 @@ class ChatPrefs {
   /// Conversation supprimée : la ligne revient au premier nouveau message.
   final bool hidden;
 
+  /// 0 = désactivé ; 90, 86400 ou 604800 après lecture, en local.
+  final int disappearSeconds;
+
   ChatPrefs copyWith({
     bool? pinned,
     bool? archived,
@@ -70,6 +74,7 @@ class ChatPrefs {
     String? alias,
     bool? blocked,
     bool? hidden,
+    int? disappearSeconds,
   }) {
     return ChatPrefs(
       pinned: pinned ?? this.pinned,
@@ -80,6 +85,7 @@ class ChatPrefs {
       alias: alias ?? this.alias,
       blocked: blocked ?? this.blocked,
       hidden: hidden ?? this.hidden,
+      disappearSeconds: disappearSeconds ?? this.disappearSeconds,
     );
   }
 
@@ -92,6 +98,7 @@ class ChatPrefs {
     'alias': alias,
     'blocked': blocked,
     'hidden': hidden,
+    'disappear': disappearSeconds,
   };
 
   static ChatPrefs fromJson(Map<String, dynamic> json) {
@@ -104,6 +111,7 @@ class ChatPrefs {
       alias: json['alias'] as String?,
       blocked: json['blocked'] == true,
       hidden: json['hidden'] == true,
+      disappearSeconds: (json['disappear'] as num?)?.toInt() ?? 0,
     );
   }
 }
@@ -189,6 +197,7 @@ enum MessageKind {
   text,
   photo,
   file,
+  location,
   audio,
   sticker,
   system;
@@ -271,6 +280,9 @@ class ChatMessage {
     this.reactions = const <String, String>{},
     this.edited = false,
     this.editedAt,
+    this.albumId,
+    this.albumCount = 1,
+    this.expiresAt,
   });
 
   final String id;
@@ -307,6 +319,13 @@ class ChatMessage {
   final Map<String, String> reactions;
   final bool edited;
   final DateTime? editedAt;
+
+  /// Photos envoyées ensemble : même identifiant pour tout l'album.
+  final String? albumId;
+  final int albumCount;
+
+  /// Moment où le message disparaît, seulement sur ce téléphone.
+  final DateTime? expiresAt;
 
   /// On ne modifie que son texte, et seulement pendant 48 heures.
   bool get editable =>
@@ -345,6 +364,9 @@ class ChatMessage {
     bool? edited,
     DateTime? editedAt,
     String? text,
+    String? albumId,
+    int? albumCount,
+    DateTime? expiresAt,
   }) {
     return ChatMessage(
       id: id,
@@ -373,6 +395,9 @@ class ChatMessage {
       reactions: reactions ?? this.reactions,
       edited: edited ?? this.edited,
       editedAt: editedAt ?? this.editedAt,
+      albumId: albumId ?? this.albumId,
+      albumCount: albumCount ?? this.albumCount,
+      expiresAt: expiresAt ?? this.expiresAt,
     );
   }
 
@@ -403,6 +428,9 @@ class ChatMessage {
     'rx': reactions,
     'edited': edited,
     'editedAt': editedAt?.millisecondsSinceEpoch,
+    'album': albumId,
+    'albumCount': albumCount,
+    'expiresAt': expiresAt?.millisecondsSinceEpoch,
   };
 
   static ChatMessage fromJson(Map<String, dynamic> json) {
@@ -443,6 +471,11 @@ class ChatMessage {
       editedAt: json['editedAt'] == null
           ? null
           : DateTime.fromMillisecondsSinceEpoch(json['editedAt'] as int),
+      albumId: json['album'] as String?,
+      albumCount: (json['albumCount'] as num?)?.toInt() ?? 1,
+      expiresAt: json['expiresAt'] == null
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(json['expiresAt'] as int),
     );
   }
 }

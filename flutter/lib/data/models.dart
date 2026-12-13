@@ -268,6 +268,9 @@ class ChatMessage {
     this.safetyRule,
     this.safetyWhy,
     this.safetyCategory,
+    this.reactions = const <String, String>{},
+    this.edited = false,
+    this.editedAt,
   });
 
   final String id;
@@ -300,6 +303,19 @@ class ChatMessage {
   final String? safetyWhy;
   final SafetyCategory? safetyCategory;
 
+  /// Une réaction par personne : la clé est « me » ou l'identifiant du contact.
+  final Map<String, String> reactions;
+  final bool edited;
+  final DateTime? editedAt;
+
+  /// On ne modifie que son texte, et seulement pendant 48 heures.
+  bool get editable =>
+      outgoing &&
+      !deleted &&
+      kind == MessageKind.text &&
+      text.trim().isNotEmpty &&
+      DateTime.now().difference(at) < const Duration(hours: 48);
+
   bool get safetyBlocked => safetyLevel == SafetyLevel.block;
   bool get safetyFlagged =>
       safetyLevel == SafetyLevel.warn || safetyLevel == SafetyLevel.hide;
@@ -325,10 +341,14 @@ class ChatMessage {
     String? safetyRule,
     String? safetyWhy,
     SafetyCategory? safetyCategory,
+    Map<String, String>? reactions,
+    bool? edited,
+    DateTime? editedAt,
+    String? text,
   }) {
     return ChatMessage(
       id: id,
-      text: text,
+      text: text ?? this.text,
       at: at,
       outgoing: outgoing,
       state: state ?? this.state,
@@ -350,6 +370,9 @@ class ChatMessage {
       safetyRule: safetyRule ?? this.safetyRule,
       safetyWhy: safetyWhy ?? this.safetyWhy,
       safetyCategory: safetyCategory ?? this.safetyCategory,
+      reactions: reactions ?? this.reactions,
+      edited: edited ?? this.edited,
+      editedAt: editedAt ?? this.editedAt,
     );
   }
 
@@ -377,6 +400,9 @@ class ChatMessage {
     'safetyRule': safetyRule,
     'safetyWhy': safetyWhy,
     'safetyCat': safetyCategory?.name,
+    'rx': reactions,
+    'edited': edited,
+    'editedAt': editedAt?.millisecondsSinceEpoch,
   };
 
   static ChatMessage fromJson(Map<String, dynamic> json) {
@@ -407,6 +433,16 @@ class ChatMessage {
       safetyCategory: json['safetyCat'] == null
           ? null
           : SafetyCategory.fromId(json['safetyCat'] as String?),
+      reactions: ((json['rx'] as Map<dynamic, dynamic>?) ??
+              <dynamic, dynamic>{})
+          .map(
+            (dynamic key, dynamic value) =>
+                MapEntry<String, String>(key.toString(), value.toString()),
+          ),
+      edited: json['edited'] == true,
+      editedAt: json['editedAt'] == null
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(json['editedAt'] as int),
     );
   }
 }

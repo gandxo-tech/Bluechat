@@ -490,3 +490,6 @@ List<BcEmoji> searchEmojis(String query) {
       )
       .toList();
 }
+
+/// Six réactions rapides proposées au-dessus d'un message.
+const List<String> quickReactions = <String>['❤️', '👍', '😂', '😮', '😢', '🙏'];

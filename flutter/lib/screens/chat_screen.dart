@@ -44,6 +44,7 @@ class _ChatScreenState extends State<ChatScreen> {
   String _query = '';
   String? _highlight;
   ChatMessage? _replyingTo;
+  ChatMessage? _editing;
   bool _selectionMode = false;
   final Set<String> _selected = <String>{};
   bool _markingRead = false;
@@ -150,6 +151,13 @@ class _ChatScreenState extends State<ChatScreen> {
   Future<void> _send() async {
     final String text = _field.text;
     if (text.trim().isEmpty) return;
+    final ChatMessage? editing = _editing;
+    if (editing != null) {
+      _field.clear();
+      setState(() => _editing = null);
+      await _state.editMessage(editing.id, text);
+      return;
+    }
     final String? replyId = _replyingTo?.id;
     _field.clear();
     _field.text = '';
@@ -870,7 +878,16 @@ class _ChatScreenState extends State<ChatScreen> {
                         )
                       : _thread(shown, contact),
                 ),
-                if (_replyingTo != null)
+                if (_editing != null)
+                  _ReplyBar(
+                    message: _editing!,
+                    label: 'Modification',
+                    onClose: () {
+                      setState(() => _editing = null);
+                      _field.clear();
+                    },
+                  ),
+                if (_replyingTo != null && _editing == null)
                   _ReplyBar(
                     message: _replyingTo!,
                     onClose: () => setState(() => _replyingTo = null),
@@ -976,7 +993,20 @@ class _ChatScreenState extends State<ChatScreen> {
           selectionMode: _selectionMode,
           highlight: _highlight == message.id,
           onTap: _selectionMode ? () => _toggleSelection(message) : null,
-          onLongPress: () => _toggleSelection(message),
+          onReact: (String emoji) => _state.setReaction(message.id, emoji),
+          onSelect: () => _toggleSelection(message),
+          nameFor: (String key) => _state.contactName(key) ?? 'Quelqu\'un',
+          onEdit: message.editable
+              ? () => setState(() {
+                  _editing = message;
+                  _replyingTo = null;
+                  _field.text = message.text;
+                  _field.selection = TextSelection.collapsed(
+                    offset: message.text.length,
+                  );
+                  _focus.requestFocus();
+                })
+              : null,
           onReply: () => setState(() => _replyingTo = message),
           onCopy: () async {
             await Clipboard.setData(ClipboardData(text: message.text));
@@ -1071,10 +1101,15 @@ class _Option extends StatelessWidget {
 }
 
 class _ReplyBar extends StatelessWidget {
-  const _ReplyBar({required this.message, required this.onClose});
+  const _ReplyBar({
+    required this.message,
+    required this.onClose,
+    this.label,
+  });
 
   final ChatMessage message;
   final VoidCallback onClose;
+  final String? label;
 
   @override
   Widget build(BuildContext context) {
@@ -1093,9 +1128,10 @@ class _ReplyBar extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
-                  message.outgoing
-                      ? 'Réponse à ton message'
-                      : 'Réponse à ce message',
+                  label ??
+                      (message.outgoing
+                          ? 'Réponse à ton message'
+                          : 'Réponse à ce message'),
                   style: TextStyle(fontSize: 10, color: Bc.blueSoft),
                 ),
                 Text(

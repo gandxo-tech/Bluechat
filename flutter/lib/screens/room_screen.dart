@@ -22,6 +22,7 @@ class _RoomScreenState extends State<RoomScreen> {
   final FocusNode _composerFocus = FocusNode();
   final ScrollController _scroll = ScrollController();
   ChatMessage? _replyingTo;
+  ChatMessage? _editing;
   bool _markingRead = false;
 
   AppState get _state => widget.state;
@@ -102,6 +103,13 @@ class _RoomScreenState extends State<RoomScreen> {
     final String text = _field.text.trim();
     if (text.isEmpty) return;
     if (_room?.status != RoomStatus.active) return;
+    final ChatMessage? editing = _editing;
+    if (editing != null) {
+      _field.clear();
+      setState(() => _editing = null);
+      await _state.editMessage(editing.id, text);
+      return;
+    }
     final String? replyId = _replyingTo?.id;
     _field.clear();
     setState(() => _replyingTo = null);
@@ -277,6 +285,24 @@ class _RoomScreenState extends State<RoomScreen> {
                                 ? null
                                 : (_state.contactName(message.contactId) ?? 'Membre'),
                             onReply: () => setState(() => _replyingTo = message),
+                            onReact: (String emoji) =>
+                                _state.setReaction(message.id, emoji),
+                            nameFor: (String key) =>
+                                _state.contactName(key) ?? 'Quelqu\'un',
+                            onEdit: message.editable
+                                ? () {
+                                    setState(() {
+                                      _editing = message;
+                                      _replyingTo = null;
+                                      _field.text = message.text;
+                                      _field.selection =
+                                          TextSelection.collapsed(
+                                            offset: message.text.length,
+                                          );
+                                      _composerFocus.requestFocus();
+                                    });
+                                  }
+                                : null,
                             onCopy: () async {
                               await Clipboard.setData(ClipboardData(text: message.text));
                               if (!mounted) return;
@@ -303,7 +329,44 @@ class _RoomScreenState extends State<RoomScreen> {
                     style: TextStyle(fontSize: 13, color: Bc.muted),
                   ),
                 ),
-              if (room.status == RoomStatus.active && _replyingTo != null)
+              if (room.status == RoomStatus.active && _editing != null)
+                Container(
+                  margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+                  decoration: BoxDecoration(
+                    color: Bc.surface,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border(
+                      left: BorderSide(color: Bc.blueSoft, width: 2),
+                    ),
+                  ),
+                  child: Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: Text(
+                          'Modification · ${_editing!.text}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 12, color: Bc.muted),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () {
+                          setState(() => _editing = null);
+                          _field.clear();
+                        },
+                        icon: BcIcon(
+                          name: BcIconName.close,
+                          size: 16,
+                          color: Bc.muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              if (room.status == RoomStatus.active &&
+                  _replyingTo != null &&
+                  _editing == null)
                 Container(
                   margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                   padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),

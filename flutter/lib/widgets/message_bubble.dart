@@ -3,7 +3,9 @@ import 'dart:io';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 
+import '../data/emojis.dart';
 import '../data/safety.dart';
+import 'emoji_picker.dart';
 import 'safety_notice.dart';
 
 import '../data/format.dart';
@@ -29,6 +31,10 @@ class MessageBubble extends StatelessWidget {
     this.onPin,
     this.onOpenQuoted,
     this.onInstallPack,
+    this.onReact,
+    this.onEdit,
+    this.onSelect,
+    this.nameFor,
   });
 
   final ChatMessage message;
@@ -50,6 +56,12 @@ class MessageBubble extends StatelessWidget {
 
   /// Installe un paquet d'autocollants reçu (fichier .bluechatstickers).
   final VoidCallback? onInstallPack;
+
+  /// Réaction choisie depuis la barre rapide ou le clavier d'émojis.
+  final ValueChanged<String>? onReact;
+  final VoidCallback? onEdit;
+  final VoidCallback? onSelect;
+  final String Function(String key)? nameFor;
 
   static String formatDuration(int ms) => BcFormat.duration(ms);
 
@@ -108,6 +120,24 @@ class MessageBubble extends StatelessWidget {
                       onPin!();
                     },
                   ),
+                if (message.editable && onEdit != null)
+                  _Action(
+                    icon: BcIconName.edit,
+                    label: 'Modifier',
+                    onTap: () {
+                      Navigator.of(sheet).pop();
+                      onEdit!();
+                    },
+                  ),
+                if (onSelect != null && (onReply != null || onCopy != null))
+                  _Action(
+                    icon: BcIconName.check,
+                    label: 'Sélectionner',
+                    onTap: () {
+                      Navigator.of(sheet).pop();
+                      onSelect!();
+                    },
+                  ),
                 if (hasText && onCopy != null)
                   _Action(
                     icon: BcIconName.copy,
@@ -144,6 +174,167 @@ class MessageBubble extends StatelessWidget {
     );
   }
 
+  /// Petite barre de réactions rapides, posée au-dessus du message.
+  Future<void> _quickReactions(BuildContext context) async {
+    if (message.deleted) return;
+    final OverlayState overlay = Overlay.of(context);
+    final RenderBox? box = context.findRenderObject() as RenderBox?;
+    final Size screen = MediaQuery.of(context).size;
+    final Offset origin = box == null
+        ? Offset(screen.width / 2 - 150, screen.height / 2)
+        : box.localToGlobal(Offset.zero);
+    final double width = box?.size.width ?? 280;
+    double top = origin.dy - 54;
+    if (top < 70) top = origin.dy + (box?.size.height ?? 60) + 8;
+    final double left = (origin.dx + width / 2 - 152).clamp(
+      8.0,
+      screen.width - 312,
+    );
+    late OverlayEntry entry;
+    void close() {
+      if (entry.mounted) entry.remove();
+    }
+
+    entry = OverlayEntry(
+      builder: (BuildContext context) => Stack(
+        children: <Widget>[
+          Positioned.fill(
+            child: GestureDetector(
+              onTap: close,
+              behavior: HitTestBehavior.opaque,
+              child: const SizedBox.shrink(),
+            ),
+          ),
+          Positioned(
+            left: left,
+            top: top,
+            child: Material(
+              color: Colors.transparent,
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(4, 2, 2, 2),
+                decoration: BoxDecoration(
+                  color: Bc.surface,
+                  border: Border.all(color: Bc.line),
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    for (final String emoji in quickReactions)
+                      InkWell(
+                        onTap: () {
+                          close();
+                          onReact?.call(emoji);
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 5,
+                            vertical: 4,
+                          ),
+                          child: Text(
+                            emoji,
+                            style: const TextStyle(fontSize: 20),
+                          ),
+                        ),
+                      ),
+                    IconButton(
+                      onPressed: () async {
+                        close();
+                        await _pickEmoji(context);
+                      },
+                      tooltip: 'Plus d\'émojis',
+                      icon: BcIcon(
+                        name: BcIconName.plus,
+                        size: 16,
+                        color: Bc.muted,
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () {
+                        close();
+                        _menu(context);
+                      },
+                      tooltip: 'Plus d\'actions',
+                      icon: BcIcon(
+                        name: BcIconName.more,
+                        size: 16,
+                        color: Bc.muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    overlay.insert(entry);
+  }
+
+  Future<void> _pickEmoji(BuildContext context) async {
+    final String? chosen = await showModalBottomSheet<String>(
+      context: context,
+      builder: (BuildContext sheet) => SizedBox(
+        height: 360,
+        child: EmojiPicker(
+          onEmoji: (String emoji) => Navigator.of(sheet).pop(emoji),
+          onSticker: (String first, String second) async {},
+          onClose: () => Navigator.of(sheet).pop(),
+        ),
+      ),
+    );
+    if (chosen != null && chosen.isNotEmpty) onReact?.call(chosen);
+  }
+
+  /// Au toucher d'une pastille, montre qui a réagi.
+  void _whoReacted(BuildContext context) {
+    final List<String> names = <String>[];
+    for (final MapEntry<String, String> entry in message.reactions.entries) {
+      final String name = entry.key == 'me'
+          ? 'Moi'
+          : (nameFor?.call(entry.key) ?? 'Quelqu\'un');
+      names.add('${entry.value} $name');
+    }
+    if (names.isEmpty) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(SnackBar(content: Text(names.join(' · '))));
+  }
+
+  Widget _reactionPills(BuildContext context) {
+    if (message.reactions.isEmpty) return const SizedBox.shrink();
+    final Map<String, int> counts = <String, int>{};
+    for (final String emoji in message.reactions.values) {
+      counts[emoji] = (counts[emoji] ?? 0) + 1;
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6, top: 1),
+      child: GestureDetector(
+        onTap: () => _whoReacted(context),
+        child: Wrap(
+          spacing: 4,
+          runSpacing: 4,
+          children: <Widget>[
+            for (final MapEntry<String, int> entry in counts.entries)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                  color: Bc.surface,
+                  border: Border.all(color: Bc.line),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  '${entry.key} ${entry.value}',
+                  style: const TextStyle(fontSize: 11.5),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final bool out = message.outgoing;
@@ -161,7 +352,7 @@ class MessageBubble extends StatelessWidget {
       return Align(
         alignment: out ? Alignment.centerRight : Alignment.centerLeft,
         child: GestureDetector(
-          onLongPress: onLongPress ?? () => _menu(context),
+          onLongPress: onLongPress ?? () => _quickReactions(context),
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.only(bottom: 8, left: 4, right: 4),
@@ -253,6 +444,16 @@ class MessageBubble extends StatelessWidget {
                     BcFormat.time(message.at),
                     style: TextStyle(fontSize: 10.5, color: quiet),
                   ),
+                  if (message.edited) ...<Widget>[
+                    Text(
+                      ' · modifié',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontStyle: FontStyle.italic,
+                        color: quiet,
+                      ),
+                    ),
+                  ],
                   if (out) ...<Widget>[
                     const SizedBox(width: 6),
                     BcIcon(
@@ -298,14 +499,25 @@ class MessageBubble extends StatelessWidget {
 
     Widget gesture() => GestureDetector(
       onTap: selectionMode ? onTap : onTap,
-      onLongPress: onLongPress ?? () => _menu(context),
+      onLongPress: onLongPress ?? () => _quickReactions(context),
       child: bubbleWidget,
     );
+
+    final CrossAxisAlignment align = out
+        ? CrossAxisAlignment.end
+        : CrossAxisAlignment.start;
 
     if (!message.safetyFlagged) {
       return Align(
         alignment: out ? Alignment.centerRight : Alignment.centerLeft,
-        child: gesture(),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: align,
+          children: <Widget>[
+            gesture(),
+            _reactionPills(context),
+          ],
+        ),
       );
     }
     return Align(
@@ -318,12 +530,13 @@ class MessageBubble extends StatelessWidget {
           SafetyNotice(message: message),
           GestureDetector(
             onTap: selectionMode ? onTap : onTap,
-            onLongPress: onLongPress ?? () => _menu(context),
+            onLongPress: onLongPress ?? () => _quickReactions(context),
             child: SafetyHidden(
               enabled: message.safetyLevel == SafetyLevel.hide,
               child: bubbleWidget,
             ),
           ),
+          _reactionPills(context),
         ],
       ),
     );

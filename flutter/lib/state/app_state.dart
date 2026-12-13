@@ -97,6 +97,10 @@ class AppState extends ChangeNotifier {
   /// des messages.
   List<Map<String, dynamic>> roomLog = <Map<String, dynamic>>[];
 
+  /// Contrôles en attente (réactions, modifications) quand le contact est
+  /// hors de portée. Ils partent dès que la clé est partagée.
+  List<Map<String, dynamic>> outbox = <Map<String, dynamic>>[];
+
   /// Filtre local des messages reçus. Jamais les messages envoyés.
   SafetySettings safety = const SafetySettings();
   List<SafetyLogEntry> safetyLog = <SafetyLogEntry>[];
@@ -206,6 +210,9 @@ class AppState extends ChangeNotifier {
           ),
         );
       }
+      outbox = ((snapshot['outbox'] as List<dynamic>?) ?? <dynamic>[])
+          .map((dynamic row) => Map<String, dynamic>.from(row as Map))
+          .toList();
       roomLog = ((snapshot['roomLog'] as List<dynamic>?) ?? <dynamic>[])
           .map((dynamic row) => Map<String, dynamic>.from(row as Map))
           .toList();
@@ -258,6 +265,7 @@ class AppState extends ChangeNotifier {
           MapEntry<String, dynamic>(key, value.toJson()),
     ),
     'roomLog': roomLog,
+    'outbox': outbox,
     'safety': safety.toJson(),
     'safetyLog': safetyLog
         .map((SafetyLogEntry entry) => entry.toJson())
@@ -572,6 +580,10 @@ class AppState extends ChangeNotifier {
         _completeChunkWaiter(inner);
       case 'roomRemove':
         await _handleRoomRemoved(contactId, inner);
+      case 'react':
+        await _handleReaction(contactId, inner);
+      case 'edit':
+        await _handleEdit(contactId, inner);
       case 'fileDone':
         await _handleFileDone(inner);
       default:
@@ -622,6 +634,7 @@ class AppState extends ChangeNotifier {
 
     await _persist();
     await flushQueue(endpointId);
+    await _flushOutbox();
     notifyListeners();
   }
 
@@ -1364,6 +1377,197 @@ class AppState extends ChangeNotifier {
       's': state.name,
     });
     await mesh.sendTo(endpointId, Uint8List.fromList(utf8.encode(sealed)));
+  }
+
+  // ---------------------------------------------------------------------------
+  // Réactions et modifications
+  // ---------------------------------------------------------------------------
+
+  /// Ajoute, remplace ou enlève la réaction de ce téléphone.
+  Future<void> setReaction(String messageId, String emoji) async {
+    final int index = messages.indexWhere(
+      (ChatMessage item) => item.id == messageId,
+    );
+    if (index < 0) return;
+    final ChatMessage message = messages[index];
+    final Map<String, String> reactions = Map<String, String>.from(
+      message.reactions,
+    );
+    final String next = reactions['me'] == emoji ? '' : emoji;
+    if (next.isEmpty) {
+      reactions.remove('me');
+    } else {
+      reactions['me'] = next;
+    }
+    messages = List<ChatMessage>.from(messages)
+      ..[index] = message.copyWith(reactions: reactions);
+    await _persist();
+    await _queueControl(
+      message: message,
+      kind: 'react',
+      emoji: next,
+    );
+  }
+
+  /// Liste les personnes qui ont réagi, avec leur émoji.
+  List<(String, String)> reactionPeople(ChatMessage message) {
+    final List<(String, String)> list = <(String, String)>[];
+    for (final MapEntry<String, String> entry in message.reactions.entries) {
+      final String name = entry.key == 'me'
+          ? 'Moi'
+          : (contactName(entry.key) ?? 'Quelqu\'un');
+      list.add((entry.value, name));
+    }
+    return list;
+  }
+
+  /// Modifie son propre texte, pendant 48 heures au maximum.
+  Future<bool> editMessage(String messageId, String text) async {
+    final int index = messages.indexWhere(
+      (ChatMessage item) => item.id == messageId,
+    );
+    if (index < 0) return false;
+    final ChatMessage message = messages[index];
+    if (!message.editable) return false;
+    final String clean = text.trim();
+    if (clean.isEmpty) return false;
+    messages = List<ChatMessage>.from(messages)
+      ..[index] = message.copyWith(
+        text: clean,
+        edited: true,
+        editedAt: DateTime.now(),
+      );
+    await _persist();
+    await _queueControl(message: message, kind: 'edit', text: clean);
+    return true;
+  }
+
+  Future<void> _handleReaction(
+    String contactId,
+    Map<String, dynamic> inner,
+  ) async {
+    final String? id = inner['id'] as String?;
+    if (id == null) return;
+    final int index = messages.indexWhere(
+      (ChatMessage item) => item.id == id,
+    );
+    if (index < 0) return;
+    final String emoji = (inner['emoji'] as String?) ?? '';
+    final Map<String, String> reactions = Map<String, String>.from(
+      messages[index].reactions,
+    );
+    if (emoji.isEmpty) {
+      reactions.remove(contactId);
+    } else {
+      reactions[contactId] = emoji;
+    }
+    messages = List<ChatMessage>.from(messages)
+      ..[index] = messages[index].copyWith(reactions: reactions);
+    await _persist();
+  }
+
+  Future<void> _handleEdit(
+    String contactId,
+    Map<String, dynamic> inner,
+  ) async {
+    final String? id = inner['id'] as String?;
+    final String? text = (inner['text'] as String?)?.trim();
+    if (id == null || text == null || text.isEmpty) return;
+    final int index = messages.indexWhere(
+      (ChatMessage item) => item.id == id,
+    );
+    if (index < 0) return;
+    messages = List<ChatMessage>.from(messages)
+      ..[index] = messages[index].copyWith(
+        text: text,
+        edited: true,
+        editedAt: DateTime.now(),
+      );
+    await _persist();
+  }
+
+  /// Destinataires d'un contrôle : le contact, ou tous les membres du salon.
+  List<String> _controlTargets(ChatMessage message) {
+    if (message.roomId != null) {
+      final Room? room = roomById(message.roomId!);
+      return room == null ? <String>[] : List<String>.from(room.members);
+    }
+    if (message.contactId != null) return <String>[message.contactId!];
+    return <String>[];
+  }
+
+  Future<void> _queueControl({
+    required ChatMessage message,
+    required String kind,
+    String emoji = '',
+    String text = '',
+  }) async {
+    for (final String target in _controlTargets(message)) {
+      final Map<String, dynamic> entry = <String, dynamic>{
+        'id': '${DateTime.now().microsecondsSinceEpoch}-$target',
+        'to': target,
+        'kind': kind,
+        'mid': message.id,
+        'emoji': emoji,
+        'text': text,
+        'at': DateTime.now().millisecondsSinceEpoch,
+      };
+      final bool sent = await _sendControlEntry(entry);
+      if (!sent) {
+        outbox = <Map<String, dynamic>>[
+          entry,
+          ...outbox.where(
+            (Map<String, dynamic> item) =>
+                !(item['to'] == target &&
+                    item['mid'] == message.id &&
+                    item['kind'] == kind),
+          ),
+        ];
+        await _persist();
+      }
+    }
+  }
+
+  Future<bool> _sendControlEntry(Map<String, dynamic> entry) async {
+    final String? target = entry['to'] as String?;
+    if (target == null) return false;
+    final MeshEndpoint? endpoint = mesh.endpointForContact(target);
+    if (endpoint == null) return false;
+    final String kind = (entry['kind'] as String?) ?? '';
+    final Map<String, dynamic> payload = kind == 'react'
+        ? <String, dynamic>{
+            't': 'react',
+            'id': entry['mid'],
+            'emoji': entry['emoji'],
+            'name': displayName,
+          }
+        : <String, dynamic>{
+            't': 'edit',
+            'id': entry['mid'],
+            'text': entry['text'],
+          };
+    final String sealed = await _seal(target, payload);
+    return mesh.sendTo(
+      endpoint.id,
+      Uint8List.fromList(utf8.encode(sealed)),
+    );
+  }
+
+  /// Renvoie les contrôles qui attendaient un contact à portée.
+  Future<void> _flushOutbox() async {
+    if (outbox.isEmpty) return;
+    final List<Map<String, dynamic>> pending = List<Map<String, dynamic>>.from(
+      outbox,
+    );
+    for (final Map<String, dynamic> entry in pending) {
+      final bool sent = await _sendControlEntry(entry);
+      if (sent) {
+        outbox = outbox
+            .where((Map<String, dynamic> item) => item['id'] != entry['id'])
+            .toList();
+      }
+    }
+    await _persist();
   }
 
   Future<void> flushQueue(String endpointId) async {

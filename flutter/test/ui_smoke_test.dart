@@ -171,12 +171,13 @@ void main() {
 
     await tester.tap(find.byTooltip('Rechercher'));
     await tester.pumpAndSettle();
+    expect(find.text('Cherche un mot dans tes messages'), findsOneWidget);
     await tester.enterText(find.byType(TextField).first, 'Awa');
     await tester.pumpAndSettle();
-    expect(find.text('Awa'), findsWidgets);
+    expect(find.text('Rien trouvé pour “Awa”'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField).first, 'zzz');
     await tester.pumpAndSettle();
-    expect(find.text('Aucun résultat'), findsOneWidget);
+    expect(find.text('Rien trouvé pour “zzz”'), findsOneWidget);
   });
 }

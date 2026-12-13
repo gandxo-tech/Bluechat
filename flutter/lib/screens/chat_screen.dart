@@ -17,17 +17,25 @@ import '../widgets/bc_avatar.dart';
 import '../widgets/emoji_picker.dart';
 import '../data/stickers.dart';
 import '../widgets/message_bubble.dart';
+import 'search_screen.dart';
 import '../widgets/safety_bar.dart';
+import '../widgets/pinned_sheet.dart';
 import '../widgets/sticker_keyboard.dart';
 import '../widgets/transfer_sheet.dart';
 import 'sticker_pack_screens.dart';
 import '../widgets/send_sheets.dart';
 
 class ChatScreen extends StatefulWidget {
-  const ChatScreen({required this.state, required this.contactId, super.key});
+  const ChatScreen({
+    required this.state,
+    required this.contactId,
+    this.focusMessageId,
+    super.key,
+  });
 
   final AppState state;
   final String contactId;
+  final String? focusMessageId;
 
   @override
   State<ChatScreen> createState() => _ChatScreenState();
@@ -67,12 +75,8 @@ class _ChatScreenState extends State<ChatScreen> {
     }).toList();
   }
 
-  ChatMessage? get _lastPinned {
-    final List<ChatMessage> pinned = _messages
-        .where((ChatMessage item) => item.pinned)
-        .toList();
-    return pinned.isEmpty ? null : pinned.last;
-  }
+  List<ChatMessage> get _pinned =>
+      _state.pinnedFor(contactId: _contactId);
 
   @override
   void initState() {
@@ -86,6 +90,13 @@ class _ChatScreenState extends State<ChatScreen> {
       await _state.startNearby();
       await _state.markConversationRead(contactId: _contactId);
       await _state.resumeTransfers();
+      final String? focusId = widget.focusMessageId;
+      if (focusId != null) {
+        final ChatMessage? target = _messages
+            .where((ChatMessage item) => item.id == focusId)
+            .firstOrNull;
+        if (target != null) await _scrollTo(target);
+      }
     });
   }
 
@@ -132,6 +143,19 @@ class _ChatScreenState extends State<ChatScreen> {
   void _jumpToEnd() {
     if (!_scroll.hasClients) return;
     _scroll.jumpTo(_scroll.position.maxScrollExtent);
+  }
+
+  Future<void> _openPinnedSheet() async {
+    await showPinnedSheet(
+      context,
+      pinned: _pinned,
+      authorOf: (ChatMessage message) => message.outgoing
+          ? 'Moi'
+          : (_state.contactName(message.contactId) ?? 'Contact'),
+      onOpen: (ChatMessage message) => _scrollTo(message),
+      onUnpin: (ChatMessage message) => _state.togglePinMessage(message.id),
+      onUnpinAll: () => _state.unpinAll(contactId: _contactId),
+    );
   }
 
   Future<void> _scrollTo(ChatMessage message) async {
@@ -666,7 +690,7 @@ class _ChatScreenState extends State<ChatScreen> {
     final String title = _state.contactName(_contactId) ?? 'Contact Bluechat';
     final bool online =
         _state.mesh.endpointForContact(_contactId)?.connected == true;
-    final ChatMessage? pinned = _lastPinned;
+    final List<ChatMessage> pinned = _pinned;
 
     if (_selectionMode) {
       return Scaffold(
@@ -806,13 +830,14 @@ class _ChatScreenState extends State<ChatScreen> {
                         ),
                       ),
                       IconButton(
-                        onPressed: () =>
-                            setState(() => _searching = !_searching),
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => SearchScreen(state: _state),
+                          ),
+                        ),
                         tooltip: 'Chercher',
                         icon: BcIcon(
-                          name: _searching
-                              ? BcIconName.close
-                              : BcIconName.search,
+                          name: BcIconName.search,
                           color: Bc.muted,
                         ),
                       ),
@@ -865,11 +890,11 @@ class _ChatScreenState extends State<ChatScreen> {
                       ),
                     ),
                   ),
-                if (pinned != null && !_searching)
+                if (pinned.isNotEmpty && !_searching)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
                     child: InkWell(
-                      onTap: () => _scrollTo(pinned),
+                      onTap: () => _openPinnedSheet(),
                       borderRadius: BorderRadius.circular(10),
                       child: Container(
                         padding: const EdgeInsets.symmetric(
@@ -892,17 +917,35 @@ class _ChatScreenState extends State<ChatScreen> {
                             ),
                             const SizedBox(width: 8),
                             Expanded(
-                              child: Text(
-                                pinned.text.isEmpty
-                                    ? 'Pièce jointe épinglée'
-                                    : pinned.text,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Bc.blueSoft,
-                                ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: <Widget>[
+                                  Text(
+                                    '${pinned.length} épinglé${pinned.length > 1 ? 's' : ''}',
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w800,
+                                      color: Bc.blueSoft,
+                                    ),
+                                  ),
+                                  Text(
+                                    pinned.first.text.isEmpty
+                                        ? 'Pièce jointe épinglée'
+                                        : pinned.first.text,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: Bc.blueSoft,
+                                    ),
+                                  ),
+                                ],
                               ),
+                            ),
+                            BcIcon(
+                              name: BcIconName.more,
+                              size: 14,
+                              color: Bc.blueSoft,
                             ),
                           ],
                         ),

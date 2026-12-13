@@ -1146,6 +1146,36 @@ class AppState extends ChangeNotifier {
     );
   }
 
+  /// Messages épinglés d'une conversation, du plus récent au plus ancien.
+  List<ChatMessage> pinnedFor({String? contactId, String? roomId}) {
+    return messages
+        .where(
+          (ChatMessage item) =>
+              item.pinned &&
+              !item.deleted &&
+              (roomId != null
+                  ? item.roomId == roomId
+                  : item.roomId == null && item.contactId == contactId),
+        )
+        .toList()
+      ..sort((ChatMessage a, ChatMessage b) => b.at.compareTo(a.at));
+  }
+
+  Future<void> unpinAll({String? contactId, String? roomId}) async {
+    messages = messages
+        .map(
+          (ChatMessage item) =>
+              item.pinned &&
+                  (roomId != null
+                      ? item.roomId == roomId
+                      : item.roomId == null && item.contactId == contactId)
+              ? item.copyWith(pinned: false)
+              : item,
+        )
+        .toList();
+    await _persist();
+  }
+
   Future<void> togglePinMessage(String messageId) async {
     messages = messages
         .map(

@@ -1119,6 +1119,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               height: 1.55,
                             ),
                           ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'La recherche reste sur l\'appareil : elle lit tes messages en mémoire et n\'envoie rien sur internet.',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: Bc.muted,
+                              height: 1.55,
+                            ),
+                          ),
                           const SizedBox(height: 10),
                           Text(
                             'Code du téléphone : ${_state.myFingerprint ?? 'pas encore créé'}',

@@ -7,13 +7,21 @@ import '../state/app_state.dart';
 import '../theme/bc_theme.dart';
 import '../theme/bc_widgets.dart';
 import '../widgets/message_bubble.dart';
+import '../widgets/pinned_sheet.dart';
 import '../widgets/transfer_sheet.dart';
+import 'search_screen.dart';
 
 class RoomScreen extends StatefulWidget {
-  const RoomScreen({required this.state, required this.roomId, super.key});
+  const RoomScreen({
+    required this.state,
+    required this.roomId,
+    this.focusMessageId,
+    super.key,
+  });
 
   final AppState state;
   final String roomId;
+  final String? focusMessageId;
 
   @override
   State<RoomScreen> createState() => _RoomScreenState();
@@ -27,6 +35,8 @@ class _RoomScreenState extends State<RoomScreen> {
   ChatMessage? _editing;
   bool _selectionMode = false;
   final Set<String> _selected = <String>{};
+  final Map<String, GlobalKey> _keys = <String, GlobalKey>{};
+  String? _highlight;
   bool _markingRead = false;
 
   AppState get _state => widget.state;
@@ -41,7 +51,12 @@ class _RoomScreenState extends State<RoomScreen> {
     _state.addListener(_onState);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await _state.markConversationRead(roomId: widget.roomId);
-      if (_scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent);
+      final String? focusId = widget.focusMessageId;
+      if (focusId != null) {
+        await _scrollToId(focusId);
+      } else if (_scroll.hasClients) {
+        _scroll.jumpTo(_scroll.position.maxScrollExtent);
+      }
     });
   }
 
@@ -163,6 +178,36 @@ class _RoomScreenState extends State<RoomScreen> {
       );
   }
 
+  List<ChatMessage> get _pinned => _state.pinnedFor(roomId: widget.roomId);
+
+  Future<void> _scrollToId(String messageId) async {
+    final GlobalKey? key = _keys[messageId];
+    final BuildContext? target = key?.currentContext;
+    if (target != null) {
+      setState(() => _highlight = messageId);
+      await Scrollable.ensureVisible(
+        target,
+        duration: const Duration(milliseconds: 300),
+        alignment: 0.4,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 1200));
+      if (mounted) setState(() => _highlight = null);
+    }
+  }
+
+  Future<void> _openPinnedSheet() async {
+    await showPinnedSheet(
+      context,
+      pinned: _pinned,
+      authorOf: (ChatMessage message) => message.outgoing
+          ? 'Moi'
+          : (_state.contactName(message.contactId) ?? 'Membre'),
+      onOpen: (ChatMessage message) => _scrollToId(message.id),
+      onUnpin: (ChatMessage message) => _state.togglePinMessage(message.id),
+      onUnpinAll: () => _state.unpinAll(roomId: widget.roomId),
+    );
+  }
+
   Future<void> _forwardSelectedOne(ChatMessage message) async {
     final List<String>? targets = await pickTransferTargets(context, _state);
     if (targets == null || targets.isEmpty || !mounted) return;
@@ -263,11 +308,84 @@ class _RoomScreenState extends State<RoomScreen> {
                     Expanded(
                       child: BcTitle(room.name, size: 22, depth: 0),
                     ),
-                    const SizedBox(width: 8),
+                    IconButton(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => SearchScreen(state: _state),
+                        ),
+                      ),
+                      tooltip: 'Chercher',
+                      icon: BcIcon(
+                        name: BcIconName.search,
+                        color: Bc.muted,
+                      ),
+                    ),
                     BcPill(label: '${room.members.length + 1} MEMBRES'),
                   ],
                 ),
               ),
+              if (_pinned.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+                  child: InkWell(
+                    onTap: _openPinnedSheet,
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Bc.blue.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: Bc.blue.withValues(alpha: 0.28),
+                        ),
+                      ),
+                      child: Row(
+                        children: <Widget>[
+                          BcIcon(
+                            name: BcIconName.pin,
+                            size: 14,
+                            color: Bc.blueSoft,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                Text(
+                                  '${_pinned.length} épinglé${_pinned.length > 1 ? 's' : ''}',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w800,
+                                    color: Bc.blueSoft,
+                                  ),
+                                ),
+                                Text(
+                                  _pinned.first.text.isEmpty
+                                      ? 'Pièce jointe épinglée'
+                                      : _pinned.first.text,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: Bc.blueSoft,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          BcIcon(
+                            name: BcIconName.more,
+                            size: 14,
+                            color: Bc.blueSoft,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
               if (_selectionMode)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(12, 0, 8, 4),
@@ -445,7 +563,13 @@ class _RoomScreenState extends State<RoomScreen> {
                         itemBuilder: (BuildContext context, int index) {
                           final ChatMessage message = messages[index];
                           return MessageBubble(
+                            key: _keys.putIfAbsent(
+                              message.id,
+                              () => GlobalKey(),
+                            ),
                             message: message,
+                            highlight: _highlight == message.id,
+                            onPin: () => _state.togglePinMessage(message.id),
                             selected: _selected.contains(message.id),
                             selectionMode: _selectionMode,
                             onTap: _selectionMode

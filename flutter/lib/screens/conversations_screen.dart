@@ -10,6 +10,7 @@ import 'chat_screen.dart';
 import 'contacts_screen.dart';
 import 'room_screen.dart';
 import 'rooms_screen.dart';
+import 'search_screen.dart';
 import 'settings_screen.dart';
 
 class ConversationsScreen extends StatefulWidget {
@@ -297,13 +298,14 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                       ),
                     ),
                     IconButton(
-                      onPressed: () => setState(() {
-                        _searching = !_searching;
-                        if (!_searching) _search.clear();
-                      }),
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => SearchScreen(state: widget.state),
+                        ),
+                      ),
                       tooltip: 'Rechercher',
                       icon: BcIcon(
-                        name: _searching ? BcIconName.close : BcIconName.search,
+                        name: BcIconName.search,
                         color: Bc.muted,
                       ),
                     ),

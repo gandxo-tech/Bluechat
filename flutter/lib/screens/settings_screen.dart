@@ -21,7 +21,8 @@ import 'stickers_settings_screen.dart';
 import 'transfer_screen.dart';
 import 'veille_help_screen.dart';
 
-const String appVersion = '1.0.0 (1)';
+const String appVersion = '1.16.0 (16)';
+const String appVersionLine = 'Version $appVersion — 13 décembre 2026';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({required this.state, super.key});
@@ -191,6 +192,84 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     pseudo.dispose();
     bio.dispose();
+  }
+
+  Future<void> _showNouveautes() async {
+    const List<String> nouveautes = <String>[
+      'Transférer un message et sélectionner plusieurs messages',
+      'Messages épinglés et recherche dans les messages et les salons',
+      'Albums de photos, appareil photo, médias et documents, notifications, messages qui disparaissent, position',
+      'Relais entre téléphones : un message passe par un téléphone entre deux sans qu\'il puisse le lire',
+    ];
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (BuildContext sheetContext) {
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(22, 16, 22, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Row(
+                children: <Widget>[
+                  BcPastille(),
+                  const SizedBox(width: 8),
+                  Text(
+                    'NOUVEAUTÉS',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      letterSpacing: 1.8,
+                      fontWeight: FontWeight.w700,
+                      color: Bc.muted,
+                    ),
+                  ),
+                  const Spacer(),
+                  IconButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: BcIcon(
+                      name: BcIconName.close,
+                      size: 18,
+                      color: Bc.muted,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              for (final String item in nouveautes)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: BcIcon(
+                          name: BcIconName.radioOn,
+                          size: 15,
+                          color: Bc.blueSoft,
+                          filled: true,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          item,
+                          style: const TextStyle(fontSize: 13, height: 1.45),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   Future<void> _changeCode() async {
@@ -1140,9 +1219,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
-                          Text(
-                            'Bluechat $appVersion',
-                            style: const TextStyle(
+                          const Text(
+                            'Bluechat',
+                            style: TextStyle(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w700,
                             ),
@@ -1195,6 +1274,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ),
                           const SizedBox(height: 8),
                           _LegalRow(
+                            label: 'Nouveautés',
+                            icon: BcIconName.info,
+                            onTap: _showNouveautes,
+                          ),
+                          const SizedBox(height: 8),
+                          _LegalRow(
                             label: privacyTitle,
                             icon: BcIconName.shield,
                             onTap: () => Navigator.of(context).push(
@@ -1212,6 +1297,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             style: TextStyle(fontSize: 10.5, color: Bc.muted),
                           ),
                         ],
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      appVersionLine,
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        color: Bc.muted.withValues(alpha: 0.85),
                       ),
                     ),
                     const SizedBox(height: 26),

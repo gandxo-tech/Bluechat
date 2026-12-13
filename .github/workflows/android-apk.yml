@@ -69,7 +69,7 @@ jobs:
         working-directory: flutter
         run: |
           set +e
-          flutter build apk --release --split-per-abi --build-name=1.0.0 --build-number=${GITHUB_RUN_NUMBER} 2>&1 | tee /tmp/bluechat-build.log
+          flutter build apk --release --split-per-abi --build-name=1.16.0 --build-number=${GITHUB_RUN_NUMBER} 2>&1 | tee /tmp/bluechat-build.log
           code=${PIPESTATUS[0]}
           if [ "$code" -ne 0 ]; then
             grep -i -A 4 -m 8 -E "what went wrong|caused by:|error:" /tmp/bluechat-build.log | while IFS= read -r line; do echo "::error::$line"; done

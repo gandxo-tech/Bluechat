@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:bluechat/screens/chat_screen.dart';
 import 'package:bluechat/screens/conversations_screen.dart';
 import 'package:bluechat/data/avatar.dart';
+import 'package:bluechat/data/veille.dart';
 import 'package:bluechat/screens/contacts_screen.dart';
 import 'package:bluechat/screens/onboarding_screen.dart';
 import 'package:bluechat/screens/room_screen.dart';
@@ -12,8 +13,10 @@ import 'package:bluechat/screens/search_screen.dart';
 import 'package:bluechat/screens/settings_screen.dart';
 import 'package:bluechat/nearby/mesh.dart';
 import 'package:bluechat/state/app_state.dart';
+import 'package:bluechat/state/veille_controller.dart';
 import 'package:bluechat/theme/bc_theme.dart';
 import 'package:bluechat/theme/bc_widgets.dart';
+import 'package:bluechat/widgets/bc_avatar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -223,6 +226,146 @@ Map<String, dynamic> _snapshotWithReactions() {
   first['rxn'] = <String, dynamic>{'contact-1': 'Awa'};
   messages[0] = first;
   return snapshot;
+}
+
+/// Veille allumée pour la capture du réglage.
+class _WatchOn implements VeillePlatform {
+  const _WatchOn();
+
+  @override
+  Future<VeilleStatus> status() async => const VeilleStatus(
+    level: VeilleLevel.normal,
+    boot: true,
+    running: true,
+    battery: 68,
+  );
+
+  @override
+  Future<void> configure({required String name, required String hello}) async {}
+  @override
+  Future<void> start(VeilleLevel level) async {}
+  @override
+  Future<void> stop() async {}
+  @override
+  Future<void> pauseUntil(DateTime until) async {}
+  @override
+  Future<void> resume() async {}
+  @override
+  Future<void> setBoot(bool enabled) async {}
+  @override
+  Future<List<Map<String, String>>> drainQueue() async =>
+      <Map<String, String>>[];
+  @override
+  Future<bool> requestNotifications() async => true;
+  @override
+  Future<void> openNotificationSettings() async {}
+  @override
+  Future<void> openBatterySettings() async {}
+  @override
+  Future<void> openAutostartSettings() async {}
+  @override
+  Future<bool> takeOpenVeille() async => false;
+}
+
+/// Aperçu de la notification Android d'un message reçu app fermée.
+class _NoticePreview extends StatelessWidget {
+  const _NoticePreview();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFE8EDF6),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Row(
+                children: <Widget>[
+                  Text(
+                    '09:26',
+                    style: TextStyle(fontSize: 12, color: Bc.muted),
+                  ),
+                  const Spacer(),
+                  Text(
+                    'Bluechat',
+                    style: TextStyle(fontSize: 12, color: Bc.muted),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+                decoration: BoxDecoration(
+                  color: Bc.surface,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: Bc.line),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    BcAvatar(pseudo: 'Awa', photoPath: photoPath, size: 34),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Row(
+                            children: <Widget>[
+                              const Expanded(
+                                child: Text(
+                                  'Awa',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                'maintenant',
+                                style: TextStyle(fontSize: 11, color: Bc.muted),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 3),
+                          const Text(
+                            'Oui, je suis au marché. Le Bluetooth passe bien.',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12.5, height: 1.35),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: Bc.surface,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border(left: BorderSide(color: Bc.blue, width: 2)),
+                ),
+                child: Row(
+                  children: <Widget>[
+                    BcIcon(name: BcIconName.bluetooth, size: 15),
+                    const SizedBox(width: 8),
+                    Text(
+                      'À portée : 1 appareil',
+                      style: TextStyle(fontSize: 11.5, color: Bc.muted),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Lit les images du projet pendant la capture, comme sur le téléphone.
@@ -529,7 +672,39 @@ void main() {
     );
   });
 
+  testWidgets('19 recevoir ferme', (WidgetTester tester) async {
+    Bc.apply(Brightness.light);
+    final AppState state = AppState(
+      MemoryStore()..snapshot = _snapshotWithPhoto(),
+      transport: FakeTransport(),
+      veilleController: VeilleController(platform: _WatchOn()),
+    );
+    await state.load();
+    await _capture(
+      tester,
+      '19-recevoir-ferme',
+      SettingsScreen(state: state),
+      after: (WidgetTester tester) async {
+        await tester.ensureVisible(find.text('Recevoir app fermée'));
+        await tester.pumpAndSettle();
+        // Remonte un peu : le titre de la section « Portée » reste visible.
+        await tester.drag(find.byType(ListView).first, const Offset(0, 90));
+        await tester.pumpAndSettle();
+      },
+    );
+  });
+
+  testWidgets('20 notification', (WidgetTester tester) async {
+    Bc.apply(Brightness.light);
+    await _capture(
+      tester,
+      '20-notification',
+      const _NoticePreview(),
+    );
+  });
+
   testWidgets('08 entree', (WidgetTester tester) async {
+
     Bc.apply(Brightness.light);
     await _capture(
       tester,

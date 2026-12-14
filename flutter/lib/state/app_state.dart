@@ -16,6 +16,7 @@ import '../data/comfort.dart';
 import '../data/avatar.dart';
 import '../data/models.dart';
 import '../data/safety.dart';
+import '../data/veille.dart';
 import '../data/relay.dart';
 import '../nearby/mesh.dart';
 import '../nearby/nearby_transport.dart';
@@ -699,17 +700,20 @@ class AppState extends ChangeNotifier {
     final String title = message.roomId != null
         ? (roomById(message.roomId!)?.name ?? 'Salon')
         : (contactName(message.contactId) ?? 'Bluechat');
-    final String body = switch (message.kind) {
+    final String text = switch (message.kind) {
       MessageKind.photo => 'Photo',
       MessageKind.file => 'Fichier',
       MessageKind.audio => 'Message vocal',
       MessageKind.location => 'Position',
       MessageKind.sticker => 'Autocollant',
-      MessageKind.text || MessageKind.system => notifyPreview
-          ? (message.text.isEmpty ? 'Nouveau message' : message.text)
-          : 'Nouveau message',
+      MessageKind.text || MessageKind.system => message.text,
     };
-    await Comfort.notify(title, body);
+    final MessageNotice notice = MessageNotice.build(
+      sender: title,
+      text: text,
+      showPreview: notifyPreview,
+    );
+    await Comfort.notify(notice.title, notice.body);
   }
 
   /// Les deux cases de l'entrée sont obligatoires : l'accord est gardé ici.

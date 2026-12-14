@@ -12,7 +12,8 @@ class VeilleBootReceiver : BroadcastReceiver() {
         ) {
             return
         }
-        if (!VeilleService.prefs(context).getBoolean(VeilleService.BOOT, true)) return
+        // Rien ne démarre si la personne n'a pas activé « Recevoir app fermée ».
+        if (!VeilleService.prefs(context).getBoolean(VeilleService.BOOT, false)) return
         VeilleService.ensure(context)
     }
 }

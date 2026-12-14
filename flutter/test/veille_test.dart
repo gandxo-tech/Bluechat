@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 class FakeVeille implements VeillePlatform {
   VeilleLevel level = VeilleLevel.normal;
   DateTime? pausedUntil;
-  bool boot = true;
+  bool boot = false;
   bool lowBattery = false;
   int battery = 100;
   bool charging = false;
@@ -186,6 +186,54 @@ void main() {
     platform.battery = 60;
     await controller.refresh();
     expect(controller.state, VeilleRunState.running);
+  });
+
+  test('le texte de la notification suit le nombre d\'appareils', () {
+    expect(veilleNotificationText(0), 'À portée : 0 appareil');
+    expect(veilleNotificationText(1), 'À portée : 1 appareil');
+    expect(veilleNotificationText(3), 'À portée : 3 appareils');
+    // Le texte ne change pas tout seul : même nombre, même phrase.
+    expect(veilleNotificationText(3), veilleNotificationText(3));
+  });
+
+  test('un message reçu app fermée donne le nom et le début', () {
+    final MessageNotice shown = MessageNotice.build(
+      sender: 'Awa',
+      text: 'Oui, je suis au marché. Le Bluetooth passe bien.',
+      showPreview: true,
+    );
+    expect(shown.title, 'Awa');
+    expect(shown.body, startsWith('Oui, je suis au marché'));
+
+    // Aperçu masqué : le nom reste, le texte disparaît.
+    final MessageNotice hidden = MessageNotice.build(
+      sender: 'Awa',
+      text: 'Oui, je suis au marché.',
+      showPreview: false,
+    );
+    expect(hidden.title, 'Awa');
+    expect(hidden.body, 'Nouveau message');
+  });
+
+  test('le réglage éteint n\'arrête tout et ne démarre rien', () async {
+    final FakeVeille platform = FakeVeille()
+      ..level = VeilleLevel.off
+      ..boot = false
+      ..running = false;
+    final VeilleController controller = VeilleController(platform: platform);
+    await controller.refresh();
+    expect(controller.receiving, isFalse);
+
+    await controller.setReceiving(false);
+    expect(platform.starts, 0);
+    expect(platform.stops, 1);
+    expect(controller.receiving, isFalse);
+
+    await controller.setReceiving(true);
+    expect(platform.starts, 1);
+    // Activer la réception autorise aussi la reprise au redémarrage.
+    expect(platform.boot, isTrue);
+    expect(controller.receiving, isTrue);
   });
 
   test('le réglage de reprise au redémarrage est transmis', () async {

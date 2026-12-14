@@ -579,14 +579,38 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ),
                     const SizedBox(height: 20),
-                    const BcSectionTitle('Veille'),
+                    const BcSectionTitle('Portée'),
                     const SizedBox(height: 10),
                     BcCard(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
+                          SwitchListTile(
+                            contentPadding: EdgeInsets.zero,
+                            value: _state.veille.receiving,
+                            onChanged: (bool value) async {
+                              await _state.veille.setReceiving(value);
+                              if (value && !_state.veille.notifications) {
+                                await _state.veille.askNotifications();
+                              }
+                              if (mounted) setState(() {});
+                            },
+                            title: const Text(
+                              'Recevoir app fermée',
+                              style: TextStyle(fontSize: 13.5),
+                            ),
+                            subtitle: Text(
+                              'Bluechat reste à l\'écoute quand tu fermes l\'app.\n'
+                              'Ça utilise un peu de batterie. Rien ne passe par internet.',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: Bc.muted,
+                                height: 1.45,
+                              ),
+                            ),
+                          ),
+                          const Divider(height: 18),
                           Text(
-                            'La veille garde le Bluetooth actif quand l\'app est fermée. '
                             'Android affiche une notification permanente, sans son.',
                             style: TextStyle(
                               fontSize: 11.5,

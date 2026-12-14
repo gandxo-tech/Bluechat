@@ -72,6 +72,23 @@ class VeilleService : Service() {
         const val ECO_CYCLE_MS = 120_000L
         const val LOW_BATTERY_LIMIT = 15
 
+        /** Recherche de 30 s quand personne n'est à portée. */
+        const val FIRST_WINDOW_MS = 30_000L
+
+        /** Repos qui grandit quand personne ne répond : de 30 s à 5 min. */
+        const val FIRST_BACKOFF_MS = 30_000L
+        const val MAX_BACKOFF_MS = 300_000L
+
+        const val MESSAGE_CHANNEL_ID = "bluechat_messages"
+
+        /** Texte de la notification permanente, selon le nombre d'appareils. */
+        fun notificationText(count: Int, lowBattery: Boolean, paused: Boolean): String {
+            if (lowBattery) return "Veille en pause : batterie faible. Reprise au branchement."
+            if (paused) return "Veille en pause."
+            return if (count == 0) "À portée : 0 appareil"
+            else "À portée : $count appareil" + if (count > 1) "s" else ""
+        }
+
         @Volatile
         var running = false
             private set
@@ -81,7 +98,8 @@ class VeilleService : Service() {
 
         fun canWatch(context: Context): Boolean {
             val prefs = prefs(context)
-            if (prefs.getString(LEVEL, "normale") == "aucune") return false
+            // Par défaut la veille est éteinte : rien ne démarre sans accord.
+            if (prefs.getString(LEVEL, "aucune") == "aucune") return false
             val until = prefs.getLong(PAUSED_UNTIL, 0L)
             if (until > System.currentTimeMillis()) return false
             return true
@@ -106,6 +124,13 @@ class VeilleService : Service() {
             prefs(context).edit().putString(LEVEL, "aucune").apply()
             context.stopService(Intent(context, VeilleService::class.java))
         }
+
+        /** Nombre d'appareils vus à portée, pour la notification. */
+        @Volatile
+        var atRange = 0
+            private set
+
+        fun atRange(context: Context): Int = atRange
 
         fun pause(context: Context, until: Long) {
             prefs(context).edit()
@@ -181,6 +206,22 @@ class VeilleService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private var client: ConnectionsClient? = null
     private var nearbyOn = false
+    private var discoveryOn = false
+    private var backoff = FIRST_BACKOFF_MS
+
+    /** Appareils vus pendant la recherche, et leur nom public. */
+    private val seen = mutableSetOf<String>()
+    private val names = mutableMapOf<String, String>()
+    private val connected = mutableSetOf<String>()
+
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action != Intent.ACTION_SCREEN_ON) return
+            // L'écran s'allume : on cherche tout de suite, sans attendre le repos.
+            backoff = FIRST_BACKOFF_MS
+            if (canWatch(this@VeilleService) && nearbyOn) startDiscoveryNow()
+        }
+    }
 
     private val powerReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -205,6 +246,9 @@ class VeilleService : Service() {
                 File(filesDir, QUEUE).appendText(line)
             } catch (_: Exception) {
             }
+            // Le contenu reste chiffré ici : la notification ne montre que
+            // le nom public de l'appareil et « Nouveau message ».
+            notifyMessage(endpointId)
         }
 
         override fun onPayloadTransferUpdate(endpointId: String, update: PayloadTransferUpdate) {}
@@ -214,21 +258,45 @@ class VeilleService : Service() {
         override fun onConnectionInitiated(endpointId: String, info: ConnectionInfo) {
             // On accepte la connexion : le contenu reste chiffré pour l'app.
             if (client != null && canWatch(this@VeilleService)) {
+                names[endpointId] = info.endpointName
                 client?.acceptConnection(endpointId, payloadCallback)
             }
         }
 
         override fun onConnectionResult(endpointId: String, resolution: ConnectionResolution) {
             if (!resolution.status.isSuccess) return
+            connected.add(endpointId)
+            publishCount()
             sendHello(endpointId)
         }
 
-        override fun onDisconnected(endpointId: String) {}
+        override fun onDisconnected(endpointId: String) {
+            connected.remove(endpointId)
+            publishCount()
+        }
     }
 
     private val discovery = object : EndpointDiscoveryCallback() {
-        override fun onEndpointFound(endpointId: String, info: DiscoveredEndpointInfo) {}
-        override fun onEndpointLost(endpointId: String) {}
+        override fun onEndpointFound(endpointId: String, info: DiscoveredEndpointInfo) {
+            names[endpointId] = info.endpointName
+            val added = seen.add(endpointId)
+            if (added) {
+                // Quelqu'un est là : on cherche sans repos.
+                backoff = FIRST_BACKOFF_MS
+                handler.removeCallbacksAndMessages(null)
+                startDiscoveryNow()
+                publishCount()
+            }
+        }
+
+        override fun onEndpointLost(endpointId: String) {
+            if (seen.remove(endpointId)) publishCount()
+        }
+    }
+
+    private fun publishCount() {
+        atRange = (seen + connected).size
+        notifyState()
     }
 
     override fun onCreate() {
@@ -239,11 +307,18 @@ class VeilleService : Service() {
             addAction(Intent.ACTION_BATTERY_CHANGED)
             addAction(Intent.ACTION_POWER_CONNECTED)
             addAction(Intent.ACTION_POWER_DISCONNECTED)
+            addAction(Intent.ACTION_SCREEN_ON)
         }
         ContextCompat.registerReceiver(
             this,
             powerReceiver,
             filter,
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        ContextCompat.registerReceiver(
+            this,
+            screenReceiver,
+            IntentFilter(Intent.ACTION_SCREEN_ON),
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
         running = true
@@ -253,6 +328,8 @@ class VeilleService : Service() {
         startForegroundCompat()
         when (intent?.action) {
             ACTION_STOP -> {
+                // Le bouton « Arrêter » coupe aussi la reprise au redémarrage.
+                prefs.edit().putString(LEVEL, "aucune").apply()
                 stopEverything()
                 stopSelf()
                 return START_NOT_STICKY
@@ -285,6 +362,7 @@ class VeilleService : Service() {
         stopNearby()
         try {
             unregisterReceiver(powerReceiver)
+            unregisterReceiver(screenReceiver)
         } catch (_: Exception) {
         }
         super.onDestroy()
@@ -303,7 +381,6 @@ class VeilleService : Service() {
         if (!bluetooth) return
         val connections = client ?: Nearby.getConnectionsClient(this).also { client = it }
         val name = prefs.getString(NAME, "Bluechat")?.ifBlank { "Bluechat" } ?: "Bluechat"
-        val level = prefs.getString(LEVEL, "normale") ?: "normale"
         nearbyOn = true
         connections.startAdvertising(
             name,
@@ -311,29 +388,66 @@ class VeilleService : Service() {
             lifecycle,
             AdvertisingOptions.Builder().setStrategy(Strategy.P2P_CLUSTER).build(),
         )
-        connections.startDiscovery(
-            NearbyBridge.SERVICE_ID,
-            discovery,
-            DiscoveryOptions.Builder().setStrategy(Strategy.P2P_CLUSTER).build(),
-        )
-        if (level == "eco") scheduleEcoWindow()
+        startDiscoveryNow()
     }
 
-    private fun scheduleEcoWindow() {
+    /** Une fenêtre de recherche, puis un repos qui grandit si personne ne répond. */
+    private fun startDiscoveryNow() {
+        val connections = client ?: return
+        if (!nearbyOn) return
+        if (!discoveryOn) {
+            discoveryOn = true
+            try {
+                connections.startDiscovery(
+                    NearbyBridge.SERVICE_ID,
+                    discovery,
+                    DiscoveryOptions.Builder().setStrategy(Strategy.P2P_CLUSTER).build(),
+                )
+            } catch (_: Exception) {
+                discoveryOn = false
+                return
+            }
+        }
+        val eco = prefs.getString(LEVEL, "eco") == "eco"
+        val window = if (eco) ECO_WINDOW_MS else FIRST_WINDOW_MS
         handler.postDelayed(
             object : Runnable {
                 override fun run() {
                     if (!nearbyOn) return
-                    stopNearby()
-                    handler.postDelayed({ if (canWatch(this@VeilleService)) startNearby() }, ECO_CYCLE_MS - ECO_WINDOW_MS)
+                    if ((seen + connected).isNotEmpty()) {
+                        // Quelqu'un est là : la recherche continue.
+                        return
+                    }
+                    stopDiscovery()
+                    val rest = if (eco) ECO_CYCLE_MS - ECO_WINDOW_MS else backoff
+                    if (!eco) {
+                        backoff = (backoff * 2).coerceAtMost(MAX_BACKOFF_MS)
+                    }
+                    handler.postDelayed(
+                        { if (nearbyOn && canWatch(this@VeilleService)) startDiscoveryNow() },
+                        rest,
+                    )
                 }
             },
-            ECO_WINDOW_MS,
+            window,
         )
+    }
+
+    private fun stopDiscovery() {
+        if (!discoveryOn) return
+        discoveryOn = false
+        try {
+            client?.stopDiscovery()
+        } catch (_: Exception) {
+        }
     }
 
     private fun stopNearby() {
         nearbyOn = false
+        discoveryOn = false
+        seen.clear()
+        connected.clear()
+        atRange = 0
         handler.removeCallbacksAndMessages(null)
         val connections = client ?: return
         try {
@@ -441,13 +555,12 @@ class VeilleService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val low = prefs.getBoolean(LOW_BATTERY, false)
+        val count = (seen + connected).size
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_veille)
+            .setOnlyAlertOnce(true)
             .setContentTitle("Bluechat")
-            .setContentText(
-                if (low) "Veille en pause : batterie faible. Reprise au branchement."
-                else "Bluechat veille. Vos messages arrivent.",
-            )
+            .setContentText(notificationText(count, low, false))
             .setContentIntent(open)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -466,6 +579,56 @@ class VeilleService : Service() {
         try {
             val manager = getSystemService(NotificationManager::class.java)
             manager.notify(NOTIFICATION_ID, notification())
+        } catch (_: Exception) {
+        }
+    }
+
+    /**
+     * Notification d'un message arrivé app fermée.
+     *
+     * Le contenu est chiffré sur ce téléphone : le titre donne le nom public
+     * de l'appareil, le texte reste « Nouveau message ». Plusieurs messages
+     * du même appareil se regroupent sous une seule notification.
+     */
+    private fun notifyMessage(endpointId: String) {
+        if (prefs.getBoolean(APP_VISIBLE, false)) return
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+        val manager = getSystemService(NotificationManager::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            manager.createNotificationChannel(
+                NotificationChannel(
+                    MESSAGE_CHANNEL_ID,
+                    "Messages Bluechat",
+                    NotificationManager.IMPORTANCE_HIGH,
+                ),
+            )
+        }
+        val name = names[endpointId]?.ifBlank { null } ?: "Quelqu'un"
+        val open = PendingIntent.getActivity(
+            this,
+            10,
+            Intent(this, MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                putExtra("open_endpoint", endpointId)
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val note = NotificationCompat.Builder(this, MESSAGE_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_veille)
+            .setContentTitle(name)
+            .setContentText("Nouveau message")
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .setGroup("bluechat-msg-$endpointId")
+            .setOnlyAlertOnce(false)
+            .build()
+        try {
+            manager.notify(endpointId.hashCode(), note)
         } catch (_: Exception) {
         }
     }

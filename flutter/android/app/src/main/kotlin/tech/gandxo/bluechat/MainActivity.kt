@@ -272,9 +272,10 @@ class MainActivity : FlutterActivity() {
         val prefs = VeilleService.prefs(applicationContext)
         val until = prefs.getLong(VeilleService.PAUSED_UNTIL, 0L)
         return mapOf(
-            "level" to (prefs.getString(VeilleService.LEVEL, "normale") ?: "normale"),
+            "level" to (prefs.getString(VeilleService.LEVEL, "aucune") ?: "aucune"),
             "pausedUntil" to until,
-            "boot" to prefs.getBoolean(VeilleService.BOOT, true),
+            "boot" to prefs.getBoolean(VeilleService.BOOT, false),
+            "atRange" to VeilleService.atRange,
             "lowBattery" to prefs.getBoolean(VeilleService.LOW_BATTERY, false),
             "battery" to prefs.getInt("battery", 100),
             "charging" to prefs.getBoolean("charging", false),

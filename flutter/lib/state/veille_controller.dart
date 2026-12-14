@@ -54,6 +54,20 @@ class VeilleController extends ChangeNotifier {
   Future<void> configure({required String name, required String hello}) =>
       _platform.configure(name: name, hello: hello);
 
+  /// Le réglage « Recevoir app fermée » : la veille tourne ou s'arrête.
+  bool get receiving => level != VeilleLevel.off;
+
+  Future<void> setReceiving(bool value) async {
+    if (value) {
+      await setLevel(
+        level == VeilleLevel.off ? VeilleLevel.normal : level,
+      );
+      if (!boot) await setBoot(true);
+    } else {
+      await setLevel(VeilleLevel.off);
+    }
+  }
+
   Future<void> setLevel(VeilleLevel value) async {
     level = value;
     pausedUntil = null;

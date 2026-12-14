@@ -35,7 +35,7 @@ enum VeilleLevel {
 
   static VeilleLevel fromId(String? value) => VeilleLevel.values.firstWhere(
     (VeilleLevel item) => item.id == value,
-    orElse: () => VeilleLevel.normal,
+    orElse: () => VeilleLevel.off,
   );
 }
 
@@ -49,6 +49,37 @@ enum VeilleRunState {
   const VeilleRunState(this.label);
 
   final String label;
+}
+
+/// Texte de la notification permanente de la veille.
+String veilleNotificationText(int count) {
+  if (count == 0) return 'À portée : 0 appareil';
+  return 'À portée : $count appareil${count > 1 ? 's' : ''}';
+}
+
+/// Notification d'un message reçu hors de l'écran.
+///
+/// Le nom de la personne est toujours montré. Le début du message ne
+/// s'affiche que si l'aperçu est autorisé dans les réglages.
+class MessageNotice {
+  const MessageNotice({required this.title, required this.body});
+
+  final String title;
+  final String body;
+
+  static MessageNotice build({
+    required String sender,
+    required String text,
+    required bool showPreview,
+  }) {
+    final String body = showPreview && text.trim().isNotEmpty
+        ? text.trim()
+        : 'Nouveau message';
+    return MessageNotice(
+      title: sender.trim().isEmpty ? 'Bluechat' : sender.trim(),
+      body: body,
+    );
+  }
 }
 
 /// Règle pure, testée sans Android : niveau, pause et batterie.
@@ -79,9 +110,9 @@ class VeillePolicy {
 /// Lecture de l'état natif de la veille.
 class VeilleStatus {
   const VeilleStatus({
-    this.level = VeilleLevel.normal,
+    this.level = VeilleLevel.off,
     this.pausedUntil,
-    this.boot = true,
+    this.boot = false,
     this.lowBattery = false,
     this.battery = 100,
     this.charging = false,
@@ -108,7 +139,7 @@ class VeilleStatus {
       pausedUntil: until > 0
           ? DateTime.fromMillisecondsSinceEpoch(until)
           : null,
-      boot: map['boot'] != false,
+      boot: map['boot'] == true,
       lowBattery: map['lowBattery'] == true,
       battery: (map['battery'] as num?)?.toInt() ?? 100,
       charging: map['charging'] == true,

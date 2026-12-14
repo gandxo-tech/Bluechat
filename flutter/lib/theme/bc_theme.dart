@@ -129,8 +129,18 @@ class Bc {
         backgroundColor: card,
         surfaceTintColor: Colors.transparent,
         shape: const RoundedRectangleBorder(),
-        titleTextStyle: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: ink),
-        contentTextStyle: TextStyle(fontSize: 13.5, height: 1.5, color: quiet),
+        titleTextStyle: TextStyle(
+          fontFamily: 'Roboto',
+          fontSize: 17,
+          fontWeight: FontWeight.w700,
+          color: ink,
+        ),
+        contentTextStyle: TextStyle(
+          fontFamily: 'Roboto',
+          fontSize: 13.5,
+          height: 1.5,
+          color: quiet,
+        ),
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: card,

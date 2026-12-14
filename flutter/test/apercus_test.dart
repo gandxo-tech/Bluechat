@@ -110,13 +110,31 @@ Map<String, dynamic> _snapshot() {
   };
 }
 
-Future<AppState> _state() async {
+Future<AppState> _stateFrom(Map<String, dynamic> snapshot) async {
   final AppState state = AppState(
-    MemoryStore()..snapshot = _snapshot(),
+    MemoryStore()..snapshot = snapshot,
     transport: FakeTransport(),
   );
   await state.load();
   return state;
+}
+
+Future<AppState> _state() => _stateFrom(_snapshot());
+
+/// Le premier message porte deux réactions, une de chaque côté.
+Map<String, dynamic> _snapshotWithReactions() {
+  final Map<String, dynamic> snapshot = _snapshot();
+  final List<dynamic> messages = snapshot['messages'] as List<dynamic>;
+  final Map<String, dynamic> first = Map<String, dynamic>.from(
+    messages.first as Map<String, dynamic>,
+  );
+  first['rx'] = <String, dynamic>{
+    'me': 'coeur',
+    'contact-1': 'coeur',
+  };
+  first['rxn'] = <String, dynamic>{'contact-1': 'Awa'};
+  messages[0] = first;
+  return snapshot;
 }
 
 /// Lit les images du projet pendant la capture, comme sur le téléphone.
@@ -281,6 +299,55 @@ void main() {
       SearchScreen(state: await _state()),
       after: (WidgetTester tester) async {
         await tester.enterText(find.byType(TextField).first, 'salon');
+      },
+    );
+  });
+
+  testWidgets('09 reactions', (WidgetTester tester) async {
+    Bc.apply(Brightness.light);
+    await _capture(
+      tester,
+      '09-reactions',
+      ChatScreen(state: await _state(), contactId: 'contact-1'),
+      after: (WidgetTester tester) async {
+        await tester.longPress(find.text('Salut Awa, tu es à portée ?'));
+      },
+    );
+  });
+
+  testWidgets('10 reactions recues', (WidgetTester tester) async {
+    Bc.apply(Brightness.light);
+    await _capture(
+      tester,
+      '10-reactions-recues',
+      ChatScreen(state: await _stateFrom(_snapshotWithReactions()), contactId: 'contact-1'),
+    );
+  });
+
+  testWidgets('11 modifier', (WidgetTester tester) async {
+    Bc.apply(Brightness.light);
+    await _capture(
+      tester,
+      '11-modifier',
+      ChatScreen(state: await _state(), contactId: 'contact-1'),
+      after: (WidgetTester tester) async {
+        await tester.longPress(find.text('Salut Awa, tu es à portée ?'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Modifier'));
+      },
+    );
+  });
+
+  testWidgets('12 efface pour tous', (WidgetTester tester) async {
+    Bc.apply(Brightness.light);
+    await _capture(
+      tester,
+      '12-efface-pour-tous',
+      ChatScreen(state: await _state(), contactId: 'contact-1'),
+      after: (WidgetTester tester) async {
+        await tester.longPress(find.text('Salut Awa, tu es à portée ?'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Effacer pour tout le monde'));
       },
     );
   });

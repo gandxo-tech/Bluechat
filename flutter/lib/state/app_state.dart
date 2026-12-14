@@ -1929,14 +1929,22 @@ class AppState extends ChangeNotifier {
     final Map<String, String> reactions = Map<String, String>.from(
       message.reactions,
     );
+    final Map<String, String> names = Map<String, String>.from(
+      message.reactionNames,
+    );
     final String next = reactions['me'] == emoji ? '' : emoji;
     if (next.isEmpty) {
       reactions.remove('me');
+      names.remove('me');
     } else {
       reactions['me'] = next;
+      names['me'] = displayName;
     }
     messages = List<ChatMessage>.from(messages)
-      ..[index] = message.copyWith(reactions: reactions);
+      ..[index] = message.copyWith(
+        reactions: reactions,
+        reactionNames: names,
+      );
     await _persist();
     await _queueControl(
       message: message,
@@ -1949,9 +1957,12 @@ class AppState extends ChangeNotifier {
   List<(String, String)> reactionPeople(ChatMessage message) {
     final List<(String, String)> list = <(String, String)>[];
     for (final MapEntry<String, String> entry in message.reactions.entries) {
+      final String stored = message.reactionNames[entry.key] ?? '';
       final String name = entry.key == 'me'
           ? 'Moi'
-          : (contactName(entry.key) ?? 'Quelqu\'un');
+          : (stored.isNotEmpty
+                ? stored
+                : (contactName(entry.key) ?? 'Quelqu\'un'));
       list.add((entry.value, name));
     }
     return list;
@@ -1992,13 +2003,23 @@ class AppState extends ChangeNotifier {
     final Map<String, String> reactions = Map<String, String>.from(
       messages[index].reactions,
     );
+    final Map<String, String> names = Map<String, String>.from(
+      messages[index].reactionNames,
+    );
     if (emoji.isEmpty) {
       reactions.remove(contactId);
     } else {
       reactions[contactId] = emoji;
+      final String sent = (inner['name'] as String?) ?? '';
+      names[contactId] = sent.isNotEmpty
+          ? sent
+          : (contactName(contactId) ?? 'Quelqu\'un');
     }
     messages = List<ChatMessage>.from(messages)
-      ..[index] = messages[index].copyWith(reactions: reactions);
+      ..[index] = messages[index].copyWith(
+        reactions: reactions,
+        reactionNames: names,
+      );
     await _persist();
   }
 
@@ -2070,18 +2091,20 @@ class AppState extends ChangeNotifier {
     final MeshEndpoint? endpoint = mesh.endpointForContact(target);
     if (endpoint == null) return false;
     final String kind = (entry['kind'] as String?) ?? '';
-    final Map<String, dynamic> payload = kind == 'react'
-        ? <String, dynamic>{
-            't': 'react',
-            'id': entry['mid'],
-            'emoji': entry['emoji'],
-            'name': displayName,
-          }
-        : <String, dynamic>{
-            't': 'edit',
-            'id': entry['mid'],
-            'text': entry['text'],
-          };
+    final Map<String, dynamic> payload = switch (kind) {
+      'react' => <String, dynamic>{
+        't': 'react',
+        'id': entry['mid'],
+        'emoji': entry['emoji'],
+        'name': displayName,
+      },
+      'delete' => <String, dynamic>{'t': 'delete', 'id': entry['mid']},
+      _ => <String, dynamic>{
+        't': 'edit',
+        'id': entry['mid'],
+        'text': entry['text'],
+      },
+    };
     final String sealed = await _seal(target, payload);
     return mesh.sendTo(
       endpoint.id,
@@ -2327,19 +2350,9 @@ class AppState extends ChangeNotifier {
         )
         .toList();
     await _persist();
-    final Iterable<MeshEndpoint> targets = message.roomId == null
-        ? mesh.connectedEndpoints
-        : _recipientsFor(message);
-    for (final MeshEndpoint endpoint in targets) {
-      final String? contactId = endpoint.contactId;
-      if (contactId == null) continue;
-      final String sealed = await _seal(contactId, <String, dynamic>{
-        't': 'delete',
-        'id': messageId,
-        'room': message.roomId,
-      });
-      await mesh.sendTo(endpoint.id, Uint8List.fromList(utf8.encode(sealed)));
-    }
+    // Passe par la file : si l'autre appareil est loin, la demande part à la
+    // reconnexion, comme les réactions et les modifications.
+    await _queueControl(message: message, kind: 'delete');
   }
 
   // ---------------------------------------------------------------------------

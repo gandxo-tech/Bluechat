@@ -573,6 +573,12 @@ enum BcIconName {
   chat,
   room,
   person,
+  thumbUp,
+  heart,
+  laugh,
+  surprise,
+  sad,
+  thanks,
 }
 
 /// Une seule famille d'icônes : Hugeicons, style trait arrondi.
@@ -655,6 +661,12 @@ class BcIcon extends StatelessWidget {
         BcIconName.chat: HugeIcons.strokeRoundedChat01,
         BcIconName.room: HugeIcons.strokeRoundedHashtag,
         BcIconName.person: HugeIcons.strokeRoundedUser,
+        BcIconName.thumbUp: HugeIcons.strokeRoundedThumbsUp,
+        BcIconName.heart: HugeIcons.strokeRoundedFavourite,
+        BcIconName.laugh: HugeIcons.strokeRoundedLaughing,
+        BcIconName.surprise: HugeIcons.strokeRoundedSurprise,
+        BcIconName.sad: HugeIcons.strokeRoundedSad01,
+        BcIconName.thanks: HugeIcons.strokeRoundedHandPrayer,
       };
 
   @override

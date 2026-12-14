@@ -123,6 +123,31 @@ class _RoomScreenState extends State<RoomScreen> {
     setState(() {});
   }
 
+  Future<void> _confirmDeleteForAll(ChatMessage message) async {
+    final bool? ok = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) => AlertDialog(
+        title: const Text('Effacer pour tout le monde ?'),
+        content: const Text(
+          'Le message disparaîtra aussi sur les téléphones du salon. '
+          'Cette action ne revient pas.',
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Annuler'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Effacer'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await _state.deleteForAll(message.id);
+  }
+
   Future<void> _send() async {
     final String text = _field.text.trim();
     if (text.isEmpty) return;
@@ -596,7 +621,9 @@ class _RoomScreenState extends State<RoomScreen> {
                                 ..showSnackBar(const SnackBar(content: Text('Texte copié.')));
                             },
                             onDelete: () => _state.deleteForMe(message.id),
-                            onDeleteForAll: () => _state.deleteForAll(message.id),
+                            onDeleteForAll: message.outgoing
+                                ? () => _confirmDeleteForAll(message)
+                                : null,
                           );
                         },
                       ),
@@ -620,7 +647,6 @@ class _RoomScreenState extends State<RoomScreen> {
                   padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
                   decoration: BoxDecoration(
                     color: Bc.surface,
-                    borderRadius: BorderRadius.circular(10),
                     border: Border(
                       left: BorderSide(color: Bc.blueSoft, width: 2),
                     ),
@@ -628,22 +654,43 @@ class _RoomScreenState extends State<RoomScreen> {
                   child: Row(
                     children: <Widget>[
                       Expanded(
-                        child: Text(
-                          'Modification · ${_editing!.text}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 12, color: Bc.muted),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Text(
+                              'MODIFICATION',
+                              style: TextStyle(
+                                fontSize: 10,
+                                letterSpacing: 1.6,
+                                fontWeight: FontWeight.w700,
+                                color: Bc.blueSoft,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              _editing!.text,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 12, color: Bc.muted),
+                            ),
+                          ],
                         ),
                       ),
-                      IconButton(
+                      TextButton(
                         onPressed: () {
                           setState(() => _editing = null);
                           _field.clear();
                         },
-                        icon: BcIcon(
-                          name: BcIconName.close,
-                          size: 16,
-                          color: Bc.muted,
+                        child: Text(
+                          'Annuler',
+                          style: TextStyle(fontSize: 13, color: Bc.muted),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: _field.text.trim().isEmpty ? null : _send,
+                        child: const Text(
+                          'Enregistrer',
+                          style: TextStyle(fontSize: 13),
                         ),
                       ),
                     ],

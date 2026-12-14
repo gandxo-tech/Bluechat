@@ -278,6 +278,7 @@ class ChatMessage {
     this.safetyWhy,
     this.safetyCategory,
     this.reactions = const <String, String>{},
+    this.reactionNames = const <String, String>{},
     this.edited = false,
     this.editedAt,
     this.albumId,
@@ -318,6 +319,9 @@ class ChatMessage {
 
   /// Une réaction par personne : la clé est « me » ou l'identifiant du contact.
   final Map<String, String> reactions;
+
+  /// Nom affiché de chaque personne qui a réagi (utile dans un salon).
+  final Map<String, String> reactionNames;
   final bool edited;
   final DateTime? editedAt;
 
@@ -365,6 +369,7 @@ class ChatMessage {
     String? safetyWhy,
     SafetyCategory? safetyCategory,
     Map<String, String>? reactions,
+    Map<String, String>? reactionNames,
     bool? edited,
     DateTime? editedAt,
     String? text,
@@ -398,6 +403,7 @@ class ChatMessage {
       safetyWhy: safetyWhy ?? this.safetyWhy,
       safetyCategory: safetyCategory ?? this.safetyCategory,
       reactions: reactions ?? this.reactions,
+      reactionNames: reactionNames ?? this.reactionNames,
       edited: edited ?? this.edited,
       editedAt: editedAt ?? this.editedAt,
       albumId: albumId ?? this.albumId,
@@ -432,6 +438,7 @@ class ChatMessage {
     'safetyWhy': safetyWhy,
     'safetyCat': safetyCategory?.name,
     'rx': reactions,
+    'rxn': reactionNames,
     'edited': edited,
     'editedAt': editedAt?.millisecondsSinceEpoch,
     'album': albumId,
@@ -469,6 +476,12 @@ class ChatMessage {
           ? null
           : SafetyCategory.fromId(json['safetyCat'] as String?),
       reactions: ((json['rx'] as Map<dynamic, dynamic>?) ??
+              <dynamic, dynamic>{})
+          .map(
+            (dynamic key, dynamic value) =>
+                MapEntry<String, String>(key.toString(), value.toString()),
+          ),
+      reactionNames: ((json['rxn'] as Map<dynamic, dynamic>?) ??
               <dynamic, dynamic>{})
           .map(
             (dynamic key, dynamic value) =>

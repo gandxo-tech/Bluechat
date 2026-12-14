@@ -181,6 +181,31 @@ class _ChatScreenState extends State<ChatScreen> {
     if (mounted) setState(() => _highlight = null);
   }
 
+  Future<void> _confirmDeleteForAll(ChatMessage message) async {
+    final bool? ok = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) => AlertDialog(
+        title: const Text('Effacer pour tout le monde ?'),
+        content: const Text(
+          'Le message disparaîtra aussi sur l\'autre téléphone. '
+          'Cette action ne revient pas.',
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Annuler'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Effacer'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await _state.deleteForAll(message.id);
+  }
+
   Future<void> _send() async {
     final String text = _field.text;
     if (text.trim().isEmpty) return;
@@ -1117,13 +1142,13 @@ class _ChatScreenState extends State<ChatScreen> {
                       : _thread(shown, contact),
                 ),
                 if (_editing != null)
-                  _ReplyBar(
+                  _EditBar(
                     message: _editing!,
-                    label: 'Modification',
-                    onClose: () {
+                    onCancel: () {
                       setState(() => _editing = null);
                       _field.clear();
                     },
+                    onSave: _field.text.trim().isEmpty ? null : _send,
                   ),
                 if (_replyingTo != null && _editing == null)
                   _ReplyBar(
@@ -1277,7 +1302,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 },
           onDelete: () => _state.deleteForMe(message.id),
           onDeleteForAll: message.outgoing
-              ? () => _state.deleteForAll(message.id)
+              ? () => _confirmDeleteForAll(message)
               : null,
         ),
       );
@@ -1348,16 +1373,73 @@ class _Option extends StatelessWidget {
   }
 }
 
-class _ReplyBar extends StatelessWidget {
-  const _ReplyBar({
+class _EditBar extends StatelessWidget {
+  const _EditBar({
     required this.message,
-    required this.onClose,
-    this.label,
+    required this.onCancel,
+    required this.onSave,
   });
 
   final ChatMessage message;
+  final VoidCallback onCancel;
+  final VoidCallback? onSave;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+      padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
+      decoration: BoxDecoration(
+        color: Bc.surface,
+        border: Border(left: BorderSide(color: Bc.blue, width: 2)),
+      ),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  'MODIFICATION',
+                  style: TextStyle(
+                    fontSize: 10,
+                    letterSpacing: 1.6,
+                    fontWeight: FontWeight.w700,
+                    color: Bc.blueSoft,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  message.text,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12.5, color: Bc.muted),
+                ),
+              ],
+            ),
+          ),
+          TextButton(
+            onPressed: onCancel,
+            child: Text(
+              'Annuler',
+              style: TextStyle(fontSize: 13, color: Bc.muted),
+            ),
+          ),
+          TextButton(
+            onPressed: onSave,
+            child: const Text('Enregistrer', style: TextStyle(fontSize: 13)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ReplyBar extends StatelessWidget {
+  const _ReplyBar({required this.message, required this.onClose});
+
+  final ChatMessage message;
   final VoidCallback onClose;
-  final String? label;
 
   @override
   Widget build(BuildContext context) {
@@ -1376,10 +1458,9 @@ class _ReplyBar extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
-                  label ??
-                      (message.outgoing
-                          ? 'Réponse à ton message'
-                          : 'Réponse à ce message'),
+                  message.outgoing
+                      ? 'Réponse à ton message'
+                      : 'Réponse à ce message',
                   style: TextStyle(fontSize: 10, color: Bc.blueSoft),
                 ),
                 Text(

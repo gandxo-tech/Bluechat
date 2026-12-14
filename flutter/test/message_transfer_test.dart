@@ -226,8 +226,6 @@ void main() {
     await tester.pumpAndSettle();
     await tester.longPress(find.text('Premier message'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Plus d\'actions'));
-    await tester.pumpAndSettle();
     await tester.tap(find.text('Sélectionner'));
     await tester.pumpAndSettle();
     expect(find.text('1 sélectionné(s)'), findsOneWidget);

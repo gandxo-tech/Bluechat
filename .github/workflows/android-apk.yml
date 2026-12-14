@@ -1,0 +1,157 @@
+name: APK Android
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Construire l'APK release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Installer Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Installer Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.50.3'
+          cache: true
+
+      - name: Dépendances
+        working-directory: flutter
+        run: flutter pub get
+
+      - name: Analyse
+        working-directory: flutter
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Tests
+        working-directory: flutter
+        run: |
+          set +e
+          flutter test 2>&1 | tee /tmp/bluechat-test.log
+          code=${PIPESTATUS[0]}
+          if [ "$code" -ne 0 ]; then
+            grep -E "^[0-9]{2}:[0-9]{2} .*(\[E\]|Some tests failed)|Expected:|Actual:|EXCEPTION|The test description was" /tmp/bluechat-test.log | head -40 | while IFS= read -r line; do echo "::error::$line"; done
+            exit "$code"
+          fi
+
+      # path_provider_android utilise un module natif : le NDK et CMake
+      # doivent être présents avant que Gradle ne tente de les installer.
+      - name: Installer le NDK et CMake
+        run: |
+          set -u
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER=$(find "$ANDROID_HOME" -name sdkmanager -type f 2>/dev/null | head -1)
+          fi
+          if [ -n "${SDKMANAGER:-}" ] && [ -x "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+            "$SDKMANAGER" --install "ndk;28.2.13676358" "cmake;3.22.1" > /dev/null 2>&1 || true
+          else
+            echo "sdkmanager introuvable, Gradle installera ce qui manque"
+          fi
+          ls "$ANDROID_HOME/ndk" 2>/dev/null || true
+          echo "NDK/CMake : étape non bloquante"
+
+      - name: Construire l'APK
+        working-directory: flutter
+        run: |
+          set +e
+          # La version vient de pubspec.yaml (1.17.0+17).
+          flutter build apk --release --split-per-abi 2>&1 | tee /tmp/bluechat-build.log
+          code=${PIPESTATUS[0]}
+          if [ "$code" -ne 0 ]; then
+            grep -i -A 4 -m 8 -E "what went wrong|caused by:|error:" /tmp/bluechat-build.log | while IFS= read -r line; do echo "::error::$line"; done
+            tail -40 /tmp/bluechat-build.log
+            exit "$code"
+          fi
+
+      - name: Préparer les fichiers
+        run: |
+          set -e
+          mkdir -p dist
+          OUT=flutter/build/app/outputs/flutter-apk
+          # Le lien existant reste l'APK arm64-v8a, renommé bluechat.apk.
+          cp "$OUT/app-arm64-v8a-release.apk" dist/bluechat.apk
+          cp "$OUT/app-arm64-v8a-release.apk" dist/bluechat-1.17.0.apk
+          cp "$OUT/app-armeabi-v7a-release.apk" dist/bluechat-armeabi-v7a.apk
+          cp "$OUT/app-x86_64-release.apk" dist/bluechat-x86_64.apk
+          ls -lh dist/*.apk
+          echo "Poids arm64 en octets : $(stat -c %s dist/bluechat.apk)"
+
+      - name: Garder les APK en artefact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bluechat-apk
+          path: dist/*.apk
+          if-no-files-found: error
+
+      # Sur main : le tag de sécurité de l'avant-fusion et le tag v1.17.0.
+      - name: Tags de main
+        if: github.ref == 'refs/heads/main'
+        run: |
+          git config user.name "Bluechat CI"
+          git config user.email "ci@bluechat.local"
+          PREV=$(git rev-parse HEAD^1 2>/dev/null || true)
+          if [ -n "$PREV" ]; then
+            git tag -f avant-fusion-1.17.0 "$PREV"
+            git push origin refs/tags/avant-fusion-1.17.0 || true
+          fi
+          git tag -f v1.17.0 HEAD
+          git push origin refs/tags/v1.17.0 || true
+
+      - name: Release v1.17.0
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.17.0
+          name: Bluechat 1.17.0
+          body: |
+            Version 1.17.0 (17).
+
+            Photo de profil visible chez les autres, réponse en citant un
+            message, et réception quand l'app est fermée.
+
+            Installation : télécharge `bluechat-1.17.0.apk` et ouvre-le sur
+            le téléphone. Si Android refuse la mise à jour, désinstalle
+            l'ancienne version d'abord.
+
+            Dans Réglages, en bas, tu dois lire « Bluechat 1.17.0 (17) ».
+          files: dist/bluechat-1.17.0.apk
+          make_latest: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publier dans la release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-latest
+          name: Bluechat APK (dernière version)
+          body: |
+            APK release construit automatiquement depuis le commit ${{ github.sha }}.
+
+            `bluechat.apk` est la version arm64-v8a (téléphones récents).
+            `bluechat-armeabi-v7a.apk` sert aux téléphones 32 bits et
+            `bluechat-x86_64.apk` aux émulateurs.
+
+            Installation : transfère l'APK qui correspond au téléphone, puis
+            `adb install -r bluechat.apk`.
+          files: dist/*.apk
+          make_latest: true
+          overwrite_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

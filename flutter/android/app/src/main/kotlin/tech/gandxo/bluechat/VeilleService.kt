@@ -558,7 +558,6 @@ class VeilleService : Service() {
         val count = (seen + connected).size
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_veille)
-            .setOnlyAlertOnce(true)
             .setContentTitle("Bluechat")
             .setContentText(notificationText(count, low, false))
             .setContentIntent(open)
@@ -608,7 +607,7 @@ class VeilleService : Service() {
                 ),
             )
         }
-        val name = names[endpointId]?.ifBlank { null } ?: "Quelqu'un"
+        val name = names[endpointId]?.takeIf { it.isNotBlank() } ?: "Quelqu'un"
         val open = PendingIntent.getActivity(
             this,
             10,

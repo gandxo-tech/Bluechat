@@ -350,6 +350,16 @@ class ChatMessage {
   bool get isIncomingTransfer =>
       kind != MessageKind.text && kind != MessageKind.system;
 
+  /// Texte court d'un message quand on le cite : « Photo », « Note vocale »…
+  String get quoteText => switch (kind) {
+    MessageKind.photo => 'Photo',
+    MessageKind.audio => 'Note vocale',
+    MessageKind.file => fileName ?? 'Fichier',
+    MessageKind.location => 'Position',
+    MessageKind.sticker => 'Autocollant',
+    _ => text,
+  };
+
   double? get progress => transferTotal > 0
       ? (transferAcked / transferTotal).clamp(0.0, 1.0)
       : null;

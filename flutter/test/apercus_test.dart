@@ -172,6 +172,43 @@ Map<String, dynamic> _snapshotWithPhoto() {
   return snapshot;
 }
 
+/// Réponses avec citation : une en conversation, une dans le salon.
+Map<String, dynamic> _snapshotWithQuotes() {
+  final Map<String, dynamic> snapshot = _snapshotWithPhoto();
+  final DateTime now = DateTime.now();
+  final int at = DateTime(
+    now.year,
+    now.month,
+    now.day,
+    9,
+    10,
+  ).millisecondsSinceEpoch;
+  final List<dynamic> messages = snapshot['messages'] as List<dynamic>;
+  messages.add(<String, dynamic>{
+    'id': 'm6',
+    'text': 'Je prends le plan, merci.',
+    'at': at,
+    'out': true,
+    'state': 'read',
+    'contact': 'contact-1',
+    'reply': 'm2',
+    'replyText': 'Oui, je suis au marché. Le Bluetooth passe bien.',
+    'replyName': 'Awa',
+  });
+  messages.add(<String, dynamic>{
+    'id': 'm7',
+    'text': 'On garde la version 1.16.',
+    'at': at,
+    'out': true,
+    'state': 'sent',
+    'room': 'room-1',
+    'reply': 'm5',
+    'replyText': 'Bienvenue dans le salon. On travaille sur la version 1.16.',
+    'replyName': 'Awa',
+  });
+  return snapshot;
+}
+
 /// Le premier message porte deux réactions, une de chaque côté.
 Map<String, dynamic> _snapshotWithReactions() {
   final Map<String, dynamic> snapshot = _snapshot();
@@ -446,6 +483,50 @@ void main() {
       ..contactName = 'Awa';
     state.mesh.endpoints['ep-kofi'] = MeshEndpoint(id: 'ep-kofi', name: 'Kofi');
     await _capture(tester, '15-avatar-portee', ContactsScreen(state: state));
+  });
+
+  testWidgets('16 repondre', (WidgetTester tester) async {
+    Bc.apply(Brightness.light);
+    await _capture(
+      tester,
+      '16-repondre',
+      ChatScreen(
+        state: await _stateFrom(_snapshotWithPhoto()),
+        contactId: 'contact-1',
+      ),
+      after: (WidgetTester tester) async {
+        await tester.longPress(
+          find.text('Oui, je suis au marché. Le Bluetooth passe bien.').first,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Répondre'));
+        await tester.pumpAndSettle();
+      },
+    );
+  });
+
+  testWidgets('17 citation bulle', (WidgetTester tester) async {
+    Bc.apply(Brightness.light);
+    await _capture(
+      tester,
+      '17-citation-bulle',
+      ChatScreen(
+        state: await _stateFrom(_snapshotWithQuotes()),
+        contactId: 'contact-1',
+      ),
+    );
+  });
+
+  testWidgets('18 citation salon', (WidgetTester tester) async {
+    Bc.apply(Brightness.light);
+    await _capture(
+      tester,
+      '18-citation-salon',
+      RoomScreen(
+        state: await _stateFrom(_snapshotWithQuotes()),
+        roomId: 'room-1',
+      ),
+    );
   });
 
   testWidgets('08 entree', (WidgetTester tester) async {

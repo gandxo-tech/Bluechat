@@ -18,6 +18,7 @@ import '../widgets/bc_avatar.dart';
 import '../widgets/emoji_picker.dart';
 import '../data/stickers.dart';
 import '../widgets/message_bubble.dart';
+import '../widgets/reply_bar.dart';
 import '../data/comfort.dart';
 import 'media_screen.dart';
 import '../screens/media_viewer_screen.dart';
@@ -164,6 +165,31 @@ class _ChatScreenState extends State<ChatScreen> {
       onUnpin: (ChatMessage message) => _state.togglePinMessage(message.id),
       onUnpinAll: () => _state.unpinAll(contactId: _contactId),
     );
+  }
+
+  /// Nom affiché dans une citation : « Moi » ou le nom du contact.
+  String _authorOf(ChatMessage message) => message.outgoing
+      ? 'Moi'
+      : (_state.contactName(message.contactId) ?? 'Quelqu\'un');
+
+  /// Ouvre le message cité, ou le dit s'il n'est plus sur ce téléphone.
+  Future<void> _openQuoted(ChatMessage message) async {
+    final ChatMessage? original = message.replyToId == null
+        ? null
+        : _messages
+              .where((ChatMessage item) => item.id == message.replyToId)
+              .firstOrNull;
+    if (original == null) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          const SnackBar(content: Text('Ce message n\'est plus là')),
+        );
+      return;
+    }
+    if (original.deleted) return;
+    await _scrollTo(original);
   }
 
   Future<void> _scrollTo(ChatMessage message) async {
@@ -1157,8 +1183,9 @@ class _ChatScreenState extends State<ChatScreen> {
                     onSave: _field.text.trim().isEmpty ? null : _send,
                   ),
                 if (_replyingTo != null && _editing == null)
-                  _ReplyBar(
-                    message: _replyingTo!,
+                  BcReplyBar(
+                    name: _authorOf(_replyingTo!),
+                    text: _replyingTo!.quoteText,
                     onClose: () => setState(() => _replyingTo = null),
                   ),
                 _Composer(
@@ -1301,14 +1328,18 @@ class _ChatScreenState extends State<ChatScreen> {
           onInstallPack: message.fileName?.endsWith('.bluechatstickers') == true
               ? () => _installPack(message)
               : null,
+          quotedDeleted:
+              message.replyToId != null &&
+              (_messages
+                      .where(
+                        (ChatMessage item) => item.id == message.replyToId,
+                      )
+                      .firstOrNull
+                      ?.deleted ??
+                  false),
           onOpenQuoted: message.replyToId == null
               ? null
-              : () {
-                  final ChatMessage? original = _messages
-                      .where((ChatMessage item) => item.id == message.replyToId)
-                      .firstOrNull;
-                  if (original != null) _scrollTo(original);
-                },
+              : () => _openQuoted(message),
           onDelete: () => _state.deleteForMe(message.id),
           onDeleteForAll: message.outgoing
               ? () => _confirmDeleteForAll(message)
@@ -1437,53 +1468,6 @@ class _EditBar extends StatelessWidget {
           TextButton(
             onPressed: onSave,
             child: const Text('Enregistrer', style: TextStyle(fontSize: 13)),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ReplyBar extends StatelessWidget {
-  const _ReplyBar({required this.message, required this.onClose});
-
-  final ChatMessage message;
-  final VoidCallback onClose;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.fromLTRB(14, 0, 14, 6),
-      padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
-      decoration: BoxDecoration(
-        color: Bc.surface,
-        borderRadius: BorderRadius.circular(10),
-        border: Border(left: BorderSide(color: Bc.blue, width: 2)),
-      ),
-      child: Row(
-        children: <Widget>[
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  message.outgoing
-                      ? 'Réponse à ton message'
-                      : 'Réponse à ce message',
-                  style: TextStyle(fontSize: 10, color: Bc.blueSoft),
-                ),
-                Text(
-                  message.text.isEmpty ? 'Pièce jointe' : message.text,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12, color: Bc.muted),
-                ),
-              ],
-            ),
-          ),
-          IconButton(
-            onPressed: onClose,
-            icon: BcIcon(name: BcIconName.close, size: 16, color: Bc.muted),
           ),
         ],
       ),

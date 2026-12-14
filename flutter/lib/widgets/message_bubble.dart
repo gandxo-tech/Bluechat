@@ -33,6 +33,7 @@ class MessageBubble extends StatelessWidget {
     this.onDeleteForAll,
     this.onPin,
     this.onOpenQuoted,
+    this.quotedDeleted = false,
     this.onInstallPack,
     this.onReact,
     this.onEdit,
@@ -61,6 +62,9 @@ class MessageBubble extends StatelessWidget {
   final VoidCallback? onDeleteForAll;
   final VoidCallback? onPin;
   final VoidCallback? onOpenQuoted;
+
+  /// Le message cité a été effacé pour tout le monde.
+  final bool quotedDeleted;
 
   /// Installe un paquet d'autocollants reçu (fichier .bluechatstickers).
   final VoidCallback? onInstallPack;
@@ -451,7 +455,12 @@ class MessageBubble extends StatelessWidget {
                 const SizedBox(height: 4),
               ],
               if (message.replyText != null)
-                _Quoted(message: message, out: out, onTap: onOpenQuoted),
+                _Quoted(
+                  message: message,
+                  out: out,
+                  deleted: quotedDeleted,
+                  onTap: quotedDeleted ? null : onOpenQuoted,
+                ),
               if (message.deleted)
                 Text(
                   'Message supprimé',
@@ -582,25 +591,32 @@ class MessageBubble extends StatelessWidget {
 }
 
 class _Quoted extends StatelessWidget {
-  const _Quoted({required this.message, required this.out, this.onTap});
+  const _Quoted({
+    required this.message,
+    required this.out,
+    required this.deleted,
+    this.onTap,
+  });
 
   final ChatMessage message;
   final bool out;
+  final bool deleted;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final Color tone = out ? Bc.outgoingText : Bc.incomingText;
+    // Trait bleu fin à gauche, nom en bleu, extrait sur une seule ligne.
+    final Color name = out ? Bc.outgoingText : Bc.blueSoft;
+    final String text = deleted ? 'Message supprimé' : (message.replyText ?? '');
     return GestureDetector(
       onTap: onTap,
       child: Container(
         margin: const EdgeInsets.only(bottom: 6),
         padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
         decoration: BoxDecoration(
-          border: Border(
-            left: BorderSide(color: tone.withValues(alpha: 0.65), width: 2),
-          ),
-          color: tone.withValues(alpha: 0.08),
+          border: Border(left: BorderSide(color: Bc.blue, width: 2)),
+          color: Bc.blue.withValues(alpha: 0.07),
           borderRadius: const BorderRadius.only(
             topRight: Radius.circular(2),
             bottomRight: Radius.circular(2),
@@ -608,21 +624,25 @@ class _Quoted extends StatelessWidget {
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             Text(
               message.replyName ?? '',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 10,
                 fontWeight: FontWeight.w700,
-                color: tone,
+                color: name,
               ),
             ),
             Text(
-              message.replyText ?? '',
-              maxLines: 2,
+              text,
+              maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 11.5,
+                fontStyle: deleted ? FontStyle.italic : FontStyle.normal,
                 color: tone.withValues(alpha: 0.8),
               ),
             ),

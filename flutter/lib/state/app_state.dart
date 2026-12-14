@@ -1163,9 +1163,7 @@ class AppState extends ChangeNotifier {
       contactId: contactId,
       roomId: roomId,
       replyToId: quoted?.id,
-      replyText: quoted == null
-          ? null
-          : (quoted.text.isEmpty ? quoted.kindLabel : quoted.text),
+      replyText: quoted == null ? null : quoted.quoteText,
       replyName: quoted?.outgoing == true
           ? 'Moi'
           : contactName(quoted?.contactId),
@@ -3367,11 +3365,4 @@ class AppState extends ChangeNotifier {
   }
 }
 
-extension on ChatMessage {
-  String get kindLabel => switch (kind) {
-    MessageKind.photo => 'Photo',
-    MessageKind.file => fileName ?? 'Fichier',
-    MessageKind.audio => 'Note vocale',
-    _ => text,
-  };
-}
+

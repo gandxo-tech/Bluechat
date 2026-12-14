@@ -7,6 +7,7 @@ import '../state/app_state.dart';
 import '../theme/bc_theme.dart';
 import '../theme/bc_widgets.dart';
 import '../widgets/message_bubble.dart';
+import '../widgets/reply_bar.dart';
 import '../widgets/pinned_sheet.dart';
 import '../widgets/transfer_sheet.dart';
 import 'search_screen.dart';
@@ -209,6 +210,31 @@ class _RoomScreenState extends State<RoomScreen> {
   }
 
   List<ChatMessage> get _pinned => _state.pinnedFor(roomId: widget.roomId);
+
+  /// Nom affiché dans une citation : « Moi » ou le nom du membre.
+  String _authorOf(ChatMessage message) => message.outgoing
+      ? 'Moi'
+      : (_state.contactName(message.contactId) ?? 'Membre');
+
+  /// Ouvre le message cité, ou le dit s'il n'est plus sur ce téléphone.
+  Future<void> _openQuoted(ChatMessage message) async {
+    final ChatMessage? original = message.replyToId == null
+        ? null
+        : _messages
+              .where((ChatMessage item) => item.id == message.replyToId)
+              .firstOrNull;
+    if (original == null) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          const SnackBar(content: Text('Ce message n\'est plus là')),
+        );
+      return;
+    }
+    if (original.deleted) return;
+    await _scrollToId(original.id);
+  }
 
   Future<void> _scrollToId(String messageId) async {
     final GlobalKey? key = _keys[messageId];
@@ -598,6 +624,19 @@ class _RoomScreenState extends State<RoomScreen> {
                                 ? null
                                 : _state.contactPhotoFor(message.contactId),
                             onReply: () => setState(() => _replyingTo = message),
+                            quotedDeleted:
+                                message.replyToId != null &&
+                                (messages
+                                        .where(
+                                          (ChatMessage item) =>
+                                              item.id == message.replyToId,
+                                        )
+                                        .firstOrNull
+                                        ?.deleted ??
+                                    false),
+                            onOpenQuoted: message.replyToId == null
+                                ? null
+                                : () => _openQuoted(message),
                             onReact: (String emoji) =>
                                 _state.setReaction(message.id, emoji),
                             nameFor: (String key) =>
@@ -705,30 +744,10 @@ class _RoomScreenState extends State<RoomScreen> {
               if (room.status == RoomStatus.active &&
                   _replyingTo != null &&
                   _editing == null)
-                Container(
-                  margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                  padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
-                  decoration: BoxDecoration(
-                    color: Bc.surface,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border(left: BorderSide(color: Bc.blueSoft, width: 2)),
-                  ),
-                  child: Row(
-                    children: <Widget>[
-                      Expanded(
-                        child: Text(
-                          _replyingTo!.text.isEmpty ? 'Pièce jointe' : _replyingTo!.text,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 12, color: Bc.muted),
-                        ),
-                      ),
-                      IconButton(
-                        onPressed: () => setState(() => _replyingTo = null),
-                        icon: BcIcon(name: BcIconName.close, size: 16, color: Bc.muted),
-                      ),
-                    ],
-                  ),
+                BcReplyBar(
+                  name: _authorOf(_replyingTo!),
+                  text: _replyingTo!.quoteText,
+                  onClose: () => setState(() => _replyingTo = null),
                 ),
               if (room.status == RoomStatus.active)
               Container(

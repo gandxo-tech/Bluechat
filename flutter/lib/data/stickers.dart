@@ -32,6 +32,7 @@ class StickerPack {
     required this.items,
     required this.builtIn,
     this.cover,
+    this.author,
   });
 
   final String id;
@@ -39,6 +40,9 @@ class StickerPack {
   List<StickerItem> items;
   final bool builtIn;
   StickerItem? cover;
+
+  /// Qui a dessiné le paquet, quand c'est connu.
+  final String? author;
 }
 
 class StickerException implements Exception {
@@ -64,6 +68,37 @@ const List<StickerItem> builtInStickers = <StickerItem>[
   StickerItem(id: 'dormir', path: 'assets/stickers/dormir.webp', label: 'Dormir', asset: true, packId: 'bluechat'),
   StickerItem(id: 'aplus', path: 'assets/stickers/aplus.webp', label: 'À plus', asset: true, packId: 'bluechat'),
   StickerItem(id: 'bisou', path: 'assets/stickers/bisou.webp', label: 'Bisou', asset: true, packId: 'bluechat'),
+];
+
+/// Le paquet du renard Gandxo, livré avec l'app.
+const List<StickerItem> renardStickers = <StickerItem>[
+  StickerItem(id: 'code', path: 'assets/stickers/renard/renard-code.webp', label: 'Code', asset: true, packId: 'renard'),
+  StickerItem(id: 'cool', path: 'assets/stickers/renard/renard-cool.webp', label: 'Cool', asset: true, packId: 'renard'),
+  StickerItem(id: 'abonne', path: 'assets/stickers/renard/renard-abonne.webp', label: 'Abonne-toi', asset: true, packId: 'renard'),
+  StickerItem(id: 'relax', path: 'assets/stickers/renard/renard-relax.webp', label: 'Relax', asset: true, packId: 'renard'),
+  StickerItem(id: 'oui', path: 'assets/stickers/renard/renard-oui.webp', label: 'Oui', asset: true, packId: 'renard'),
+  StickerItem(id: 'ok', path: 'assets/stickers/renard/renard-ok.webp', label: 'Ok', asset: true, packId: 'renard'),
+  StickerItem(id: 'hein', path: 'assets/stickers/renard/renard-hein.webp', label: 'Hein ?', asset: true, packId: 'renard'),
+];
+
+/// Les paquets livrés avec l'app, dans l'ordre d'affichage.
+List<StickerPack> builtInPacks() => <StickerPack>[
+  StickerPack(
+    id: 'renard',
+    name: 'Renard Gandxo',
+    author: 'Gandxo',
+    items: renardStickers,
+    builtIn: true,
+    cover: renardStickers[5],
+  ),
+  StickerPack(
+    id: 'bluechat',
+    name: 'Bluechat',
+    author: 'Bluechat',
+    items: builtInStickers,
+    builtIn: true,
+    cover: builtInStickers.first,
+  ),
 ];
 
 /// Réduit une image à 512 × 512, fond transparent, puis l'encode en WebP.
@@ -117,7 +152,7 @@ class StickerStore extends ChangeNotifier {
   final Directory? _givenRoot;
 
   final Map<String, StickerPack> packs = <String, StickerPack>{};
-  List<String> order = <String>['bluechat'];
+  List<String> order = <String>['renard', 'bluechat'];
   List<String> recents = <String>[];
   Directory? _root;
   bool _ready = false;
@@ -160,13 +195,9 @@ class StickerStore extends ChangeNotifier {
     if (_ready) return;
     final bool inTest = Platform.environment['FLUTTER_TEST'] == 'true';
     if (inTest && _givenRoot == null) {
-      packs['bluechat'] = StickerPack(
-        id: 'bluechat',
-        name: 'Bluechat',
-        items: builtInStickers,
-        builtIn: true,
-        cover: builtInStickers.first,
-      );
+      for (final StickerPack pack in builtInPacks()) {
+        packs[pack.id] = pack;
+      }
       _ready = true;
       notifyListeners();
       return;
@@ -178,22 +209,22 @@ class StickerStore extends ChangeNotifier {
       _root = Directory('${docs.path}/stickers');
     }
     await _root!.create(recursive: true);
-    packs['bluechat'] = StickerPack(
-      id: 'bluechat',
-      name: 'Bluechat',
-      items: builtInStickers,
-      builtIn: true,
-      cover: builtInStickers.first,
-    );
+    for (final StickerPack pack in builtInPacks()) {
+      packs[pack.id] = pack;
+    }
     final File index = File('${_root!.path}/packs.json');
     if (await index.exists()) {
       try {
         final Map<String, dynamic> data =
             jsonDecode(await index.readAsString()) as Map<String, dynamic>;
+        final Set<String> fixed = <String>{
+          for (final StickerPack pack in builtInPacks()) pack.id,
+        };
         order = <String>[
+          'renard',
           'bluechat',
           for (final dynamic id in (data['order'] as List<dynamic>?) ?? <dynamic>[])
-            if (id.toString() != 'bluechat') id.toString(),
+            if (!fixed.contains(id.toString())) id.toString(),
         ];
         recents = ((data['recents'] as List<dynamic>?) ?? <dynamic>[])
             .map((dynamic item) => item.toString())
@@ -202,7 +233,7 @@ class StickerStore extends ChangeNotifier {
           final Map<String, dynamic> map = row as Map<String, dynamic>;
           final String id = (map['id'] as String?) ?? '';
           final String name = (map['name'] as String?) ?? 'Paquet';
-          if (id.isEmpty || id == 'bluechat') continue;
+          if (id.isEmpty || id == 'renard' || id == 'bluechat') continue;
           final List<StickerItem> items = <StickerItem>[];
           for (final dynamic raw in (map['items'] as List<dynamic>?) ?? <dynamic>[]) {
             final Map<String, dynamic> item = raw as Map<String, dynamic>;
@@ -244,7 +275,7 @@ class StickerStore extends ChangeNotifier {
         'recents': recents,
         'packs': <Map<String, dynamic>>[
           for (final String id in order)
-            if (id != 'bluechat' && packs[id] != null)
+            if (packs[id] != null && !packs[id]!.builtIn)
               <String, dynamic>{
                 'id': id,
                 'name': packs[id]!.name,

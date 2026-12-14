@@ -121,9 +121,10 @@ jobs:
           body: |
             Version ${{ env.VERSION }}.
 
-            Écran Diagnostic : l'état réel de l'app en mots simples, un
-            journal des 30 derniers événements, un message de test et un
-            rapport à copier.
+            Paquet d'autocollants « Renard Gandxo » : 7 images livrées avec
+            l'app, disponibles hors ligne dans le clavier d'autocollants.
+            L'écran Diagnostic reste là : état réel, journal, message de test
+            et rapport à copier.
 
             Installation : télécharge `bluechat-${{ env.VERSION }}.apk` et
             ouvre-le sur le téléphone. Si Android refuse la mise à jour,

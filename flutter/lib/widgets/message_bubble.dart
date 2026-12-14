@@ -390,6 +390,15 @@ class MessageBubble extends StatelessWidget {
                     height: 168,
                     fit: BoxFit.contain,
                     cacheWidth: 512,
+                    errorBuilder:
+                        (
+                          BuildContext context,
+                          Object error,
+                          StackTrace? stack,
+                        ) => Text(
+                          'Autocollant',
+                          style: TextStyle(fontSize: 13, color: quiet),
+                        ),
                   )
                 : Text(
                     'Autocollant',

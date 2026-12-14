@@ -183,6 +183,12 @@ class _StickersSettingsScreenState extends State<StickersSettingsScreen> {
                                           ? Image.asset(
                                               pack.cover!.path,
                                               fit: BoxFit.contain,
+                                              errorBuilder:
+                                                  (
+                                                    BuildContext context,
+                                                    Object error,
+                                                    StackTrace? stack,
+                                                  ) => const SizedBox.shrink(),
                                             )
                                           : Image.file(
                                               File(pack.cover!.path),
@@ -204,12 +210,22 @@ class _StickersSettingsScreenState extends State<StickersSettingsScreen> {
                                           ),
                                         ),
                                         Text(
-                                          '${pack.items.length} autocollants',
+                                          pack.builtIn
+                                              ? '${pack.items.length} autocollants · livré avec l\'app'
+                                              : '${pack.items.length} autocollants',
                                           style: TextStyle(
                                             fontSize: 11,
                                             color: Bc.muted,
                                           ),
                                         ),
+                                        if (pack.author != null)
+                                          Text(
+                                            'par ${pack.author}',
+                                            style: TextStyle(
+                                              fontSize: 10.5,
+                                              color: Bc.muted,
+                                            ),
+                                          ),
                                       ],
                                     ),
                                   ),

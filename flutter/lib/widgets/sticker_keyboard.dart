@@ -194,10 +194,20 @@ class _StickerKeyboardState extends State<StickerKeyboard> {
                                 border: Border.all(color: Bc.line),
                               ),
                               child: item.asset
-                                  ? Image.asset(item.path, fit: BoxFit.contain)
+                                  ? Image.asset(
+                                      item.path,
+                                      fit: BoxFit.contain,
+                                      // Un fichier livré qui manque ne casse rien.
+                                      errorBuilder:
+                                          (BuildContext context, Object error, StackTrace? stack) =>
+                                              const SizedBox.shrink(),
+                                    )
                                   : Image.file(
                                       File(item.path),
                                       fit: BoxFit.contain,
+                                      errorBuilder:
+                                          (BuildContext context, Object error, StackTrace? stack) =>
+                                              const SizedBox.shrink(),
                                     ),
                             ),
                           ),

@@ -406,9 +406,10 @@ Future<void> _capture(
   String name,
   Widget home, {
   Future<void> Function(WidgetTester tester)? after,
+  double pixelRatio = 1,
 }) async {
   tester.view.physicalSize = const Size(1080, 2100);
-  tester.view.devicePixelRatio = 1;
+  tester.view.devicePixelRatio = pixelRatio;
   addTearDown(tester.view.reset);
 
   final ThemeData theme = Bc.theme(Brightness.light);
@@ -713,7 +714,7 @@ void main() {
       SettingsScreen(state: await _state()),
       after: (WidgetTester tester) async {
         await tester.scrollUntilVisible(
-          find.text('Bluechat 1.17.1 (18)'),
+          find.text('Bluechat 1.17.2 (19)'),
           500,
           scrollable: find.byType(Scrollable).first,
         );
@@ -778,6 +779,87 @@ void main() {
         await tester.tap(find.text('Awa').first);
         await tester.pumpAndSettle();
       },
+    );
+  });
+
+  testWidgets('24 clavier renard', (WidgetTester tester) async {
+    Bc.apply(Brightness.light);
+    await _capture(
+      tester,
+      '24-clavier-renard',
+      ChatScreen(state: await _state(), contactId: 'contact-1'),
+      after: (WidgetTester tester) async {
+        await tester.tap(find.byTooltip('Ouvrir les autocollants'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Renard Gandxo').first);
+        await tester.pumpAndSettle();
+        // Les images du paquet se chargent avant la capture.
+        await tester.runAsync(() async {
+          for (final String id in <String>[
+            'code',
+            'cool',
+            'abonne',
+            'relax',
+            'oui',
+            'ok',
+            'hein',
+          ]) {
+            await precacheImage(
+              AssetImage('assets/stickers/renard/renard-$id.webp'),
+              tester.element(find.byType(MaterialApp)),
+            );
+          }
+        });
+        await tester.pumpAndSettle();
+      },
+      // Un vrai téléphone : 360 points de large, 1080 pixels à la capture.
+      pixelRatio: 3,
+    );
+  });
+
+  testWidgets('25 renard bulle', (WidgetTester tester) async {
+    Bc.apply(Brightness.light);
+    final String fox = File(
+      'assets/stickers/renard/renard-ok.webp',
+    ).absolute.path;
+    final Map<String, dynamic> snapshot = _snapshot();
+    final List<dynamic> messages = snapshot['messages'] as List<dynamic>;
+    final int at = (messages[2] as Map<String, dynamic>)['at'] as int;
+    messages.insertAll(3, <dynamic>[
+      <String, dynamic>{
+        'id': 'm8',
+        'text': 'Voilà le renard.',
+        'at': at + 60000,
+        'out': false,
+        'state': 'received',
+        'contact': 'contact-1',
+      },
+      <String, dynamic>{
+        'id': 'm9',
+        'kind': 'sticker',
+        'file': fox,
+        'name': 'autocollant.webp',
+        'size': File(fox).lengthSync(),
+        'at': at + 120000,
+        'out': true,
+        'state': 'read',
+        'contact': 'contact-1',
+      },
+    ]);
+    await _capture(
+      tester,
+      '25-renard-bulle',
+      ChatScreen(state: await _stateFrom(snapshot), contactId: 'contact-1'),
+      after: (WidgetTester tester) async {
+        // Le WebP se décode hors du temps simulé, puis se pose dans la bulle.
+        for (int i = 0; i < 10; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 60)),
+          );
+          await tester.pump();
+        }
+      },
+      pixelRatio: 3,
     );
   });
 

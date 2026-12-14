@@ -21,8 +21,8 @@ import 'stickers_settings_screen.dart';
 import 'transfer_screen.dart';
 import 'veille_help_screen.dart';
 
-const String appVersion = '1.16.0 (16)';
-const String appVersionLine = 'Version $appVersion — 13 décembre 2026';
+const String appVersion = '1.17.0 (17)';
+const String appVersionLine = 'Bluechat $appVersion';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
@@ -1322,8 +1322,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     Text(
                       appVersionLine,
                       style: TextStyle(
-                        fontSize: 10.5,
-                        color: Bc.muted.withValues(alpha: 0.85),
+                        fontSize: 11.5,
+                        color: Bc.muted,
                       ),
                     ),
                     const SizedBox(height: 26),

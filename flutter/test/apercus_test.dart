@@ -703,7 +703,29 @@ void main() {
     );
   });
 
+  testWidgets('21 version', (WidgetTester tester) async {
+    Bc.apply(Brightness.light);
+    await _capture(
+      tester,
+      '21-version',
+      SettingsScreen(state: await _state()),
+      after: (WidgetTester tester) async {
+        await tester.scrollUntilVisible(
+          find.text('Bluechat 1.17.0 (17)'),
+          500,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.drag(
+          find.byType(ListView).first,
+          const Offset(0, -80),
+        );
+        await tester.pumpAndSettle();
+      },
+    );
+  });
+
   testWidgets('08 entree', (WidgetTester tester) async {
+
 
     Bc.apply(Brightness.light);
     await _capture(

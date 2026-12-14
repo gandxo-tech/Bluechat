@@ -78,26 +78,9 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
         child: SafeArea(
           child: Column(
             children: <Widget>[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(6, 8, 14, 4),
-                child: Row(
-                  children: <Widget>[
-                    IconButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      tooltip: 'Retour',
-                      icon: BcIcon(name: BcIconName.back, color: Bc.muted),
-                    ),
-                    const Flexible(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: BcTitle('Diagnostic', size: 24),
-                      ),
-                    ),
-                    const Spacer(),
-                    const BcPastille(),
-                  ],
-                ),
+              BcHeader(
+                title: 'Diagnostic',
+                onBack: () => Navigator.of(context).pop(),
               ),
               Expanded(
                 child: ListView(

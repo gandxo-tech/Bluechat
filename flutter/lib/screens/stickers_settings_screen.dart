@@ -127,25 +127,9 @@ class _StickersSettingsScreenState extends State<StickersSettingsScreen> {
         child: SafeArea(
           child: Column(
             children: <Widget>[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(4, 6, 16, 4),
-                child: Row(
-                  children: <Widget>[
-                    IconButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      tooltip: 'Retour',
-                      icon: BcIcon(name: BcIconName.back, color: Bc.muted),
-                    ),
-                    const Expanded(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: BcTitle('Autocollants', size: 22),
-                      ),
-                    ),
-                    const BcPastille(),
-                  ],
-                ),
+              BcHeader(
+                title: 'Autocollants',
+                onBack: () => Navigator.of(context).pop(),
               ),
               Expanded(
                 child: ListView(

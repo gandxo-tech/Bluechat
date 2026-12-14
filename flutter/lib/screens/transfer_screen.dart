@@ -155,30 +155,11 @@ class _TransferScreenState extends State<TransferScreen> {
         child: SafeArea(
           child: Column(
             children: <Widget>[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(4, 6, 16, 4),
-                child: Row(
-                  children: <Widget>[
-                    IconButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      tooltip: 'Retour',
-                      icon: BcIcon(name: BcIconName.back, color: Bc.muted),
-                    ),
-                    Expanded(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: BcTitle(
-                          widget.receiving
+              BcHeader(
+                title: widget.receiving
                               ? 'Recevoir un transfert'
                               : 'Envoyer mes données',
-                          size: 22,
-                        ),
-                      ),
-                    ),
-                    const BcPastille(),
-                  ],
-                ),
+                onBack: () => Navigator.of(context).pop(),
               ),
               Expanded(
                 child: ListView(

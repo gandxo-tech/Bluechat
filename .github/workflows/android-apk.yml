@@ -85,9 +85,12 @@ jobs:
           set -e
           mkdir -p dist
           OUT=flutter/build/app/outputs/flutter-apk
+          # La version vient de pubspec.yaml : 1.17.1+18.
+          VERSION=$(grep '^version:' flutter/pubspec.yaml | sed 's/version: //' | cut -d'+' -f1 | tr -d ' ')
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           # Le lien existant reste l'APK arm64-v8a, renommé bluechat.apk.
           cp "$OUT/app-arm64-v8a-release.apk" dist/bluechat.apk
-          cp "$OUT/app-arm64-v8a-release.apk" dist/bluechat-1.17.0.apk
+          cp "$OUT/app-arm64-v8a-release.apk" "dist/bluechat-$VERSION.apk"
           cp "$OUT/app-armeabi-v7a-release.apk" dist/bluechat-armeabi-v7a.apk
           cp "$OUT/app-x86_64-release.apk" dist/bluechat-x86_64.apk
           ls -lh dist/*.apk
@@ -100,38 +103,34 @@ jobs:
           path: dist/*.apk
           if-no-files-found: error
 
-      # Sur main : le tag de sécurité de l'avant-fusion et le tag v1.17.0.
+      # Sur main : un tag et une release nommés d'après la version du jour.
       - name: Tags de main
         if: github.ref == 'refs/heads/main'
         run: |
           git config user.name "Bluechat CI"
           git config user.email "ci@bluechat.local"
-          PREV=$(git rev-parse HEAD^1 2>/dev/null || true)
-          if [ -n "$PREV" ]; then
-            git tag -f avant-fusion-1.17.0 "$PREV"
-            git push origin refs/tags/avant-fusion-1.17.0 || true
-          fi
-          git tag -f v1.17.0 HEAD
-          git push origin refs/tags/v1.17.0 || true
+          git tag -f "v$VERSION" HEAD
+          git push origin "refs/tags/v$VERSION" || true
 
-      - name: Release v1.17.0
+      - name: Release de la version
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.17.0
-          name: Bluechat 1.17.0
+          tag_name: v${{ env.VERSION }}
+          name: Bluechat ${{ env.VERSION }}
           body: |
-            Version 1.17.0 (17).
+            Version ${{ env.VERSION }}.
 
-            Photo de profil visible chez les autres, réponse en citant un
-            message, et réception quand l'app est fermée.
+            Écran Diagnostic : l'état réel de l'app en mots simples, un
+            journal des 30 derniers événements, un message de test et un
+            rapport à copier.
 
-            Installation : télécharge `bluechat-1.17.0.apk` et ouvre-le sur
-            le téléphone. Si Android refuse la mise à jour, désinstalle
-            l'ancienne version d'abord.
+            Installation : télécharge `bluechat-${{ env.VERSION }}.apk` et
+            ouvre-le sur le téléphone. Si Android refuse la mise à jour,
+            désinstalle l'ancienne version d'abord.
 
-            Dans Réglages, en bas, tu dois lire « Bluechat 1.17.0 (17) ».
-          files: dist/bluechat-1.17.0.apk
+            Dans Réglages, en bas, tu dois lire `Bluechat ${{ env.VERSION }}`.
+          files: dist/bluechat-${{ env.VERSION }}.apk
           make_latest: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

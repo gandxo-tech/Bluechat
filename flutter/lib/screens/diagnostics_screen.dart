@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../data/app_info.dart';
+import '../data/diagnostic.dart';
+import '../data/veille.dart';
 import '../nearby/mesh.dart';
 import '../state/app_state.dart';
 import '../theme/bc_theme.dart';
 import '../theme/bc_widgets.dart';
 
-/// Ce que l'application voit réellement du Bluetooth. Sert à diagnostiquer
-/// sans ordinateur ni console.
+/// L'état réel de l'app, en mots simples. Sert à tester à deux téléphones.
 class DiagnosticsScreen extends StatefulWidget {
   const DiagnosticsScreen({required this.state, super.key});
 
@@ -27,12 +29,15 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
   void initState() {
     super.initState();
     _mesh.addListener(_refresh);
+    _state.veille.addListener(_refresh);
     _refresh();
+    _state.veille.refresh();
   }
 
   @override
   void dispose() {
     _mesh.removeListener(_refresh);
+    _state.veille.removeListener(_refresh);
     super.dispose();
   }
 
@@ -42,39 +47,147 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
     setState(() => _status = status);
   }
 
-  String _report() {
-    final StringBuffer buffer = StringBuffer()
-      ..writeln('Bluechat — diagnostic Bluetooth')
-      ..writeln('Date : ${DateTime.now()}')
-      ..writeln('Permissions : ${_mesh.permissions.label}')
-      ..writeln('Permissions manquantes : ${_mesh.permissions.missing.join(', ')}')
-      ..writeln('Bluetooth (Android) : ${_status['bluetooth'] == true ? 'allumé' : 'éteint'}')
-      ..writeln('Localisation (Android) : ${_status['location'] == false ? 'désactivée' : 'active'}')
-      ..writeln('Version Android (API) : ${_status['sdk'] ?? '?'}')
-      ..writeln('Publicité : ${_mesh.advertising ? 'active' : 'inactive'}')
-      ..writeln('Recherche : ${_mesh.discovering ? 'active' : 'inactive'}')
-      ..writeln('Nom diffusé : ${_mesh.advertisingName.isEmpty ? '—' : _mesh.advertisingName}')
-      ..writeln('Appareils vus : ${_mesh.endpoints.length}')
-      ..writeln('Contacts enregistrés : ${_state.contacts.length}')
-      ..writeln('Ma clé publique : ${_state.myFingerprint ?? 'non créée'}')
-      ..writeln('Dernière erreur : ${_mesh.lastError ?? 'aucune'}')
-      ..writeln('')
-      ..writeln('Journal :');
-    for (final String line in _mesh.events) {
-      buffer.writeln(line);
+  String get _shortCode {
+    final String? code = _state.myContactId;
+    if (code == null) return 'pas encore créé';
+    return code.substring(0, 8).toUpperCase();
+  }
+
+  List<DiagnosticEndpoint> get _endpoints {
+    final List<MeshEndpoint> list = _mesh.endpoints.values.toList()
+      ..sort((MeshEndpoint a, MeshEndpoint b) => a.name.compareTo(b.name));
+    return <DiagnosticEndpoint>[
+      for (final MeshEndpoint endpoint in list)
+        DiagnosticEndpoint(
+          name: endpoint.contactName ?? endpoint.name,
+          code: _state.shortCodeFor(endpoint.contactId) ?? 'inconnu',
+          connected: endpoint.connected,
+        ),
+    ];
+  }
+
+  DiagnosticFacts get _facts => DiagnosticFacts(
+    version: appVersion,
+    name: _state.displayName,
+    code: _shortCode,
+    bluetooth: _status['bluetooth'] == true,
+    nearbyAllowed: _mesh.permissions.usable,
+    receiving: _state.veille.level != VeilleLevel.off,
+    atRange: _mesh.endpoints.length,
+    pending: _state.pendingSends,
+    contacts: _state.contacts.length,
+    relay: _state.relayActive ? 'actif' : _state.relayStateLabel,
+    lastEvent: _mesh.events.isEmpty ? 'aucun' : _mesh.events.first,
+    endpoints: _endpoints,
+  );
+
+  Future<void> _copyReport() async {
+    await Clipboard.setData(ClipboardData(text: _facts.report()));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(const SnackBar(content: Text('Rapport copié')));
+  }
+
+  Future<void> _openDevice(MeshEndpoint endpoint) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (BuildContext sheet) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    endpoint.contactName ?? endpoint.name,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    'Code ${_state.shortCodeFor(endpoint.contactId) ?? 'inconnu'}'
+                    ' · ${endpoint.connected ? 'connecté' : 'pas connecté'}',
+                    style: TextStyle(fontSize: 11.5, color: Bc.muted),
+                  ),
+                ],
+              ),
+            ),
+            Divider(height: 1, color: Bc.line),
+            _SheetAction(
+              icon: BcIconName.send,
+              label: 'Envoyer un message de test',
+              onTap: () async {
+                Navigator.of(sheet).pop();
+                await _sendTest(endpoint);
+              },
+            ),
+            Divider(height: 1, color: Bc.line),
+            _SheetAction(
+              icon: BcIconName.copy,
+              label: 'Copier le rapport',
+              onTap: () async {
+                Navigator.of(sheet).pop();
+                await _copyReport();
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _sendTest(MeshEndpoint endpoint) async {
+    final String? contactId = endpoint.contactId;
+    if (contactId == null) {
+      _say('Ce téléphone n\'est pas encore appairé. Attends un instant.');
+      return;
     }
-    return buffer.toString();
+    final bool sent = await _state.sendTestMessage(contactId);
+    _say(
+      sent
+          ? 'Message de test envoyé à ${endpoint.contactName ?? endpoint.name}.'
+          : 'Contact introuvable : relance la découverte.',
+    );
+  }
+
+  void _say(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  Future<void> _discover() async {
+    await _mesh.stop();
+    await _state.startNearby();
+    await _refresh();
+  }
+
+  Future<void> _restartReception() async {
+    await _state.veille.setReceiving(false);
+    await _state.veille.setReceiving(true);
+    await _state.veille.refresh();
+    await _refresh();
+    _say('Réception relancée.');
   }
 
   @override
   Widget build(BuildContext context) {
-    final bool bluetooth = _status['bluetooth'] == true;
-    final bool location = _status['location'] != false;
-    final int sdk = (_status['sdk'] as int?) ?? 0;
+    final DiagnosticFacts facts = _facts;
+    final List<MeshEndpoint> devices = _mesh.endpoints.values.toList()
+      ..sort((MeshEndpoint a, MeshEndpoint b) => a.name.compareTo(b.name));
 
     return Scaffold(
       body: GridBackground(
-        opacity: 0.04,
         child: SafeArea(
           child: Column(
             children: <Widget>[
@@ -84,159 +197,116 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
               ),
               Expanded(
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+                  padding: const EdgeInsets.fromLTRB(18, 6, 18, 28),
                   children: <Widget>[
-                    BcCard(
-                      child: Column(
-                        children: <Widget>[
-                          _Line('Permissions', _mesh.permissions.label, _mesh.permissions.usable),
-                          _Line('Bluetooth', bluetooth ? 'Allumé' : 'Éteint', bluetooth),
-                          if (sdk > 0 && sdk < 31)
-                            _Line(
-                              'Localisation',
-                              location ? 'Active' : 'Désactivée',
-                              location,
-                            ),
-                          _Line('Publicité', _mesh.advertising ? 'Active' : 'Inactive', _mesh.advertising),
-                          _Line('Recherche', _mesh.discovering ? 'Active' : 'Inactive', _mesh.discovering),
-                          _Line(
-                            'Appareils à portée',
-                            '${_mesh.endpoints.length}',
-                            _mesh.endpoints.isNotEmpty,
-                          ),
-                          _Line(
-                            'Contacts',
-                            '${_state.contacts.length}',
-                            _state.contacts.isNotEmpty,
-                          ),
-                          _Line('Android (API)', sdk == 0 ? '—' : '$sdk', true),
-                        ],
+                    Text(
+                      facts.status,
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        color: facts.allGood ? Bc.blueSoft : Bc.red,
                       ),
                     ),
-                    const SizedBox(height: 14),
-                    BcCard(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Text(
-                            'CE QUE L\'APPAREIL DIFFUSE',
-                            style: TextStyle(
-                              fontSize: 10.5,
-                              letterSpacing: 1.6,
-                              fontWeight: FontWeight.w700,
-                              color: Bc.muted,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            _mesh.advertisingName.isEmpty
-                                ? 'Aucun nom : la publicité est arrêtée.'
-                                : '« ${_mesh.advertisingName} »',
-                            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            'Ma clé X25519 : ${_state.myFingerprint ?? 'pas encore créée'}',
-                            style: TextStyle(fontSize: 11.5, color: Bc.muted),
-                          ),
-                          if (_mesh.lastError != null) ...<Widget>[
-                            const SizedBox(height: 8),
-                            Text(
-                              _mesh.lastError!,
-                              style: TextStyle(fontSize: 11.5, color: Bc.red, height: 1.45),
-                            ),
-                          ],
-                        ],
-                      ),
+                    const SizedBox(height: 18),
+                    const BcSectionTitle('Cet appareil'),
+                    const SizedBox(height: 4),
+                    _Row(label: 'Version', value: facts.version),
+                    _Row(label: 'Nom affiché', value: facts.name),
+                    _Row(label: 'Code du téléphone', value: facts.code),
+                    _Row(
+                      label: 'Bluetooth',
+                      value: facts.bluetooth ? 'Allumé' : 'Éteint',
+                      ok: facts.bluetooth,
                     ),
-                    if (_mesh.permissions.missing.isNotEmpty) ...<Widget>[
-                      const SizedBox(height: 14),
-                      BcCard(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Text(
-                              'PERMISSIONS MANQUANTES',
-                              style: TextStyle(
-                                fontSize: 10.5,
-                                letterSpacing: 1.6,
-                                fontWeight: FontWeight.w700,
-                                color: Bc.muted,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              _mesh.permissions.missing
-                                  .map((String item) => item.split('.').last)
-                                  .join('\n'),
-                              style: const TextStyle(fontSize: 12.5, height: 1.6),
-                            ),
-                          ],
+                    _Row(
+                      label: 'Autorisation de proximité',
+                      value: facts.nearbyAllowed ? 'Accordée' : 'Manquante',
+                      ok: facts.nearbyAllowed,
+                    ),
+                    _Row(
+                      label: 'Recevoir app fermée',
+                      value: facts.receiving ? 'Actif' : 'Arrêté',
+                      ok: facts.receiving,
+                    ),
+                    _Row(label: 'Appareils à portée', value: '${facts.atRange}'),
+                    _Row(label: 'Messages en attente', value: '${facts.pending}'),
+                    _Row(label: 'Contacts connus', value: '${facts.contacts}'),
+                    _Row(
+                      label: 'Relais',
+                      value: facts.relay,
+                      ok: _state.relayActive,
+                    ),
+                    const SizedBox(height: 20),
+                    const BcSectionTitle('Appareils à portée'),
+                    const SizedBox(height: 4),
+                    if (devices.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        child: Text(
+                          'Aucun appareil pour l\'instant.',
+                          style: TextStyle(fontSize: 12.5, color: Bc.muted),
                         ),
-                      ),
-                    ],
-                    const SizedBox(height: 14),
+                      )
+                    else
+                      for (final MeshEndpoint endpoint in devices)
+                        _DeviceRow(
+                          endpoint: endpoint,
+                          code: _state.shortCodeFor(endpoint.contactId) ?? 'inconnu',
+                          onTap: () => _openDevice(endpoint),
+                        ),
+                    const SizedBox(height: 20),
                     const BcSectionTitle('Journal'),
-                    const SizedBox(height: 10),
-                    BcCard(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          if (_mesh.events.isEmpty)
-                            Text(
-                              'Rien pour l\'instant. Lance une recherche pour remplir le journal.',
-                              style: TextStyle(fontSize: 12, color: Bc.muted, height: 1.5),
-                            )
-                          else
-                            for (final String line in _mesh.events.take(20))
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 5),
-                                child: Text(
-                                  line,
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: Bc.muted,
-                                    height: 1.4,
-                                    fontFamily: 'monospace',
-                                  ),
-                                ),
-                              ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 4),
+                    if (_mesh.events.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        child: Text(
+                          'Rien pour l\'instant.',
+                          style: TextStyle(fontSize: 12.5, color: Bc.muted),
+                        ),
+                      )
+                    else
+                      for (final String line in _mesh.events.take(30))
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Text(
+                            line,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Bc.muted,
+                              height: 1.4,
+                            ),
+                          ),
+                        ),
+                    const SizedBox(height: 20),
                     Row(
                       children: <Widget>[
                         Expanded(
                           child: BcGhost(
-                            label: 'Relancer',
-                            icon: BcIconName.bluetooth,
+                            label: 'Refaire la découverte',
+                            icon: BcIconName.refresh,
                             expand: true,
-                            onPressed: () async {
-                              await _mesh.stop();
-                              await _state.startNearby();
-                              await _refresh();
-                            },
+                            onPressed: _discover,
                           ),
                         ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: BcGhost(
-                            label: 'Copier',
-                            icon: BcIconName.save,
+                            label: 'Redémarrer la réception',
+                            icon: BcIconName.play,
                             expand: true,
-                            onPressed: () async {
-                              await Clipboard.setData(ClipboardData(text: _report()));
-                              if (!context.mounted) return;
-                              ScaffoldMessenger.of(context)
-                                ..clearSnackBars()
-                                ..showSnackBar(
-                                  const SnackBar(content: Text('Rapport copié.')),
-                                );
-                            },
+                            onPressed: _restartReception,
                           ),
                         ),
                       ],
+                    ),
+                    const SizedBox(height: 10),
+                    BcBar(
+                      label: 'Copier le rapport',
+                      icon: BcIconName.copy,
+                      onPressed: _copyReport,
                     ),
                   ],
                 ),
@@ -249,38 +319,144 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
   }
 }
 
-class _Line extends StatelessWidget {
-  const _Line(this.label, this.value, this.ok);
+class _Row extends StatelessWidget {
+  const _Row({required this.label, required this.value, this.ok});
 
   final String label;
   final String value;
-  final bool ok;
+  final bool? ok;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+    return Container(
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: Bc.line)),
+      ),
+      padding: const EdgeInsets.symmetric(vertical: 11),
       child: Row(
         children: <Widget>[
           Expanded(
             child: Text(
               label,
-              style: TextStyle(fontSize: 12.5, color: Bc.muted),
+              style: TextStyle(fontSize: 13, color: Bc.muted),
             ),
           ),
           const SizedBox(width: 10),
-          Container(
-            width: 7,
-            height: 7,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: ok ? Bc.white : Bc.red,
+          if (ok != null) ...<Widget>[
+            Container(
+              width: 7,
+              height: 7,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: ok! ? Bc.blue : Bc.red,
+              ),
+            ),
+            const SizedBox(width: 8),
+          ],
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
             ),
           ),
-          const SizedBox(width: 8),
-          Text(
-            value,
-            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+        ],
+      ),
+    );
+  }
+}
+
+class _DeviceRow extends StatelessWidget {
+  const _DeviceRow({
+    required this.endpoint,
+    required this.code,
+    required this.onTap,
+  });
+
+  final MeshEndpoint endpoint;
+  final String code;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: Bc.line)),
+        ),
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Row(
+          children: <Widget>[
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    endpoint.contactName ?? endpoint.name,
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Code $code',
+                    style: TextStyle(fontSize: 11.5, color: Bc.muted),
+                  ),
+                ],
+              ),
+            ),
+            Text(
+              endpoint.connected
+                  ? 'connecté'
+                  : endpoint.connecting
+                  ? 'connexion'
+                  : 'pas connecté',
+              style: TextStyle(
+                fontSize: 11.5,
+                color: endpoint.connected ? Bc.blueSoft : Bc.muted,
+              ),
+            ),
+            const SizedBox(width: 6),
+            BcIcon(name: BcIconName.more, size: 14, color: Bc.muted),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SheetAction extends StatelessWidget {
+  const _SheetAction({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final BcIconName icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextButton(
+      onPressed: onTap,
+      style: TextButton.styleFrom(
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 20),
+        alignment: Alignment.centerLeft,
+      ),
+      child: Row(
+        children: <Widget>[
+          BcIcon(name: icon, size: 18, color: Bc.blueSoft),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 14),
+            ),
           ),
         ],
       ),

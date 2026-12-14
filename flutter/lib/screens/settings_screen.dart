@@ -19,10 +19,8 @@ import 'relay_screen.dart';
 import 'security_settings_screen.dart';
 import 'stickers_settings_screen.dart';
 import 'transfer_screen.dart';
+import '../data/app_info.dart';
 import 'veille_help_screen.dart';
-
-const String appVersion = '1.17.0 (17)';
-const String appVersionLine = 'Bluechat $appVersion';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
@@ -781,6 +779,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               MaterialPageRoute<void>(
                                 builder: (BuildContext context) =>
                                     VeilleHelpScreen(state: _state),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          _LegalRow(
+                            label: 'Diagnostic',
+                            icon: BcIconName.gear,
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (BuildContext context) =>
+                                    DiagnosticsScreen(state: _state),
                               ),
                             ),
                           ),

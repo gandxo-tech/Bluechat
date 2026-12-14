@@ -403,12 +403,46 @@ class AppState extends ChangeNotifier {
     return pub == null ? null : contactIdFor(pub);
   }
 
+  /// Code court d'un contact (8 caractères), le même des deux côtés.
+  String? shortCodeFor(String? contactId) {
+    final String? pub = contactId == null ? null : contacts[contactId]?.publicKey;
+    if (pub != null) {
+      try {
+        return contactIdFor(base64Decode(pub)).substring(0, 8).toUpperCase();
+      } on Object {
+        // Clé illisible : on retombe sur l'identifiant.
+      }
+    }
+    if (contactId != null && contactId.length >= 8) {
+      return contactId.substring(0, 8).toUpperCase();
+    }
+    return null;
+  }
+
   /// Le relais s'arrête sous 15 % : même veille de batterie que la veille.
   bool get relayBatteryOk => !veille.lowBattery && veille.battery > 15;
 
   bool get relayActive => relayEnabled && relayBatteryOk;
 
   int get relayActiveCount => relayQueue.length;
+
+  /// Messages qui attendent de partir : relais et contrôles hors portée.
+  int get pendingSends => relayQueue.length + outbox.length;
+
+  /// Message de test : vrai message chiffré vers un appareil connu.
+  /// La discussion s'appelle « Test », créée seulement la première fois.
+  Future<bool> sendTestMessage(String contactId) async {
+    if (!contacts.containsKey(contactId)) return false;
+    final bool known =
+        messages.any((ChatMessage item) => item.contactId == contactId) ||
+        prefsForKey('direct:$contactId').alias != null;
+    if (!known) await renameContact(contactId, 'Test');
+    final DateTime now = DateTime.now();
+    String two(int value) => value.toString().padLeft(2, '0');
+    final String stamp = '${two(now.hour)}:${two(now.minute)}';
+    await sendText('Test Bluechat — $stamp', contactId: contactId);
+    return true;
+  }
 
   String get relayStateLabel {
     if (!relayBatteryOk) return 'Relais arrêté : batterie sous 15 %.';
@@ -789,6 +823,9 @@ class AppState extends ChangeNotifier {
 
   static String contactIdFor(List<int> publicKey) =>
       hashing.sha256.convert(publicKey).toString().substring(0, 16);
+
+  /// Crée la clé de cet appareil sans lancer la recherche.
+  Future<void> prepareIdentity() => _ensureIdentity();
 
   Future<void> _ensureIdentity() async {
     if (_identity != null) return;

@@ -2,3 +2,6 @@
 *.log
 .vite/
 /dist/
+
+# Captures de test échouées
+flutter/test/failures/

@@ -7,11 +7,13 @@ import 'package:bluechat/screens/conversations_screen.dart';
 import 'package:bluechat/data/avatar.dart';
 import 'package:bluechat/data/veille.dart';
 import 'package:bluechat/screens/contacts_screen.dart';
+import 'package:bluechat/screens/diagnostics_screen.dart';
 import 'package:bluechat/screens/onboarding_screen.dart';
 import 'package:bluechat/screens/room_screen.dart';
 import 'package:bluechat/screens/search_screen.dart';
 import 'package:bluechat/screens/settings_screen.dart';
 import 'package:bluechat/nearby/mesh.dart';
+import 'package:bluechat/nearby/nearby_transport.dart';
 import 'package:bluechat/state/app_state.dart';
 import 'package:bluechat/state/veille_controller.dart';
 import 'package:bluechat/theme/bc_theme.dart';
@@ -711,7 +713,7 @@ void main() {
       SettingsScreen(state: await _state()),
       after: (WidgetTester tester) async {
         await tester.scrollUntilVisible(
-          find.text('Bluechat 1.17.0 (17)'),
+          find.text('Bluechat 1.17.1 (18)'),
           500,
           scrollable: find.byType(Scrollable).first,
         );
@@ -724,7 +726,63 @@ void main() {
     );
   });
 
+  Future<AppState> diagnosticState() async {
+    final Map<String, dynamic> snapshot = _snapshotWithPhoto();
+    // Clé fixe : le code du téléphone reste le même à chaque capture.
+    snapshot['identity'] = <String, dynamic>{
+      'seed': base64Encode(List<int>.generate(32, (int i) => i + 5)),
+    };
+    final AppState state = AppState(
+      MemoryStore()..snapshot = snapshot,
+      transport: FakeTransport(),
+      veilleController: VeilleController(platform: _WatchOn()),
+    );
+    await state.load();
+    state.mesh.permissions = const NearbyPermissions(
+      granted: true,
+      bluetooth: true,
+    );
+    state.mesh.endpoints['ep-awa'] = MeshEndpoint(id: 'ep-awa', name: 'Awa')
+      ..contactId = 'contact-1'
+      ..contactName = 'Awa'
+      ..connected = true;
+    state.mesh.endpoints['ep-kofi'] = MeshEndpoint(id: 'ep-kofi', name: 'Kofi')
+      ..contactId = 'contact-2'
+      ..contactName = 'Kofi';
+    state.mesh.events.addAll(<String>[
+      '10:32:20  Message reçu de « Awa »',
+      '10:32:04  Connexion établie avec « Awa »',
+      '10:32:02  Appareil trouvé : « Kofi »',
+      '10:32:02  Appareil trouvé : « Awa »',
+      '10:31:58  Recherche lancée',
+    ]);
+    return state;
+  }
+
+  testWidgets('22 diagnostic', (WidgetTester tester) async {
+    Bc.apply(Brightness.light);
+    await _capture(
+      tester,
+      '22-diagnostic',
+      DiagnosticsScreen(state: await diagnosticState()),
+    );
+  });
+
+  testWidgets('23 diagnostic rapport', (WidgetTester tester) async {
+    Bc.apply(Brightness.light);
+    await _capture(
+      tester,
+      '23-diagnostic-rapport',
+      DiagnosticsScreen(state: await diagnosticState()),
+      after: (WidgetTester tester) async {
+        await tester.tap(find.text('Awa').first);
+        await tester.pumpAndSettle();
+      },
+    );
+  });
+
   testWidgets('08 entree', (WidgetTester tester) async {
+
 
 
     Bc.apply(Brightness.light);

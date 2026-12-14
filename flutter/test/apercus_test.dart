@@ -22,7 +22,9 @@ import 'support/fakes.dart';
 /// Lancer : flutter test --update-goldens test/apercus_test.dart
 
 Map<String, dynamic> _snapshot() {
-  final DateTime day = DateTime(2026, 12, 13, 9, 12);
+  // Date du jour : les libellés « Aujourd'hui » et les heures restent stables.
+  final DateTime now = DateTime.now();
+  final DateTime day = DateTime(now.year, now.month, now.day, 9, 12);
   int at(int minute) => day.add(Duration(minutes: minute)).millisecondsSinceEpoch;
   return <String, dynamic>{
     'v': 2,

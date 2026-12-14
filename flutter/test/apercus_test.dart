@@ -4,16 +4,20 @@ import 'dart:io';
 
 import 'package:bluechat/screens/chat_screen.dart';
 import 'package:bluechat/screens/conversations_screen.dart';
+import 'package:bluechat/data/avatar.dart';
+import 'package:bluechat/screens/contacts_screen.dart';
 import 'package:bluechat/screens/onboarding_screen.dart';
 import 'package:bluechat/screens/room_screen.dart';
 import 'package:bluechat/screens/search_screen.dart';
 import 'package:bluechat/screens/settings_screen.dart';
+import 'package:bluechat/nearby/mesh.dart';
 import 'package:bluechat/state/app_state.dart';
 import 'package:bluechat/theme/bc_theme.dart';
 import 'package:bluechat/theme/bc_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 
 import 'support/fakes.dart';
 
@@ -121,6 +125,53 @@ Future<AppState> _stateFrom(Map<String, dynamic> snapshot) async {
 
 Future<AppState> _state() => _stateFrom(_snapshot());
 
+/// Photo de profil de démonstration, écrite une fois pour les captures.
+late String photoPath;
+
+String _writeDemoPhoto() {
+  final img.Image picture = img.Image(width: 900, height: 900);
+  for (int y = 0; y < picture.height; y++) {
+    for (int x = 0; x < picture.width; x++) {
+      final int r = 27 + x * 150 ~/ 900;
+      final int g = 77 + y * 120 ~/ 900;
+      final int b = 228 - y * 90 ~/ 900;
+      picture.setPixelRgb(x, y, r, g, b);
+    }
+  }
+  final Directory dir = Directory.systemTemp.createTempSync('bluechat-apercu');
+  final File file = File('${dir.path}/profil.jpg');
+  file.writeAsBytesSync(
+    prepareAvatar(img.encodePng(picture)),
+  );
+  return file.path;
+}
+
+/// Profil et contact avec une photo reçue.
+Map<String, dynamic> _snapshotWithPhoto() {
+  final Map<String, dynamic> snapshot = _snapshot();
+  final Map<String, dynamic> profile = Map<String, dynamic>.from(
+    snapshot['profile'] as Map<String, dynamic>,
+  );
+  profile['photo'] = photoPath;
+  snapshot['profile'] = profile;
+  final List<dynamic> contacts = snapshot['contacts'] as List<dynamic>;
+  final Map<String, dynamic> awa = Map<String, dynamic>.from(
+    contacts.first as Map<String, dynamic>,
+  );
+  awa['photo'] = photoPath;
+  awa['photoFp'] = 'AAAA';
+  contacts[0] = awa;
+  final List<dynamic> messages = snapshot['messages'] as List<dynamic>;
+  for (int i = 0; i < messages.length; i++) {
+    final Map<String, dynamic> message = Map<String, dynamic>.from(
+      messages[i] as Map<String, dynamic>,
+    );
+    if (message['room'] == 'room-1') message['contact'] = 'contact-1';
+    messages[i] = message;
+  }
+  return snapshot;
+}
+
 /// Le premier message porte deux réactions, une de chaque côté.
 Map<String, dynamic> _snapshotWithReactions() {
   final Map<String, dynamic> snapshot = _snapshot();
@@ -190,6 +241,18 @@ Future<void> _capture(
     ),
   );
   await tester.pumpAndSettle();
+  // La photo de profil se décode hors du test : on la charge avant la capture.
+  try {
+    await tester.runAsync(
+      () => precacheImage(
+        FileImage(File(photoPath)),
+        tester.element(find.byType(MaterialApp)),
+      ),
+    );
+    await tester.pumpAndSettle();
+  } on Object {
+    // Pas de photo dans cette capture : rien à faire.
+  }
   if (after != null) {
     await after(tester);
     await tester.pumpAndSettle();
@@ -205,6 +268,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(() async {
+    photoPath = _writeDemoPhoto();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
           const MethodChannel('plugins.flutter.io/path_provider'),
@@ -350,6 +414,38 @@ void main() {
         await tester.tap(find.text('Effacer pour tout le monde'));
       },
     );
+  });
+
+  testWidgets('13 avatar liste', (WidgetTester tester) async {
+    Bc.apply(Brightness.light);
+    await _capture(
+      tester,
+      '13-avatar-liste',
+      ConversationsScreen(state: await _stateFrom(_snapshotWithPhoto())),
+    );
+  });
+
+  testWidgets('14 avatar salon', (WidgetTester tester) async {
+    Bc.apply(Brightness.light);
+    await _capture(
+      tester,
+      '14-avatar-salon',
+      RoomScreen(
+        state: await _stateFrom(_snapshotWithPhoto()),
+        roomId: 'room-1',
+      ),
+    );
+  });
+
+  testWidgets('15 avatar portee', (WidgetTester tester) async {
+    Bc.apply(Brightness.light);
+    final AppState state = await _stateFrom(_snapshotWithPhoto());
+    // Appareil voisin déjà appairé : il montre la photo reçue.
+    state.mesh.endpoints['ep-awa'] = MeshEndpoint(id: 'ep-awa', name: 'Awa')
+      ..contactId = 'contact-1'
+      ..contactName = 'Awa';
+    state.mesh.endpoints['ep-kofi'] = MeshEndpoint(id: 'ep-kofi', name: 'Kofi');
+    await _capture(tester, '15-avatar-portee', ContactsScreen(state: state));
   });
 
   testWidgets('08 entree', (WidgetTester tester) async {

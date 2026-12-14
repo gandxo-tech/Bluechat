@@ -100,6 +100,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
                 children: <Widget>[
                   BcAvatar(
                     pseudo: _state.contactName(contact.id) ?? contact.name,
+                    photoPath: contact.photoPath,
                     size: 56,
                   ),
                   const SizedBox(width: 14),
@@ -370,9 +371,13 @@ class _ContactsScreenState extends State<ContactsScreen> {
                           child: BcCard(
                             child: Row(
                               children: <Widget>[
-                                BcIcon(
-                                  name: BcIconName.bluetooth,
-                                  size: 18,
+                                BcAvatar(
+                                  pseudo:
+                                      endpoint.contactName ?? endpoint.name,
+                                  photoPath: _state.contactPhotoFor(
+                                    endpoint.contactId,
+                                  ),
+                                  size: 34,
                                 ),
                                 const SizedBox(width: 10),
                                 Expanded(
@@ -423,7 +428,14 @@ class _ContactsScreenState extends State<ContactsScreen> {
                           child: BcCard(
                             child: Row(
                               children: <Widget>[
-                                BcPastille(size: 7, color: Bc.blue),
+                                BcAvatar(
+                                  pseudo:
+                                      endpoint.contactName ?? endpoint.name,
+                                  photoPath: _state.contactPhotoFor(
+                                    endpoint.contactId,
+                                  ),
+                                  size: 34,
+                                ),
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Text(
@@ -493,6 +505,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
                                     pseudo:
                                         _state.contactName(contact.id) ??
                                         contact.name,
+                                    photoPath: contact.photoPath,
                                     size: 38,
                                   ),
                                 ),

@@ -828,6 +828,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                           pseudo:
                                               _state.contactName(contact.id) ??
                                               '?',
+                                          photoPath: contact.photoPath,
                                           size: 32,
                                         ),
                                         const SizedBox(width: 10),

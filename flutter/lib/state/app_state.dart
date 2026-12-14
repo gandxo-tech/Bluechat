@@ -13,6 +13,7 @@ import '../data/format.dart';
 import '../data/stickers.dart';
 import '../data/local_store.dart';
 import '../data/comfort.dart';
+import '../data/avatar.dart';
 import '../data/models.dart';
 import '../data/safety.dart';
 import '../data/relay.dart';
@@ -352,8 +353,24 @@ class AppState extends ChangeNotifier {
   // ---------------------------------------------------------------------------
 
   Future<void> saveProfile(Profile next) async {
+    final String? before = profile?.photoPath;
     profile = next;
     await _persist();
+    if (before != next.photoPath) await _broadcastProfile();
+  }
+
+  /// Renvoie le profil (nom, bio, photo) aux appareils déjà connectés.
+  Future<void> _broadcastProfile() async {
+    for (final MeshEndpoint endpoint in mesh.connectedEndpoints) {
+      if (endpoint.contactId == null) continue;
+      await _sendHello(endpoint.id);
+    }
+  }
+
+  /// Photo de profil d'un contact, ou null s'il n'en a pas encore.
+  String? contactPhotoFor(String? contactId) {
+    if (contactId == null) return null;
+    return contacts[contactId]?.photoPath;
   }
 
   Future<void> setThemeMode(BcThemeMode value) async {
@@ -872,8 +889,23 @@ class AppState extends ChangeNotifier {
       'name': displayName,
       'pub': base64Encode(_publicKey!),
       'bio': profile?.bio ?? '',
+      'photo': await _myPhotoBase64(),
+      'fp': myFingerprint ?? '',
       'reply': false,
     });
+  }
+
+  /// Photo de ce téléphone, prête pour l'échange chiffré. Vide s'il n'y en a pas.
+  Future<String> _myPhotoBase64() async {
+    final String? path = profile?.photoPath;
+    if (path == null || path.isEmpty) return '';
+    try {
+      final File file = File(path);
+      if (!await file.exists()) return '';
+      return base64Encode(await file.readAsBytes());
+    } on Object {
+      return '';
+    }
   }
 
   /// Messages reçus par la veille pendant que l'app était fermée.
@@ -912,6 +944,8 @@ class AppState extends ChangeNotifier {
       'name': displayName,
       'pub': base64Encode(_publicKey!),
       'bio': profile?.bio ?? '',
+      'photo': await _myPhotoBase64(),
+      'fp': myFingerprint ?? '',
       'reply': reply,
     });
     await mesh.sendTo(endpointId, Uint8List.fromList(utf8.encode(hello)));
@@ -1001,12 +1035,17 @@ class AppState extends ChangeNotifier {
     final String rawName = (hello['name'] as String?)?.trim() ?? '';
     final String name = rawName.isEmpty ? 'Appareil' : rawName;
 
+    final String? photoPath = await _adoptPhoto(hello, id);
     contacts[id] = NearbyContact(
       id: id,
       name: name,
       publicKey: pubB64,
       lastSeen: DateTime.now(),
       bio: (hello['bio'] as String?)?.trim() ?? '',
+      photoPath: photoPath,
+      photoFingerprint: photoPath == null
+          ? null
+          : (hello['fp'] as String?) ?? '',
     );
     _endpointContacts[endpointId] = id;
     await _sessionKey(contacts[id]!);
@@ -1029,6 +1068,42 @@ class AppState extends ChangeNotifier {
     await flushQueue(endpointId);
     await _flushOutbox();
     notifyListeners();
+  }
+
+  /// Garde la photo de profil reçue dans le message de contact.
+  ///
+  /// La photo doit venir de l'empreinte annoncée, et peser moins de 90 Ko.
+  /// Sinon elle est ignorée et l'ancienne version reste en place.
+  Future<String?> _adoptPhoto(
+    Map<String, dynamic> hello,
+    String contactId,
+  ) async {
+    final String? encoded = hello['photo'] as String?;
+    final String? previous = contacts[contactId]?.photoPath;
+    // Appareil d'une version plus ancienne : aucune information de photo.
+    if (encoded == null) return previous;
+    if (encoded.isEmpty) {
+      await store.forgetContactPhoto(contactId);
+      return null;
+    }
+    final String? pubB64 = hello['pub'] as String?;
+    if (pubB64 == null) return previous;
+    String expected;
+    try {
+      expected = _fingerprint(base64Decode(pubB64));
+    } on Object {
+      return previous;
+    }
+    final String claimed = (hello['fp'] as String?) ?? '';
+    if (claimed.isEmpty || claimed != expected) return previous;
+
+    try {
+      final Uint8List bytes = base64Decode(encoded);
+      if (bytes.isEmpty || bytes.length > avatarMaxBytes) return previous;
+      return await store.keepContactPhoto(contactId, bytes);
+    } on Object {
+      return previous;
+    }
   }
 
   // ---------------------------------------------------------------------------

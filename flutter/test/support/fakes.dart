@@ -32,6 +32,44 @@ class MemoryStore extends LocalStore {
     final Directory dir = Directory.systemTemp.createTempSync('bluechat-files');
     return dir.path;
   }
+
+  /// Photos de contacts : un seul fichier par contact, comme sur le téléphone.
+  final Directory photoDir = Directory.systemTemp.createTempSync(
+    'bluechat-photos',
+  );
+
+  @override
+  Future<String> keepPhoto(List<int> bytes, String extension) async {
+    final File file = File(
+      '${photoDir.path}/profil-${DateTime.now().microsecondsSinceEpoch}.$extension',
+    );
+    await file.writeAsBytes(bytes, flush: true);
+    return file.path;
+  }
+
+  @override
+  Future<String> keepContactPhoto(String contactId, List<int> bytes) async {
+    final String safe = contactId.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
+    final File file = File('${photoDir.path}/contact-$safe.jpg');
+    await file.writeAsBytes(bytes, flush: true);
+    await for (final FileSystemEntity entity in photoDir.list()) {
+      if (entity is! File) continue;
+      final String base = entity.uri.pathSegments.last;
+      if (base == 'contact-$safe.jpg') continue;
+      if (base.startsWith('contact-$safe.')) await entity.delete();
+    }
+    return file.path;
+  }
+
+  @override
+  Future<void> forgetContactPhoto(String contactId) async {
+    final String safe = contactId.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
+    await for (final FileSystemEntity entity in photoDir.list()) {
+      if (entity is! File) continue;
+      final String base = entity.uri.pathSegments.last;
+      if (base.startsWith('contact-$safe.')) await entity.delete();
+    }
+  }
 }
 
 /// Transport Bluetooth simulé : deux appareils reliés en mémoire.

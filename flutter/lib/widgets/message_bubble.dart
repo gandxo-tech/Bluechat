@@ -7,6 +7,7 @@ import '../data/comfort.dart';
 import '../data/safety.dart';
 import '../screens/media_viewer_screen.dart';
 import 'safety_notice.dart';
+import 'bc_avatar.dart';
 
 import '../data/format.dart';
 import '../data/models.dart';
@@ -19,6 +20,7 @@ class MessageBubble extends StatelessWidget {
     required this.message,
     super.key,
     this.senderName,
+    this.senderPhoto,
     this.selected = false,
     this.selectionMode = false,
     this.grouped = false,
@@ -36,11 +38,15 @@ class MessageBubble extends StatelessWidget {
     this.onEdit,
     this.onSelect,
     this.nameFor,
+    this.photoFor,
     this.onForward,
   });
 
   final ChatMessage message;
   final String? senderName;
+
+  /// Photo de l'auteur, affichée à côté de son nom dans un salon.
+  final String? senderPhoto;
   final bool selected;
   final bool selectionMode;
 
@@ -64,6 +70,7 @@ class MessageBubble extends StatelessWidget {
   final VoidCallback? onEdit;
   final VoidCallback? onSelect;
   final String Function(String key)? nameFor;
+  final String? Function(String key)? photoFor;
   final VoidCallback? onForward;
 
   static String formatDuration(int ms) => BcFormat.duration(ms);
@@ -260,12 +267,17 @@ class MessageBubble extends StatelessWidget {
                 ),
                 child: Row(
                   children: <Widget>[
-                    BcIcon(
-                      name: reactionFor(entry.value).icon,
-                      size: 18,
-                      color: Bc.blueSoft,
+                    BcAvatar(
+                      pseudo:
+                          entry.key == 'me'
+                              ? 'Moi'
+                              : (message.reactionNames[entry.key] ??
+                                    nameFor?.call(entry.key) ??
+                                    'Quelqu\'un'),
+                      photoPath: photoFor?.call(entry.key),
+                      size: 28,
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Text(
                         entry.key == 'me'
@@ -276,6 +288,12 @@ class MessageBubble extends StatelessWidget {
                         style: const TextStyle(fontSize: 14),
                       ),
                     ),
+                    BcIcon(
+                      name: reactionFor(entry.value).icon,
+                      size: 17,
+                      color: Bc.blueSoft,
+                    ),
+                    const SizedBox(width: 6),
                     Text(
                       reactionFor(entry.value).label,
                       style: TextStyle(fontSize: 12, color: Bc.muted),
@@ -406,16 +424,31 @@ class MessageBubble extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               if (senderName != null && !out && !grouped) ...<Widget>[
-                Text(
-                  senderName!,
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.6,
-                    color: Bc.blueSoft,
-                  ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    BcAvatar(
+                      pseudo: senderName!,
+                      photoPath: senderPhoto,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        senderName!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.6,
+                          color: Bc.blueSoft,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 3),
+                const SizedBox(height: 4),
               ],
               if (message.replyText != null)
                 _Quoted(message: message, out: out, onTap: onOpenQuoted),

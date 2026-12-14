@@ -447,6 +447,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                             }
                             return _Row(
                               item: items[index],
+                              photoPath: _state.contactPhotoFor(items[index].id),
                               onTap: () => _open(items[index]),
                               onLongPress: () => _actions(items[index]),
                             );
@@ -465,9 +466,11 @@ class _Row extends StatelessWidget {
     required this.item,
     required this.onTap,
     required this.onLongPress,
+    this.photoPath,
   });
 
   final ConversationSummary item;
+  final String? photoPath;
   final VoidCallback onTap;
   final VoidCallback onLongPress;
 
@@ -507,7 +510,11 @@ class _Row extends StatelessWidget {
                                   color: Bc.blueSoft,
                                 ),
                               )
-                            : BcAvatar(pseudo: item.title, size: 48),
+                            : BcAvatar(
+                                pseudo: item.title,
+                                photoPath: photoPath,
+                                size: 48,
+                              ),
                         if (item.online)
                           Positioned(
                             right: 1,

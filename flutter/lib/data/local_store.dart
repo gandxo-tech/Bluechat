@@ -158,6 +158,39 @@ class LocalStore {
     return dir.path;
   }
 
+  /// Garde la photo reçue d'un contact. Un seul fichier par contact : une
+  /// nouvelle photo remplace l'ancienne, sans historique.
+  Future<String> keepContactPhoto(String contactId, List<int> bytes) async {
+    await init();
+    final Directory photos = Directory('${_documents.path}/photos');
+    await photos.create(recursive: true);
+    final String safe = contactId.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
+    final String name = 'contact-$safe.jpg';
+    final File file = File('${photos.path}/$name');
+    await file.writeAsBytes(bytes, flush: true);
+    // Supprime les anciennes versions éventuelles de ce contact.
+    await for (final FileSystemEntity entity in photos.list()) {
+      if (entity is! File) continue;
+      final String base = entity.uri.pathSegments.last;
+      if (base == name) continue;
+      if (base.startsWith('contact-$safe.')) await entity.delete();
+    }
+    return file.path;
+  }
+
+  /// Efface la photo gardée pour un contact.
+  Future<void> forgetContactPhoto(String contactId) async {
+    await init();
+    final Directory photos = Directory('${_documents.path}/photos');
+    if (!await photos.exists()) return;
+    final String safe = contactId.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
+    await for (final FileSystemEntity entity in photos.list()) {
+      if (entity is! File) continue;
+      final String base = entity.uri.pathSegments.last;
+      if (base.startsWith('contact-$safe.')) await entity.delete();
+    }
+  }
+
   /// Copie la photo choisie dans le dossier privé de l'app et renvoie son chemin.
   Future<String> keepPhoto(List<int> bytes, String extension) async {
     await init();

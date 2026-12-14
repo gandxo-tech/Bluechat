@@ -63,6 +63,7 @@ class BcHeader extends StatelessWidget {
     this.onBack,
     this.actions = const <BcHeaderAction>[],
     this.trailing,
+    this.avatar,
     this.compact = false,
   });
 
@@ -70,6 +71,9 @@ class BcHeader extends StatelessWidget {
   final VoidCallback? onBack;
   final List<BcHeaderAction> actions;
   final Widget? trailing;
+
+  /// Petit avatar rond posé avant le titre, quand une photo existe.
+  final Widget? avatar;
   final bool compact;
 
   @override
@@ -98,6 +102,10 @@ class BcHeader extends StatelessWidget {
               )
             else
               const SizedBox(width: 16),
+            if (avatar != null) ...<Widget>[
+              avatar!,
+              const SizedBox(width: 10),
+            ],
             Expanded(
               child: Text(
                 title,

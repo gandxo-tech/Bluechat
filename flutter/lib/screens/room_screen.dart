@@ -594,11 +594,17 @@ class _RoomScreenState extends State<RoomScreen> {
                             senderName: message.outgoing
                                 ? null
                                 : (_state.contactName(message.contactId) ?? 'Membre'),
+                            senderPhoto: message.outgoing
+                                ? null
+                                : _state.contactPhotoFor(message.contactId),
                             onReply: () => setState(() => _replyingTo = message),
                             onReact: (String emoji) =>
                                 _state.setReaction(message.id, emoji),
                             nameFor: (String key) =>
                                 _state.contactName(key) ?? 'Quelqu\'un',
+                            photoFor: (String key) => key == 'me'
+                                ? _state.profile?.photoPath
+                                : _state.contactPhotoFor(key),
                             onEdit: message.editable
                                 ? () {
                                     setState(() {

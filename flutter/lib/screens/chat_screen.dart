@@ -659,6 +659,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 children: <Widget>[
                   BcAvatar(
                     pseudo: _state.contactName(_contactId) ?? '?',
+                    photoPath: contact.photoPath,
                     size: 54,
                   ),
                   const SizedBox(width: 14),
@@ -974,6 +975,11 @@ class _ChatScreenState extends State<ChatScreen> {
               children: <Widget>[
                 BcHeader(
                   title: title,
+                  avatar: BcAvatar(
+                    pseudo: title,
+                    photoPath: _state.contactPhotoFor(_contactId),
+                    size: 30,
+                  ),
                   onBack: () => Navigator.of(context).pop(),
                   actions: <BcHeaderAction>[
                     BcHeaderAction(
@@ -1269,6 +1275,9 @@ class _ChatScreenState extends State<ChatScreen> {
           onForward: () => _forwardMessages(<ChatMessage>[message]),
           onSelect: () => _toggleSelection(message),
           nameFor: (String key) => _state.contactName(key) ?? 'Quelqu\'un',
+          photoFor: (String key) => key == 'me'
+              ? _state.profile?.photoPath
+              : _state.contactPhotoFor(key),
           onEdit: message.editable
               ? () => setState(() {
                   _editing = message;

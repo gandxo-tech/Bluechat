@@ -509,6 +509,8 @@ class NearbyContact {
     required this.publicKey,
     required this.lastSeen,
     this.bio = '',
+    this.photoPath,
+    this.photoFingerprint,
   });
 
   final String id;
@@ -517,13 +519,31 @@ class NearbyContact {
   final DateTime lastSeen;
   final String bio;
 
-  NearbyContact copyWith({String? name, DateTime? lastSeen, String? bio}) {
+  /// Photo reçue de cette personne, gardée dans le dossier privé de l'app.
+  final String? photoPath;
+
+  /// Signature de l'appareil qui a fourni la photo. Une photo dont
+  /// la signature ne correspond pas est ignorée.
+  final String? photoFingerprint;
+
+  NearbyContact copyWith({
+    String? name,
+    DateTime? lastSeen,
+    String? bio,
+    String? photoPath,
+    String? photoFingerprint,
+    bool clearPhoto = false,
+  }) {
     return NearbyContact(
       id: id,
       name: name ?? this.name,
       publicKey: publicKey,
       lastSeen: lastSeen ?? this.lastSeen,
       bio: bio ?? this.bio,
+      photoPath: clearPhoto ? null : (photoPath ?? this.photoPath),
+      photoFingerprint: clearPhoto
+          ? null
+          : (photoFingerprint ?? this.photoFingerprint),
     );
   }
 
@@ -540,6 +560,8 @@ class NearbyContact {
     'pub': publicKey,
     'lastSeen': lastSeen.millisecondsSinceEpoch,
     'bio': bio,
+    'photo': photoPath,
+    'photoFp': photoFingerprint,
   };
 
   static NearbyContact fromJson(Map<String, dynamic> json) {
@@ -551,6 +573,8 @@ class NearbyContact {
         (json['lastSeen'] as int?) ?? 0,
       ),
       bio: (json['bio'] as String?) ?? '',
+      photoPath: json['photo'] as String?,
+      photoFingerprint: json['photoFp'] as String?,
     );
   }
 }

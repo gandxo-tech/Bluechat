@@ -140,4 +140,22 @@ void main() {
     expect(peer.messages.first.text, 'message en attente');
     expect(restarted.messages.first.state, MessageState.delivered);
   });
+
+
+test('envoi instantané vers un contact déjà ajouté : pas d’attente de scan', () async {
+  final Pair pair = await Pair.create();
+  await pair.connect();
+  await _waitFor(
+    () => pair.a.contacts.length == 1 && pair.b.contacts.length == 1,
+    reason: 'contact ajouté',
+  );
+
+  final int before = pair.transportA.sentPayloads.length;
+  await pair.a.sendText('Message instantané');
+  // L’envoi direct doit écrire sur le transport sans délai ni rediscovery.
+  expect(pair.transportA.sentPayloads.length, greaterThan(before));
+  expect(pair.a.messages, isNotEmpty);
+  expect(pair.a.messages.first.text, 'Message instantané');
+  expect(pair.a.mesh.anyConnected, isTrue);
+});
 }

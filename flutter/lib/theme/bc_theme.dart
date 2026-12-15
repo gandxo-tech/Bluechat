@@ -23,21 +23,24 @@ class Bc {
   static const Color accent = Color(0xFF1B4DE4);
   static const Color accentDark = Color(0xFF3B6BFF);
 
+  /// Vert « à portée ».
+  static Color green = const Color(0xFF35C37A);
+
   static bool isDark = false;
 
   /// Fond des écrans.
-  static Color bg = const Color(0xFFF7F9FC);
+  static Color bg = const Color(0xFFF5F8FF);
 
   /// Fond de page derrière les écrans.
-  static Color page = const Color(0xFFEEF2F8);
+  static Color page = const Color(0xFFF5F8FF);
 
   static Color surface = const Color(0xFFFFFFFF);
   static Color surfaceSoft = const Color(0xFFFFFFFF);
   static Color field = const Color(0xFFFFFFFF);
-  static Color line = const Color(0xFFE2E8F0);
-  static Color white = const Color(0xFF0F172A);
+  static Color line = const Color(0xFFE2E8F3);
+  static Color white = const Color(0xFF0F1B33);
   static Color muted = const Color(0xFF64748B);
-  static Color red = const Color(0xFF64748B);
+  static Color red = const Color(0xFFE5484D);
   static Color blue = accent;
   static Color blueSoft = const Color(0xFF1B4DE4);
   static Color blueTint = const Color(0xFFDDE1FF);
@@ -58,7 +61,7 @@ class Bc {
   static Color outgoing = accent;
   static Color outgoingText = const Color(0xFFFFFFFF);
   static Color incoming = const Color(0xFFFFFFFF);
-  static Color incomingText = const Color(0xFF0F172A);
+  static Color incomingText = const Color(0xFF0F1B33);
 
   static TextStyle get base => TextStyle(
         color: white,
@@ -69,7 +72,7 @@ class Bc {
 
   static void apply(Brightness brightness) {
     isDark = brightness == Brightness.dark;
-    red = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    red = isDark ? const Color(0xFFFF6B70) : const Color(0xFFE5484D);
     if (isDark) {
       bg = const Color(0xFF0B1020);
       page = const Color(0xFF080C18);
@@ -92,13 +95,13 @@ class Bc {
       incoming = const Color(0xFF121829);
       incomingText = const Color(0xFFFFFFFF);
     } else {
-      bg = const Color(0xFFF7F9FC);
-      page = const Color(0xFFEEF2F8);
+      bg = const Color(0xFFF5F8FF);
+      page = const Color(0xFFF5F8FF);
       surface = const Color(0xFFFFFFFF);
       surfaceSoft = const Color(0xFFFFFFFF);
       field = const Color(0xFFFFFFFF);
-      line = const Color(0xFFE2E8F0);
-      white = const Color(0xFF0F172A);
+      line = const Color(0xFFE2E8F3);
+      white = const Color(0xFF0F1B33);
       muted = const Color(0xFF64748B);
       inkOnWash = const Color(0xFF55627A);
       fieldBorder = const Color(0xFF7C899C);
@@ -108,10 +111,12 @@ class Bc {
       blueWash = const Color(0xFFEEF2FF);
       avatarBg = const Color(0xFFDDE1FF);
       avatarInk = const Color(0xFF55627A);
+      red = const Color(0xFFE5484D);
+      green = const Color(0xFF35C37A);
       outgoing = accent;
       outgoingText = const Color(0xFFFFFFFF);
       incoming = const Color(0xFFFFFFFF);
-      incomingText = const Color(0xFF0F172A);
+      incomingText = const Color(0xFF0F1B33);
     }
   }
 
@@ -119,16 +124,16 @@ class Bc {
     final bool dark = brightness == Brightness.dark;
     final Color background = dark
         ? const Color(0xFF0B1020)
-        : const Color(0xFFF7F9FC);
+        : const Color(0xFFF5F8FF);
     final Color card = dark ? const Color(0xFF121829) : const Color(0xFFFFFFFF);
     final Color input = dark ? const Color(0xFF1A2338) : const Color(0xFFFFFFFF);
     final Color border = dark
         ? const Color(0xFF1E293B)
-        : const Color(0xFFE2E8F0);
+        : const Color(0xFFE2E8F3);
     final Color fieldLine = dark
         ? const Color(0xFF94A3B8)
         : const Color(0xFF7C899C);
-    final Color ink = dark ? const Color(0xFFFFFFFF) : const Color(0xFF0F172A);
+    final Color ink = dark ? const Color(0xFFFFFFFF) : const Color(0xFF0F1B33);
     final Color quiet = dark
         ? const Color(0xFF94A3B8)
         : const Color(0xFF64748B);
@@ -227,7 +232,7 @@ class Bc {
         ),
       ),
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: dark ? const Color(0xFF1A2338) : const Color(0xFF0F172A),
+        backgroundColor: dark ? const Color(0xFF1A2338) : const Color(0xFF0F1B33),
         contentTextStyle: const TextStyle(
           fontFamily: 'Inter',
           color: Colors.white,
@@ -264,7 +269,7 @@ class Bc {
   /// Barre système assortie au thème.
   static SystemUiOverlayStyle overlay(Brightness brightness) {
     final bool dark = brightness == Brightness.dark;
-    final Color bar = dark ? const Color(0xFF0B1020) : const Color(0xFFF7F9FC);
+    final Color bar = dark ? const Color(0xFF0B1020) : const Color(0xFFF5F8FF);
     return SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
       statusBarIconBrightness: dark ? Brightness.light : Brightness.dark,

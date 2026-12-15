@@ -1408,7 +1408,7 @@ class AppState extends ChangeNotifier {
     if (index < 0) return;
     messages = List<ChatMessage>.from(messages)
       ..[index] = update(messages[index]);
-    await _persist();
+    unawaited(_persist());
   }
 
   /// Fait avancer l'état d'un message sans jamais reculer (envoyé, remis, lu).
@@ -1420,7 +1420,7 @@ class AppState extends ChangeNotifier {
     if (next.index <= messages[index].state.index) return;
     messages = List<ChatMessage>.from(messages)
       ..[index] = messages[index].copyWith(state: next);
-    await _persist();
+    unawaited(_persist());
   }
 
   String? contactName(String? contactId) {

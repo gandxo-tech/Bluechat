@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
 import '../state/app_state.dart';
+import '../data/models.dart';
 import 'nearby_transport.dart';
 
 enum MeshStatus {
@@ -274,6 +275,15 @@ class MeshController extends ChangeNotifier {
       case 'endpointFound':
         endpoints[signal.id] = MeshEndpoint(id: signal.id, name: signal.name);
         _log('Appareil trouvé : « ${signal.name} »');
+        // Contact déjà ajouté : on reconnecte tout de suite, sans attendre
+        // une nouvelle demande d'appairage manuelle.
+        final bool knownFound = _owner?.contacts.values.any(
+              (NearbyContact c) => c.name == signal.name,
+            ) ??
+            false;
+        if (knownFound && !(endpoints[signal.id]?.connected ?? false)) {
+          unawaited(connect(signal.id));
+        }
       case 'endpointLost':
         final MeshEndpoint? endpoint = endpoints[signal.id];
         if (endpoint != null && !endpoint.connected) {
@@ -296,6 +306,16 @@ class MeshController extends ChangeNotifier {
         _log(
           'Appairage proposé par « $name », code ${signal.data['code'] ?? '----'}',
         );
+        // Contact déjà ajouté : on accepte automatiquement la connexion pour
+        // ne pas bloquer l'envoi sur une confirmation manuelle.
+        final bool incoming = signal.data['incoming'] == true;
+        final bool knownInit = _owner?.contacts.values.any(
+              (NearbyContact c) => c.name == name,
+            ) ??
+            false;
+        if (incoming && knownInit) {
+          unawaited(accept(signal.id));
+        }
       case 'connected':
         final MeshEndpoint endpoint =
             endpoints[signal.id] ??

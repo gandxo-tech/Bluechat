@@ -445,7 +445,9 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                             children: <Widget>[
                               _Row(
                                 item: items[i],
-                                photoPath: _state.contactPhotoFor(items[i].id),
+                                photoPath: items[i].isRoom
+                                    ? _state.roomById(items[i].id)?.photoPath
+                                    : _state.contactPhotoFor(items[i].id),
                                 onTap: () => _open(items[i]),
                                 onLongPress: () => _actions(items[i]),
                               ),
@@ -552,7 +554,7 @@ class _Row extends StatelessWidget {
             children: <Widget>[
               Stack(
                 children: <Widget>[
-                  item.isRoom
+                  item.isRoom && (photoPath == null || (photoPath?.isEmpty ?? true))
                       ? Container(
                           width: 54,
                           height: 54,

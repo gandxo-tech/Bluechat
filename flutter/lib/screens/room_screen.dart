@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 
 import '../data/format.dart';
 import '../data/haptics.dart';
+import '../data/photo.dart';
+import 'package:image_picker/image_picker.dart';
 import '../data/models.dart';
 import '../state/app_state.dart';
 import '../theme/bc_theme.dart';
@@ -360,6 +362,57 @@ class _RoomScreenState extends State<RoomScreen> {
                 subtitle: 'Salon · chiffré',
                 onBack: () => Navigator.of(context).pop(),
                 actions: <BcHeaderAction>[
+                  BcHeaderAction(
+                    'Photo',
+                    icon: BcIconName.camera,
+                    onPressed: () async {
+                      final Room? r = _room;
+                      if (r != null && r.photoPath != null) {
+                        final String? choice = await showDialog<String>(
+                          context: context,
+                          builder: (BuildContext ctx) => AlertDialog(
+                            title: const Text('Photo du salon'),
+                            actions: <Widget>[
+                              TextButton(
+                                onPressed: () => Navigator.pop(ctx, 'change'),
+                                child: const Text('Changer'),
+                              ),
+                              TextButton(
+                                onPressed: () => Navigator.pop(ctx, 'remove'),
+                                child: const Text('Retirer'),
+                              ),
+                              TextButton(
+                                onPressed: () => Navigator.pop(ctx),
+                                child: const Text('Annuler'),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (choice == 'remove') {
+                          await _state.setRoomPhoto(widget.roomId, null);
+                          return;
+                        }
+                        if (choice != 'change') return;
+                      }
+                      try {
+                        final String? path = await pickAndKeepPhoto(
+                          _state,
+                          ImageSource.gallery,
+                        );
+                        if (path != null) {
+                          await _state.setRoomPhoto(widget.roomId, path);
+                        }
+                      } on Object {
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Photo impossible à lire.'),
+                            ),
+                          );
+                        }
+                      }
+                    },
+                  ),
                   BcHeaderAction(
                     'Chercher',
                     icon: BcIconName.search,

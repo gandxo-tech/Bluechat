@@ -637,6 +637,7 @@ class Room {
     this.status = RoomStatus.active,
     this.requests = const <RoomRequest>[],
     this.createdAt,
+    this.photoPath,
   });
 
   final String id;
@@ -649,6 +650,7 @@ class Room {
   final RoomStatus status;
   final List<RoomRequest> requests;
   final DateTime? createdAt;
+  final String? photoPath;
 
   bool get isOwner => ownerId == 'me';
 
@@ -658,6 +660,8 @@ class Room {
     Map<String, String>? memberNames,
     RoomStatus? status,
     List<RoomRequest>? requests,
+    String? photoPath,
+    bool clearPhoto = false,
   }) {
     return Room(
       id: id,
@@ -668,6 +672,7 @@ class Room {
       status: status ?? this.status,
       requests: requests ?? this.requests,
       createdAt: createdAt,
+      photoPath: clearPhoto ? null : (photoPath ?? this.photoPath),
     );
   }
 
@@ -680,6 +685,7 @@ class Room {
     'status': status.name,
     'requests': requests.map((RoomRequest item) => item.toJson()).toList(),
     'createdAt': createdAt?.millisecondsSinceEpoch,
+    'photo': photoPath,
   };
 
   static Room fromJson(Map<String, dynamic> json) {
@@ -706,6 +712,7 @@ class Room {
       createdAt: json['createdAt'] == null
           ? null
           : DateTime.fromMillisecondsSinceEpoch(json['createdAt'] as int),
+      photoPath: json['photo'] as String?,
     );
   }
 }

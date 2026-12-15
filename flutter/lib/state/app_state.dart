@@ -2513,6 +2513,15 @@ class AppState extends ChangeNotifier {
     await _persist();
   }
 
+  Future<void> setRoomPhoto(String roomId, String? path) async {
+    final Room? room = roomById(roomId);
+    if (room == null) return;
+    final Room updated = path == null
+        ? room.copyWith(clearPhoto: true)
+        : room.copyWith(photoPath: path);
+    await _saveRoom(updated);
+  }
+
   Future<Room> createRoom(String name, List<String> contactIds) async {
     final DateTime now = DateTime.now();
     final Room room = Room(

@@ -92,6 +92,9 @@ class AppState extends ChangeNotifier {
   List<BackupEntry> backups = <BackupEntry>[];
   bool busy = false;
 
+  /// Vrai pendant le déchiffrement des données au démarrage.
+  bool loading = false;
+
   BcThemeMode themeMode = BcThemeMode.system;
   BcTextSize textSize = BcTextSize.normal;
   bool notifications = true;
@@ -186,6 +189,8 @@ class AppState extends ChangeNotifier {
   void _onMesh() => notifyListeners();
 
   Future<void> load() async {
+    loading = true;
+    notifyListeners();
     await store.init();
     final Map<String, dynamic>? snapshot = await store.readSnapshot();
     if (snapshot != null) {
@@ -297,6 +302,8 @@ class AppState extends ChangeNotifier {
     }
     await refreshBackups();
     await stickers.load();
+    notifyListeners();
+    loading = false;
     notifyListeners();
   }
 

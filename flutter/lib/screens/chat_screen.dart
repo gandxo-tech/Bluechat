@@ -28,6 +28,7 @@ import '../widgets/sticker_keyboard.dart';
 import '../widgets/transfer_sheet.dart';
 import 'sticker_pack_screens.dart';
 import '../widgets/send_sheets.dart';
+import '../widgets/bc_states.dart';
 
 class ChatScreen extends StatefulWidget {
   const ChatScreen({
@@ -199,7 +200,7 @@ class _ChatScreenState extends State<ChatScreen> {
     if (target != null) {
       await Scrollable.ensureVisible(
         target,
-        duration: const Duration(milliseconds: 300),
+        duration: const Duration(milliseconds: 160),
         alignment: 0.4,
       );
     }
@@ -253,7 +254,7 @@ class _ChatScreenState extends State<ChatScreen> {
     if (!mounted || !_scroll.hasClients) return;
     _scroll.animateTo(
       _scroll.position.maxScrollExtent,
-      duration: const Duration(milliseconds: 220),
+      duration: const Duration(milliseconds: 160),
       curve: Curves.easeOut,
     );
   }
@@ -283,7 +284,7 @@ class _ChatScreenState extends State<ChatScreen> {
     if (!mounted || !_scroll.hasClients) return;
     _scroll.animateTo(
       _scroll.position.maxScrollExtent,
-      duration: const Duration(milliseconds: 220),
+      duration: const Duration(milliseconds: 160),
       curve: Curves.easeOut,
     );
   }
@@ -330,7 +331,7 @@ class _ChatScreenState extends State<ChatScreen> {
       if (!mounted || !_scroll.hasClients) return;
       _scroll.animateTo(
         _scroll.position.maxScrollExtent,
-        duration: const Duration(milliseconds: 220),
+        duration: const Duration(milliseconds: 160),
         curve: Curves.easeOut,
       );
       ScaffoldMessenger.of(context)
@@ -1032,6 +1033,10 @@ class _ChatScreenState extends State<ChatScreen> {
                     ],
                   ),
                 ),
+                BcProgressLine(active: _state.loading),
+                if (_state.contacts.containsKey(_contactId) &&
+                    _state.mesh.endpointForContact(_contactId) == null)
+                  const BcOfflineLine(),
                 SafetyBar(
                   state: _state,
                   threadKey: AppState.conversationKey(contactId: _contactId),
@@ -1159,7 +1164,15 @@ class _ChatScreenState extends State<ChatScreen> {
                   child: shown.isEmpty
                       ? _Empty(
                           searching: _query.isNotEmpty,
+                          query: _query,
                           onOpenContact: _openContactSheet,
+                          onClear: () {
+                            _search.clear();
+                            setState(() {
+                              _query = '';
+                              _searching = false;
+                            });
+                          },
                         )
                       : _thread(shown, contact),
                 ),
@@ -1551,56 +1564,37 @@ class _AlbumGroup extends StatelessWidget {
 }
 
 class _Empty extends StatelessWidget {
-  const _Empty({required this.searching, required this.onOpenContact});
+  const _Empty({
+    required this.searching,
+    required this.query,
+    required this.onOpenContact,
+    required this.onClear,
+  });
 
   final bool searching;
+  final String query;
   final VoidCallback onOpenContact;
+  final VoidCallback onClear;
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: <Widget>[
-            Container(
-              width: 72,
-              height: 72,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Bc.blue.withValues(alpha: 0.12),
-                border: Border.all(color: Bc.line),
-              ),
-              alignment: Alignment.center,
-              child: BcIcon(
-                name: searching ? BcIconName.search : BcIconName.send,
-                size: 28,
-                color: Bc.blueSoft,
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              searching ? 'Aucun résultat' : 'Aucun message',
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              searching ? 'Aucun message de ce fil ne contient ces mots.' : 'Écris le premier, ou envoie une photo, un fichier ou une note vocale.',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12.5, color: Bc.muted, height: 1.5),
-            ),
-            if (!searching) ...<Widget>[
-              const SizedBox(height: 16),
-              BcGhost(
-                label: 'Voir le contact',
-                icon: BcIconName.kid,
-                onPressed: onOpenContact,
-              ),
-            ],
-          ],
-        ),
-      ),
+    if (searching) {
+      return BcEmptyState(
+        icon: BcIconName.search,
+        title: 'Aucun résultat pour « $query »',
+        message: 'Essaie un autre mot, ou efface la recherche pour revoir la conversation.',
+        actionLabel: 'Effacer la recherche',
+        actionIcon: BcIconName.close,
+        onAction: onClear,
+      );
+    }
+    return BcEmptyState(
+      icon: BcIconName.send,
+      title: 'Aucun message',
+      message: 'Écris le premier, ou envoie une photo, un fichier ou une note vocale.',
+      actionLabel: 'Voir le contact',
+      actionIcon: BcIconName.kid,
+      onAction: onOpenContact,
     );
   }
 }

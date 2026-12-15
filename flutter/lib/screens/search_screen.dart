@@ -7,6 +7,7 @@ import '../theme/bc_theme.dart';
 import '../theme/bc_widgets.dart';
 import 'chat_screen.dart';
 import 'room_screen.dart';
+import '../widgets/bc_states.dart';
 
 enum _Filter { all, messages, rooms }
 
@@ -242,15 +243,16 @@ class _SearchScreenState extends State<SearchScreen> {
                       ),
                     )
                   : results.isEmpty
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Text(
-                          'Rien trouvé pour “${_query.trim()}”',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 13.5, color: _quiet),
-                        ),
-                      ),
+                  ? BcEmptyState(
+                      icon: BcIconName.search,
+                      title: 'Aucun résultat pour « ${_query.trim()} »',
+                      message: 'Essaie un autre mot, ou efface la recherche.',
+                      actionLabel: 'Effacer la recherche',
+                      actionIcon: BcIconName.close,
+                      onAction: () {
+                        _field.clear();
+                        setState(() => _query = '');
+                      },
                     )
                   : ListView.separated(
                       itemCount: results.length,

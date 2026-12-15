@@ -43,7 +43,13 @@ class Bc {
   static Color blueTint = const Color(0xFFDDE1FF);
   static Color blueWash = const Color(0xFFEEF2FF);
   static Color avatarBg = const Color(0xFFDDE1FF);
-  static Color avatarInk = const Color(0xFF1B4DE4);
+  static Color avatarInk = const Color(0xFF55627A);
+
+  /// Texte gris sur le fond bleu clair des avatars (#DDE1FF) : contraste 4,9.
+  static Color inkOnWash = const Color(0xFF55627A);
+
+  /// Bordure des champs : contraste 3,5 sur blanc.
+  static Color fieldBorder = const Color(0xFF7C899C);
 
   /// Ancienne grille : désactivée, gardée pour compatibilité.
   static Color grid = const Color(0x00000000);
@@ -73,12 +79,14 @@ class Bc {
       line = const Color(0xFF1E293B);
       white = const Color(0xFFFFFFFF);
       muted = const Color(0xFF94A3B8);
+      inkOnWash = const Color(0xFF94A3B8);
+      fieldBorder = const Color(0xFF94A3B8);
       blue = accentDark;
       blueSoft = const Color(0xFF93B0FF);
       blueTint = const Color(0xFF1B2A4A);
       blueWash = const Color(0xFF16203A);
       avatarBg = const Color(0xFF16213C);
-      avatarInk = const Color(0xFF93B0FF);
+      avatarInk = const Color(0xFF94A3B8);
       outgoing = accent;
       outgoingText = const Color(0xFFFFFFFF);
       incoming = const Color(0xFF121829);
@@ -92,12 +100,14 @@ class Bc {
       line = const Color(0xFFE2E8F0);
       white = const Color(0xFF0F172A);
       muted = const Color(0xFF64748B);
+      inkOnWash = const Color(0xFF55627A);
+      fieldBorder = const Color(0xFF7C899C);
       blue = accent;
       blueSoft = const Color(0xFF1B4DE4);
       blueTint = const Color(0xFFDDE1FF);
       blueWash = const Color(0xFFEEF2FF);
       avatarBg = const Color(0xFFDDE1FF);
-      avatarInk = const Color(0xFF1B4DE4);
+      avatarInk = const Color(0xFF55627A);
       outgoing = accent;
       outgoingText = const Color(0xFFFFFFFF);
       incoming = const Color(0xFFFFFFFF);
@@ -115,6 +125,9 @@ class Bc {
     final Color border = dark
         ? const Color(0xFF1E293B)
         : const Color(0xFFE2E8F0);
+    final Color fieldLine = dark
+        ? const Color(0xFF94A3B8)
+        : const Color(0xFF7C899C);
     final Color ink = dark ? const Color(0xFFFFFFFF) : const Color(0xFF0F172A);
     final Color quiet = dark
         ? const Color(0xFF94A3B8)
@@ -146,6 +159,12 @@ class Bc {
       splashFactory: InkRipple.splashFactory,
       fontFamily: 'Inter',
       fontFamilyFallback: const <String>['sans-serif'],
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: <TargetPlatform, PageTransitionsBuilder>{
+          TargetPlatform.android: BcPageTransitions(),
+          TargetPlatform.iOS: BcPageTransitions(),
+        },
+      ),
     );
 
     return base.copyWith(
@@ -196,11 +215,11 @@ class Bc {
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         border: OutlineInputBorder(
           borderRadius: const BorderRadius.all(Radius.circular(radiusField)),
-          borderSide: BorderSide(color: border),
+          borderSide: BorderSide(color: fieldLine),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: const BorderRadius.all(Radius.circular(radiusField)),
-          borderSide: BorderSide(color: border),
+          borderSide: BorderSide(color: fieldLine),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: const BorderRadius.all(Radius.circular(radiusField)),
@@ -275,4 +294,27 @@ extension BcContext on BuildContext {
   BcThemeMode get themeMode => Theme.of(this).brightness == Brightness.dark
       ? BcThemeMode.dark
       : BcThemeMode.light;
+}
+
+
+/// Transition de page : fondu de 160 ms. Rien si le téléphone demande
+/// moins d'animations.
+class BcPageTransitions extends PageTransitionsBuilder {
+  const BcPageTransitions();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final bool reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    if (reduce) return child;
+    return FadeTransition(
+      opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
+      child: child,
+    );
+  }
 }

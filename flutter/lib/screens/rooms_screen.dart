@@ -6,6 +6,7 @@ import '../state/app_state.dart';
 import '../theme/bc_theme.dart';
 import '../theme/bc_widgets.dart';
 import 'room_screen.dart';
+import '../widgets/bc_states.dart';
 
 class RoomsScreen extends StatefulWidget {
   const RoomsScreen({required this.state, super.key, this.embedded = false});
@@ -139,34 +140,13 @@ class _RoomsScreenState extends State<RoomsScreen> {
                     ),
                     const SizedBox(height: 10),
                     if (active.isEmpty)
-                      BcCard(
-                        child: Column(
-                          children: <Widget>[
-                            BcIcon(
-                              name: BcIconName.users,
-                              size: 20,
-                              color: Bc.muted,
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'Aucun salon. Crée le premier et invite un contact à portée.',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                color: Bc.muted,
-                                height: 1.5,
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            BcGhost(
-                              label: 'Créer un salon',
-                              icon: BcIconName.plus,
-                              expand: true,
-                              onPressed: () =>
-                                  _nameFocus.requestFocus(),
-                            ),
-                          ],
-                        ),
+                      BcEmptyState(
+                        icon: BcIconName.users,
+                        title: 'Aucun salon',
+                        message: 'Crée le premier salon et invite un contact à portée.',
+                        actionLabel: 'Créer un salon',
+                        actionIcon: BcIconName.plus,
+                        onAction: () => _nameFocus.requestFocus(),
                       )
                     else
                       for (final Room room in active)
@@ -216,9 +196,16 @@ class _RoomsScreenState extends State<RoomsScreen> {
                           ),
                           const SizedBox(height: 8),
                           if (_reachable.isEmpty)
-                            Text(
-                              'Aucun contact à portée. Connecte un contact d\'abord.',
-                              style: TextStyle(fontSize: 12, color: Bc.muted, height: 1.5),
+                            SizedBox(
+                              height: 150,
+                              child: BcEmptyState(
+                                icon: BcIconName.kid,
+                                title: 'Personne à portée',
+                                message: 'Connecte un contact à portée, puis invite-le ici.',
+                                actionLabel: 'Voir à portée',
+                                actionIcon: BcIconName.kid,
+                                onAction: () => Navigator.of(context).pop(true),
+                              ),
                             )
                           else
                             for (final MeshEndpoint endpoint in _reachable)

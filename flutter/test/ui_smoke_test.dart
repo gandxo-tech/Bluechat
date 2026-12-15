@@ -174,10 +174,10 @@ void main() {
     expect(find.text('Cherche un mot dans tes messages'), findsOneWidget);
     await tester.enterText(find.byType(TextField).first, 'Awa');
     await tester.pumpAndSettle();
-    expect(find.text('Rien trouvé pour “Awa”'), findsOneWidget);
+    expect(find.text('Aucun résultat pour « Awa »'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField).first, 'zzz');
     await tester.pumpAndSettle();
-    expect(find.text('Rien trouvé pour “zzz”'), findsOneWidget);
+    expect(find.text('Aucun résultat pour « zzz »'), findsOneWidget);
   });
 }

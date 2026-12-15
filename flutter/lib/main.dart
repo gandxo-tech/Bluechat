@@ -195,7 +195,7 @@ class _RootState extends State<_Root> {
     };
 
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 200),
+      duration: const Duration(milliseconds: 160),
       child: KeyedSubtree(key: ValueKey<_Stage>(_stage), child: screen),
     );
   }

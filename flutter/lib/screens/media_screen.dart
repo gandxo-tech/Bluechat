@@ -9,6 +9,7 @@ import '../theme/bc_widgets.dart';
 import 'chat_screen.dart';
 import 'media_viewer_screen.dart';
 import 'room_screen.dart';
+import '../widgets/bc_states.dart';
 
 /// Médias, documents et liens d'une conversation. Lecture locale seulement.
 class MediaScreen extends StatefulWidget {
@@ -162,7 +163,7 @@ class _MediaScreenState extends State<MediaScreen>
               controller: _tabs,
               children: <Widget>[
                 photos.isEmpty
-                    ? _empty('Aucune photo.')
+                    ? _empty(context, 'Aucune photo pour l\'instant.')
                     : GridView.builder(
                         padding: const EdgeInsets.all(1),
                         gridDelegate:
@@ -193,7 +194,7 @@ class _MediaScreenState extends State<MediaScreen>
                         },
                       ),
                 docs.isEmpty
-                    ? _empty('Aucun document.')
+                    ? _empty(context, 'Aucun document pour l\'instant.')
                     : ListView.separated(
                         itemCount: docs.length,
                         separatorBuilder: (_, _) =>
@@ -228,7 +229,7 @@ class _MediaScreenState extends State<MediaScreen>
                         },
                       ),
                 links.isEmpty
-                    ? _empty('Aucun lien.')
+                    ? _empty(context, 'Aucun lien pour l\'instant.')
                     : ListView.separated(
                         itemCount: links.length,
                         separatorBuilder: (_, _) =>
@@ -270,10 +271,12 @@ class _MediaScreenState extends State<MediaScreen>
     );
   }
 
-  Widget _empty(String text) => Center(
-    child: Text(
-      text,
-      style: const TextStyle(fontSize: 13, color: _quiet),
-    ),
+  Widget _empty(BuildContext context, String text) => BcEmptyState(
+    icon: BcIconName.attach,
+    title: 'Aucune pièce jointe',
+    message: '$text Envoie une photo, un fichier ou un lien dans la conversation.',
+    actionLabel: 'Revenir à la conversation',
+    actionIcon: BcIconName.back,
+    onAction: () => Navigator.of(context).pop(),
   );
 }

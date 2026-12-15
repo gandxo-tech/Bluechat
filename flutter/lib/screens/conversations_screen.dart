@@ -5,6 +5,7 @@ import '../data/models.dart';
 import '../state/app_state.dart';
 import '../theme/bc_theme.dart';
 import '../theme/bc_widgets.dart';
+import '../widgets/bc_states.dart';
 import '../widgets/bc_avatar.dart';
 import 'chat_screen.dart';
 import 'contacts_screen.dart';
@@ -332,6 +333,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
               icon: BcIcon(name: BcIconName.search, size: 19, color: Bc.white),
             ),
           ),
+          BcProgressLine(active: false),
           Container(
             color: Bc.page,
             padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
@@ -391,8 +393,13 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                       children: <Widget>[
                         _Empty(
                           searching: searching,
+                          query: _search.text.trim(),
                           onContacts: _openContacts,
                           onRooms: _openRooms,
+                          onClear: () => setState(() {
+                            _search.clear();
+                            _searching = false;
+                          }),
                         ),
                       ],
                     )
@@ -754,75 +761,37 @@ class _SheetAction extends StatelessWidget {
 class _Empty extends StatelessWidget {
   const _Empty({
     required this.searching,
+    required this.query,
     required this.onContacts,
     required this.onRooms,
+    required this.onClear,
   });
 
   final bool searching;
+  final String query;
   final VoidCallback onContacts;
   final VoidCallback onRooms;
+  final VoidCallback onClear;
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 34),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: <Widget>[
-            Container(
-              width: 74,
-              height: 74,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Bc.blue.withValues(alpha: 0.12),
-                border: Border.all(color: Bc.line),
-              ),
-              alignment: Alignment.center,
-              child: BcIcon(
-                name: searching ? BcIconName.search : BcIconName.send,
-                size: 30,
-                color: Bc.blueSoft,
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              searching ? 'Aucun résultat' : 'Aucune discussion',
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              searching ? 'Aucun message ne contient ces mots.' : 'Approche un téléphone, appaire-le, puis écris. Rien ne passe par internet.',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12.5, color: Bc.muted, height: 1.55),
-            ),
-            if (!searching) ...<Widget>[
-              const SizedBox(height: 18),
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: BcGhost(
-                      label: 'Contacts',
-                      icon: BcIconName.bluetooth,
-                      expand: true,
-                      onPressed: onContacts,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: BcGhost(
-                      label: 'Salons',
-                      icon: BcIconName.users,
-                      expand: true,
-                      onPressed: onRooms,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ],
-        ),
-      ),
+    if (searching) {
+      return BcEmptyState(
+        icon: BcIconName.search,
+        title: 'Aucun résultat pour « $query »',
+        message: 'Essaie un autre mot, ou efface la recherche pour revoir tes discussions.',
+        actionLabel: 'Effacer la recherche',
+        actionIcon: BcIconName.close,
+        onAction: onClear,
+      );
+    }
+    return BcEmptyState(
+      icon: BcIconName.send,
+      title: 'Aucune discussion',
+      message: 'Approche un téléphone, appaire-le, puis écris. Rien ne passe par internet.',
+      actionLabel: 'Voir à portée',
+      actionIcon: BcIconName.kid,
+      onAction: onContacts,
     );
   }
 }

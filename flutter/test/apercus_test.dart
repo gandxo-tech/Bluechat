@@ -995,6 +995,49 @@ void main() {
     );
   });
 
+  testWidgets('35 etats vides', (WidgetTester tester) async {
+    Bc.apply(Brightness.light);
+    final AppState empty = AppState(MemoryStore(), transport: FakeTransport());
+    await empty.load();
+    await _capture(
+      tester,
+      '35-etats-vides',
+      ConversationsScreen(state: empty),
+      pixelRatio: 3,
+    );
+  });
+
+  testWidgets('36 recherche vide', (WidgetTester tester) async {
+    Bc.apply(Brightness.light);
+    await _capture(
+      tester,
+      '36-recherche-vide',
+      SearchScreen(state: await _state()),
+      pixelRatio: 3,
+      after: (WidgetTester tester) async {
+        await tester.enterText(find.byType(TextField), 'zzz');
+        await tester.pumpAndSettle();
+      },
+    );
+  });
+
+  testWidgets('37 erreurs', (WidgetTester tester) async {
+    Bc.apply(Brightness.light);
+    final AppState state = AppState(MemoryStore(), transport: FakeTransport());
+    await state.load();
+    await _capture(
+      tester,
+      '37-erreurs',
+      ContactsScreen(state: state),
+      pixelRatio: 3,
+      after: (WidgetTester tester) async {
+        state.mesh.status = MeshStatus.bluetoothOff;
+        state.mesh.notifyListeners();
+        await tester.pump();
+      },
+    );
+  });
+
   testWidgets('08 entree', (WidgetTester tester) async {
 
 

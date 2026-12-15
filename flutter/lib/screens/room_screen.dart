@@ -170,7 +170,7 @@ class _RoomScreenState extends State<RoomScreen> {
     if (!mounted || !_scroll.hasClients) return;
     _scroll.animateTo(
       _scroll.position.maxScrollExtent,
-      duration: const Duration(milliseconds: 220),
+      duration: const Duration(milliseconds: 160),
       curve: Curves.easeOut,
     );
   }
@@ -244,7 +244,7 @@ class _RoomScreenState extends State<RoomScreen> {
       setState(() => _highlight = messageId);
       await Scrollable.ensureVisible(
         target,
-        duration: const Duration(milliseconds: 300),
+        duration: const Duration(milliseconds: 160),
         alignment: 0.4,
       );
       await Future<void>.delayed(const Duration(milliseconds: 1200));

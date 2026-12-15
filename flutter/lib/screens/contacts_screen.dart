@@ -9,6 +9,7 @@ import '../theme/bc_widgets.dart';
 import '../widgets/bc_avatar.dart';
 import 'chat_screen.dart';
 import 'diagnostics_screen.dart';
+import '../widgets/bc_states.dart';
 
 class ContactsScreen extends StatefulWidget {
   const ContactsScreen({required this.state, super.key, this.embedded = false});
@@ -233,6 +234,8 @@ class _ContactsScreenState extends State<ContactsScreen> {
                 ),
               ],
             ),
+            BcProgressLine(active: _mesh.status == MeshStatus.looking),
+            BcMeshBanner(mesh: _mesh),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
@@ -424,34 +427,13 @@ class _ContactsScreenState extends State<ContactsScreen> {
                           ),
                         ),
                       if (atRange.isEmpty)
-                        Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            children: <Widget>[
-                              BcIcon(
-                                name: BcIconName.bluetooth,
-                                size: 20,
-                                color: Bc.muted,
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                'Aucun appareil pour l\'instant. Laisse les deux téléphones ouverts et proches.',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Bc.muted,
-                                  height: 1.5,
-                                ),
-                              ),
-                              const SizedBox(height: 10),
-                              BcGhost(
-                                label: 'Relancer la recherche',
-                                icon: BcIconName.refresh,
-                                fill: true,
-                                onPressed: () => _mesh.refresh(),
-                              ),
-                            ],
-                          ),
+                        BcEmptyState(
+                          icon: BcIconName.bluetooth,
+                          title: 'Personne à portée',
+                          message: 'Laisse les deux téléphones ouverts et proches, puis relance la recherche.',
+                          actionLabel: 'Relancer la recherche',
+                          actionIcon: BcIconName.refresh,
+                          onAction: () => _mesh.refresh(),
                         ),
                     ],
                   ),
@@ -596,34 +578,13 @@ class _ContactsScreenState extends State<ContactsScreen> {
                           ),
                         ),
                       if (known.isEmpty)
-                        Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            children: <Widget>[
-                              BcIcon(
-                                name: BcIconName.userX,
-                                size: 20,
-                                color: Bc.muted,
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                'Aucun contact enregistré. Appaire un appareil pour échanger les clés.',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Bc.muted,
-                                  height: 1.5,
-                                ),
-                              ),
-                              const SizedBox(height: 10),
-                              BcGhost(
-                                label: 'Chercher un appareil',
-                                icon: BcIconName.search,
-                                fill: true,
-                                onPressed: () => _mesh.refresh(),
-                              ),
-                            ],
-                          ),
+                        BcEmptyState(
+                          icon: BcIconName.userX,
+                          title: 'Aucun contact',
+                          message: 'Appaire un appareil à portée pour échanger les clés et les messages.',
+                          actionLabel: 'Chercher un appareil',
+                          actionIcon: BcIconName.search,
+                          onAction: () => _mesh.refresh(),
                         ),
                     ],
                   ),

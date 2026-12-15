@@ -51,7 +51,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   void _next() {
     if (_index < _pageCount - 1) {
       _controller.nextPage(
-        duration: const Duration(milliseconds: 280),
+        duration: const Duration(milliseconds: 160),
         curve: Curves.easeOutCubic,
       );
     }
@@ -60,7 +60,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   void _skip() {
     _controller.animateToPage(
       _pageCount - 1,
-      duration: const Duration(milliseconds: 320),
+      duration: const Duration(milliseconds: 160),
       curve: Curves.easeOutCubic,
     );
   }
@@ -201,7 +201,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       children: List<Widget>.generate(_pageCount, (int i) {
                         final bool on = i == _index;
                         return AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
+                          duration: const Duration(milliseconds: 160),
                           margin: const EdgeInsets.symmetric(horizontal: 3),
                           width: on ? 24 : 7,
                           height: 3,

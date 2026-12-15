@@ -127,7 +127,7 @@ void main() {
 
     await tester.tap(find.text('Salons'));
     await tester.pumpAndSettle();
-    expect(find.text('Rien trouvé pour “rendez”'), findsOneWidget);
+    expect(find.text('Aucun résultat pour « rendez »'), findsOneWidget);
 
     await tester.tap(find.text('Messages'));
     await tester.pumpAndSettle();
@@ -135,7 +135,7 @@ void main() {
 
     await tester.enterText(find.byType(TextField).first, 'atelier');
     await tester.pumpAndSettle();
-    expect(find.text('Rien trouvé pour “atelier”'), findsOneWidget);
+    expect(find.text('Aucun résultat pour « atelier »'), findsOneWidget);
 
     await tester.tap(find.text('Salons'));
     await tester.pumpAndSettle();
@@ -154,6 +154,6 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'zzz');
     await tester.pumpAndSettle();
-    expect(find.text('Rien trouvé pour “zzz”'), findsOneWidget);
+    expect(find.text('Aucun résultat pour « zzz »'), findsOneWidget);
   });
 }

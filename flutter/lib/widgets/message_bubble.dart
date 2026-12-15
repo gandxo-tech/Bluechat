@@ -412,17 +412,21 @@ class MessageBubble extends StatelessWidget {
     final Widget bubbleWidget = AnimatedContainer(
           duration: const Duration(milliseconds: 160),
           margin: EdgeInsets.only(bottom: grouped ? 3 : 8),
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+          padding: const EdgeInsets.fromLTRB(12, 9, 12, 7),
           constraints: BoxConstraints(
             maxWidth: MediaQuery.of(context).size.width * 0.8,
           ),
           decoration: BoxDecoration(
             color: bubble,
             borderRadius: BorderRadius.only(
-              topLeft: const Radius.circular(2),
-              topRight: const Radius.circular(2),
-              bottomLeft: Radius.circular(out ? 2 : 0),
-              bottomRight: Radius.circular(out ? 0 : 2),
+              topLeft: const Radius.circular(Bc.radiusBubble),
+              topRight: const Radius.circular(Bc.radiusBubble),
+              bottomLeft: Radius.circular(
+                out ? Bc.radiusBubble : Bc.radiusTail,
+              ),
+              bottomRight: Radius.circular(
+                out ? Bc.radiusTail : Bc.radiusBubble,
+              ),
             ),
             border: Border.all(
               color: selected
@@ -498,7 +502,12 @@ class MessageBubble extends StatelessWidget {
                   ],
                   Text(
                     BcFormat.time(message.at),
-                    style: TextStyle(fontSize: 10.5, color: quiet),
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: out
+                          ? Bc.outgoingText.withValues(alpha: 0.78)
+                          : quiet,
+                    ),
                   ),
                   if (message.edited) ...<Widget>[
                     Text(
@@ -507,35 +516,6 @@ class MessageBubble extends StatelessWidget {
                         fontSize: 10.5,
                         fontStyle: FontStyle.italic,
                         color: quiet,
-                      ),
-                    ),
-                  ],
-                  if (out) ...<Widget>[
-                    const SizedBox(width: 6),
-                    BcIcon(
-                      name:
-                          message.state == MessageState.read ||
-                              message.state == MessageState.delivered
-                          ? BcIconName.doneAll
-                          : message.state == MessageState.sent
-                          ? BcIconName.done
-                          : BcIconName.clock,
-                      size: 13,
-                      color: message.state == MessageState.read
-                          ? Bc.blueSoft
-                          : quiet,
-                      stroke: 1.7,
-                      filled: message.state == MessageState.read,
-                    ),
-                    const SizedBox(width: 4),
-                    Flexible(
-                      child: Text(
-                        sending
-                            ? 'envoi ${(message.progress! * 100).round()} %'
-                            : message.state.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 10.5, color: quiet),
                       ),
                     ),
                   ],
@@ -552,6 +532,40 @@ class MessageBubble extends StatelessWidget {
             ],
           ),
         );
+
+
+  Widget _statusLine(BuildContext context, Color quiet) {
+    if (!message.outgoing) return const SizedBox.shrink();
+    final bool sending = message.progress != null && message.progress! < 1;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8, right: 4),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          BcIcon(
+            name:
+                message.state == MessageState.read ||
+                    message.state == MessageState.delivered
+                ? BcIconName.doneAll
+                : message.state == MessageState.sent
+                ? BcIconName.done
+                : BcIconName.clock,
+            size: 13,
+            color: Bc.blueSoft,
+            stroke: 1.7,
+            filled: message.state == MessageState.read,
+          ),
+          const SizedBox(width: 4),
+          Text(
+            sending
+                ? 'envoi ${(message.progress! * 100).round()} %'
+                : message.state.label,
+            style: TextStyle(fontSize: 11, color: Bc.blueSoft),
+          ),
+        ],
+      ),
+    );
+  }
 
     Widget gesture() => GestureDetector(
       onTap: selectionMode ? onTap : onTap,
@@ -571,6 +585,7 @@ class MessageBubble extends StatelessWidget {
           crossAxisAlignment: align,
           children: <Widget>[
             gesture(),
+            _statusLine(context, Bc.muted),
             _reactionPills(context),
           ],
         ),
@@ -592,6 +607,7 @@ class MessageBubble extends StatelessWidget {
               child: bubbleWidget,
             ),
           ),
+          _statusLine(context, Bc.muted),
           _reactionPills(context),
         ],
       ),
@@ -838,7 +854,7 @@ class _Body extends StatelessWidget {
       case MessageKind.text:
         return Text(
           message.text,
-          style: TextStyle(fontSize: 14.5, height: 1.4, color: text),
+          style: TextStyle(fontSize: 13, height: 1.45, color: text),
         );
     }
   }

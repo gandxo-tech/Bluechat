@@ -129,11 +129,13 @@ class _StickersSettingsScreenState extends State<StickersSettingsScreen> {
             children: <Widget>[
               BcHeader(
                 title: 'Autocollants',
+                subtitle:
+                    '${packs.length} paquet${packs.length > 1 ? 's' : ''} · hors ligne',
                 onBack: () => Navigator.of(context).pop(),
               ),
               Expanded(
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
+                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
                   children: <Widget>[
                     Text(
                       'Les paquets apparaissent dans le clavier, à côté des émojis. '

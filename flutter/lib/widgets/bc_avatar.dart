@@ -9,25 +9,40 @@ class BcAvatar extends StatelessWidget {
     required this.pseudo,
     super.key,
     this.photoPath,
-    this.size = 72,
+    this.size = 40,
   });
 
   final String pseudo;
   final String? photoPath;
   final double size;
 
+  /// Deux lettres au plus : « Camille Laurent » donne « CL ».
+  static String initialsFor(String pseudo) {
+    final List<String> words = pseudo
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((String word) => word.isNotEmpty)
+        .toList();
+    if (words.isEmpty) return '?';
+    if (words.length == 1) {
+      return words.first.characters.take(2).toString().toUpperCase();
+    }
+    return (words.first.characters.first + words[1].characters.first)
+        .toUpperCase();
+  }
+
   @override
   Widget build(BuildContext context) {
     final String? path = photoPath;
-    final bool hasFile = path != null && path.isNotEmpty && File(path).existsSync();
+    final bool hasFile =
+        path != null && path.isNotEmpty && File(path).existsSync();
 
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: Bc.surfaceSoft,
-        border: Border.all(color: Bc.line, width: 1.2),
+        color: Bc.avatarBg,
         image: hasFile
             ? DecorationImage(
                 image: FileImage(File(path)),
@@ -39,11 +54,12 @@ class BcAvatar extends StatelessWidget {
       child: hasFile
           ? null
           : Text(
-              pseudo.isEmpty ? '?' : pseudo.characters.first.toUpperCase(),
+              initialsFor(pseudo),
               style: TextStyle(
-                fontSize: size * 0.36,
-                fontWeight: FontWeight.w800,
-                color: Bc.blueSoft,
+                fontSize: size * 0.34,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.2,
+                color: Bc.avatarInk,
               ),
             ),
     );

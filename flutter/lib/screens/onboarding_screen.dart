@@ -96,6 +96,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             children: <Widget>[
               BcHeader(
                 title: 'Bluechat',
+                subtitle: 'Sans internet · chiffré',
                 trailing: Padding(
                   padding: const EdgeInsets.only(right: 12),
                   child: Text(

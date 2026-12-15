@@ -1001,50 +1001,33 @@ class _ChatScreenState extends State<ChatScreen> {
               children: <Widget>[
                 BcHeader(
                   title: title,
+                  subtitle: 'chiffré',
                   avatar: BcAvatar(
                     pseudo: title,
                     photoPath: _state.contactPhotoFor(_contactId),
-                    size: 30,
+                    size: 36,
                   ),
                   onBack: () => Navigator.of(context).pop(),
                   actions: <BcHeaderAction>[
                     BcHeaderAction(
                       'Chercher',
+                      icon: BcIconName.search,
                       onPressed: () => setState(() => _searching = true),
                     ),
-                    BcHeaderAction('Options', onPressed: _conversationMenu),
                   ],
+                  trailing: IconButton(
+                    onPressed: _conversationMenu,
+                    tooltip: 'Options',
+                    icon: BcIcon(
+                      name: BcIconName.more,
+                      size: 20,
+                      color: Bc.white,
+                    ),
+                  ),
                 ),
                 SafetyBar(
                   state: _state,
                   threadKey: AppState.conversationKey(contactId: _contactId),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-                  child: Row(
-                    children: <Widget>[
-                      BcIcon(
-                        name: _state.relayStatusFor(_contactId) == 'À portée'
-                            ? BcIconName.check
-                            : _state.relayStatusFor(_contactId).startsWith(
-                                'En route',
-                              )
-                            ? BcIconName.check
-                            : BcIconName.clock,
-                        size: 12,
-                        color: Bc.muted,
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          _state.relayStatusFor(_contactId),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 10.5, color: Bc.muted),
-                        ),
-                      ),
-                    ],
-                  ),
                 ),
                 if (_state.prefsFor(contactId: _contactId).disappearSeconds >
                     0)
@@ -1684,11 +1667,11 @@ class _Composer extends StatelessWidget {
                     vertical: 12,
                   ),
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(2),
+                    borderRadius: BorderRadius.circular(Bc.radiusField),
                     borderSide: BorderSide(color: Bc.line),
                   ),
                   enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(2),
+                    borderRadius: BorderRadius.circular(Bc.radiusField),
                     borderSide: BorderSide(color: Bc.line),
                   ),
                   focusedBorder: OutlineInputBorder(

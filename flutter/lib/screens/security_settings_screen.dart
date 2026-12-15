@@ -45,31 +45,16 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
         child: SafeArea(
           child: Column(
             children: <Widget>[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(4, 6, 12, 4),
-                child: Row(
-                  children: <Widget>[
-                    IconButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      tooltip: 'Retour',
-                      icon: BcIcon(name: BcIconName.back, color: Bc.muted),
-                    ),
-                    const Expanded(
-                      child: Text(
-                        'Sécurité',
-                        style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                    BcPastille(size: 6, color: Bc.red),
-                  ],
-                ),
+              BcHeader(
+                title: 'Sécurité',
+                subtitle: settings.enabled
+                    ? 'Le filtre est actif'
+                    : 'Le filtre est arrêté',
+                onBack: () => Navigator.of(context).pop(),
               ),
               Expanded(
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(14, 4, 14, 30),
+                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 30),
                   children: <Widget>[
                     Text(
                       'Le filtre regarde seulement ce que tu reçois. '

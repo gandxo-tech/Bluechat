@@ -408,7 +408,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final Profile? profile = _state.profile;
 
     return Scaffold(
-      backgroundColor: Bc.surface,
+      backgroundColor: Bc.bg,
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -421,7 +421,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               Expanded(
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 30),
+                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 30),
                   children: <Widget>[
                     if (profile != null)
                       BcCard(
@@ -1367,12 +1367,8 @@ class _VeilleChoice extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            BcIcon(
-              name: selected ? BcIconName.radioOn : BcIconName.radioOff,
-              size: 20,
-              color: selected ? Bc.blue : Bc.muted,
-              filled: selected,
-            ),
+            if (selected)
+              BcIcon(name: BcIconName.check, size: 18, color: Bc.blueSoft),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
@@ -1489,11 +1485,8 @@ class _ChoiceRow extends StatelessWidget {
                 ),
               ),
             ),
-            BcIcon(
-              name: selected ? BcIconName.radioOn : BcIconName.radioOff,
-              size: 19,
-              color: selected ? Bc.blue : Bc.muted,
-            ),
+            if (selected)
+              BcIcon(name: BcIconName.check, size: 18, color: Bc.blueSoft),
           ],
         ),
       ),

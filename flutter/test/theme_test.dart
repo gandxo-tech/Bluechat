@@ -57,7 +57,7 @@ void main() {
     expect(light.brightness, Brightness.light);
     expect(dark.brightness, Brightness.dark);
     expect(light.colorScheme.primary, const Color(0xFF1B4DE4));
-    expect(dark.colorScheme.primary, const Color(0xFF1B4DE4));
+    expect(dark.colorScheme.primary, const Color(0xFF3B6BFF));
     expect(light.scaffoldBackgroundColor.computeLuminance(), greaterThan(0.7));
     expect(dark.scaffoldBackgroundColor.computeLuminance(), lessThan(0.1));
   });

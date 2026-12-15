@@ -8,7 +8,7 @@ class BcTitle extends StatelessWidget {
   const BcTitle(
     this.text, {
     super.key,
-    this.size = 34,
+    this.size = 28,
     this.depth = 0,
     this.align = TextAlign.left,
   });
@@ -27,9 +27,9 @@ class BcTitle extends StatelessWidget {
       textAlign: align,
       style: Bc.base.copyWith(
         fontSize: size,
-        fontWeight: FontWeight.w800,
-        letterSpacing: size >= 26 ? -0.6 : -0.2,
-        height: 1.15,
+        fontWeight: FontWeight.w600,
+        letterSpacing: -0.4,
+        height: 1.2,
       ),
     );
   }
@@ -48,18 +48,20 @@ class BcPastille extends StatelessWidget {
 
 /// Action en texte bleu, à droite d'un en-tête.
 class BcHeaderAction {
-  const BcHeaderAction(this.label, {this.onPressed});
+  const BcHeaderAction(this.label, {this.onPressed, this.icon});
 
   final String label;
   final VoidCallback? onPressed;
+  final BcIconName? icon;
 }
 
-/// En-tête unique : titre à gauche, actions en texte bleu à droite,
-/// trait fin de séparation dessous. Rien d'autre.
+/// En-tête de la maison : titre 17 en 600, sous-titre 12 gris, une seule
+/// action en pastille bleu clair, trait fin de séparation dessous.
 class BcHeader extends StatelessWidget {
   const BcHeader({
     required this.title,
     super.key,
+    this.subtitle,
     this.onBack,
     this.actions = const <BcHeaderAction>[],
     this.trailing,
@@ -68,6 +70,9 @@ class BcHeader extends StatelessWidget {
   });
 
   final String title;
+
+  /// Ligne sous le titre : « chiffré », « À portée »…
+  final String? subtitle;
   final VoidCallback? onBack;
   final List<BcHeaderAction> actions;
   final Widget? trailing;
@@ -78,73 +83,126 @@ class BcHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-        color: Bc.surface,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: Bc.line, width: 1)),
-          ),
-          child: SizedBox(
-        height: compact ? 50 : 56,
-        child: Row(
-          children: <Widget>[
-            if (onBack != null)
-              InkResponse(
-                onTap: onBack,
-                radius: 24,
-                child: SizedBox(
-                  width: 46,
-                  height: 56,
-                  child: Center(
-                    child: BcIcon(name: BcIconName.back, size: 20, color: Bc.blueSoft),
+    return Container(
+      color: Bc.bg,
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: Bc.line, width: 1)),
+        ),
+        child: SizedBox(
+          height: compact ? 52 : 60,
+          child: Row(
+            children: <Widget>[
+              if (onBack != null)
+                InkResponse(
+                  onTap: onBack,
+                  radius: 22,
+                  child: SizedBox(
+                    width: 38,
+                    height: compact ? 52 : 60,
+                    child: Center(
+                      child: BcIcon(
+                        name: BcIconName.back,
+                        size: 20,
+                        color: Bc.white,
+                      ),
+                    ),
                   ),
                 ),
-              )
-            else
-              const SizedBox(width: 16),
-            if (avatar != null) ...<Widget>[
-              avatar!,
-              const SizedBox(width: 10),
+              if (avatar != null) ...<Widget>[
+                avatar!,
+                const SizedBox(width: 10),
+              ],
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Bc.base.copyWith(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w600,
+                        color: Bc.white,
+                      ),
+                    ),
+                    if (subtitle != null) ...<Widget>[
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 12, color: Bc.muted),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              for (final BcHeaderAction action in actions)
+                Padding(
+                  padding: const EdgeInsets.only(left: 8),
+                  child: _HeaderPill(
+                    label: action.label,
+                    icon: action.icon,
+                    onPressed: action.onPressed,
+                  ),
+                ),
+              if (trailing != null) trailing!,
+              if (onBack == null && actions.isEmpty && trailing == null)
+                const SizedBox(width: 2),
             ],
-            Expanded(
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Bc.base.copyWith(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.2,
-                ),
-              ),
-            ),
-            for (final BcHeaderAction action in actions)
-              TextButton(
-                onPressed: action.onPressed,
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(0, 40),
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  foregroundColor: Bc.blueSoft,
-                  shape: const RoundedRectangleBorder(),
-                  textStyle: const TextStyle(
-                    fontFamily: 'Roboto',
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                child: Text(action.label),
-              ),
-            if (trailing != null) trailing!,
-            const SizedBox(width: 6),
-          ],
-        ),
           ),
         ),
+      ),
     );
   }
 }
 
-/// Barre de navigation du bas : plate, blanche, trait fin en haut.
+/// Pastille ronde bleu très clair de l'en-tête.
+class _HeaderPill extends StatelessWidget {
+  const _HeaderPill({required this.label, this.icon, this.onPressed});
+
+  final String label;
+  final BcIconName? icon;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextButton(
+      onPressed: onPressed,
+      style: TextButton.styleFrom(
+        backgroundColor: Bc.blueWash,
+        foregroundColor: Bc.blueSoft,
+        minimumSize: const Size(0, 34),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(Bc.radiusPill),
+          side: BorderSide(color: Bc.blueTint),
+        ),
+        textStyle: const TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 12.5,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          if (icon != null) ...<Widget>[
+            BcIcon(name: icon!, size: 15, color: Bc.blueSoft),
+            const SizedBox(width: 6),
+          ],
+          Text(label),
+        ],
+      ),
+    );
+  }
+}
+
+/// Barre de navigation du bas : 58 de haut, blanche, trait en haut.
 class BcNavBar extends StatelessWidget {
   const BcNavBar({required this.index, required this.onSelect, super.key});
 
@@ -153,7 +211,7 @@ class BcNavBar extends StatelessWidget {
 
   static const List<(String, BcIconName)> items = <(String, BcIconName)>[
     ('Discussions', BcIconName.chat),
-    ('Salons', BcIconName.room),
+    ('À portée', BcIconName.bluetooth),
     ('Profil', BcIconName.person),
   ];
 
@@ -167,35 +225,48 @@ class BcNavBar extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: SizedBox(
-          height: 56,
+          height: 58,
           child: Row(
             children: <Widget>[
               for (int i = 0; i < items.length; i++)
                 Expanded(
                   child: InkResponse(
                     onTap: () => onSelect(i),
-                    radius: 40,
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: <Widget>[
-                        BcIcon(
-                          name: items[i].$2,
-                          size: 21,
-                          color: i == index ? Bc.blueSoft : Bc.muted,
-                          stroke: 1.4,
+                    radius: 46,
+                    child: Center(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 3,
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          items[i].$1,
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: i == index
-                                ? FontWeight.w700
-                                : FontWeight.w500,
-                            color: i == index ? Bc.blueSoft : Bc.muted,
-                          ),
+                        decoration: i == index
+                            ? BoxDecoration(
+                                color: Bc.blueWash,
+                                borderRadius: BorderRadius.circular(999),
+                              )
+                            : null,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            BcIcon(
+                              name: items[i].$2,
+                              size: 18,
+                              color: i == index ? Bc.blueSoft : Bc.muted,
+                              stroke: 1.5,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              items[i].$1,
+                              style: TextStyle(
+                                fontSize: 10,
+                                height: 1.2,
+                                fontWeight: FontWeight.w600,
+                                color: i == index ? Bc.blueSoft : Bc.muted,
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
@@ -207,7 +278,7 @@ class BcNavBar extends StatelessWidget {
   }
 }
 
-/// Barre blanche : le bouton principal.
+/// Le bouton principal : plein bleu, texte blanc 14 en 600.
 class BcBar extends StatelessWidget {
   const BcBar({
     required this.label,
@@ -227,40 +298,41 @@ class BcBar extends StatelessWidget {
     final bool enabled = onPressed != null && !busy;
     return SizedBox(
       width: double.infinity,
-              height: 50,
-        child: TextButton(
+      height: 50,
+      child: TextButton(
         onPressed: enabled ? onPressed : null,
         style: TextButton.styleFrom(
-          backgroundColor: enabled ? Bc.blue : Bc.blue.withValues(alpha: 0.4),
-          foregroundColor: Bc.outgoingText,
-          disabledBackgroundColor: Bc.line,
-          shape: const RoundedRectangleBorder(),
+          backgroundColor: enabled ? Bc.blue : Bc.blue.withValues(alpha: 0.35),
+          foregroundColor: Colors.white,
+          disabledBackgroundColor: Bc.blue.withValues(alpha: 0.35),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(Bc.radiusField),
+          ),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[
             if (busy)
-              SizedBox(
+              const SizedBox(
                 width: 16,
                 height: 16,
                 child: CircularProgressIndicator(
                   strokeWidth: 2,
-                  color: Bc.outgoingText,
+                  color: Colors.white,
                 ),
               )
             else if (icon != null)
-              BcIcon(name: icon!, size: 20, color: Bc.outgoingText),
-            if (busy || icon != null) const SizedBox(width: 10),
+              BcIcon(name: icon!, size: 18, color: Colors.white),
+            if (busy || icon != null) const SizedBox(width: 8),
             Flexible(
               child: Text(
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.2,
-                  color: enabled ? Bc.outgoingText : Bc.muted,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white,
                 ),
               ),
             ),
@@ -271,7 +343,7 @@ class BcBar extends StatelessWidget {
   }
 }
 
-/// Bouton secondaire, contour fin.
+/// Bouton secondaire : blanc, bordure fine, coins 10.
 class BcGhost extends StatelessWidget {
   const BcGhost({
     required this.label,
@@ -280,6 +352,7 @@ class BcGhost extends StatelessWidget {
     this.icon,
     this.danger = false,
     this.expand = false,
+    this.fill = false,
   });
 
   final String label;
@@ -288,50 +361,57 @@ class BcGhost extends StatelessWidget {
   final bool danger;
   final bool expand;
 
+  /// Remplit la largeur disponible.
+  final bool fill;
+
   @override
   Widget build(BuildContext context) {
     final Color tone = danger ? Bc.red : Bc.blueSoft;
-    final Widget content = Row(
-      mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
-      mainAxisAlignment: expand
-          ? MainAxisAlignment.center
-          : MainAxisAlignment.start,
-      children: <Widget>[
-        if (icon != null) ...<Widget>[
-          BcIcon(name: icon!, size: 18, color: tone),
-          const SizedBox(width: 8),
-        ],
-        Flexible(
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w600,
-              color: tone,
-            ),
-          ),
-        ),
-      ],
-    );
-
     return TextButton(
       onPressed: onPressed,
       style: TextButton.styleFrom(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        minimumSize: expand
-            ? const Size(double.infinity, 46)
-            : const Size(0, 44),
-        backgroundColor: Colors.transparent,
+        minimumSize: expand || fill
+            ? const Size(double.infinity, 44)
+            : const Size(0, 42),
+        backgroundColor: Bc.surface,
+        foregroundColor: tone,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(Bc.radius),
+          borderRadius: BorderRadius.circular(Bc.radiusField),
           side: BorderSide(
-            color: danger ? Bc.red.withValues(alpha: 0.5) : Bc.line,
+            color: danger ? Bc.red.withValues(alpha: 0.4) : Bc.line,
           ),
         ),
+        textStyle: const TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 13.5,
+          fontWeight: FontWeight.w600,
+        ),
       ),
-      child: content,
+      child: Row(
+        mainAxisSize: expand || fill ? MainAxisSize.max : MainAxisSize.min,
+        mainAxisAlignment: expand || fill
+            ? MainAxisAlignment.center
+            : MainAxisAlignment.start,
+        children: <Widget>[
+          if (icon != null) ...<Widget>[
+            BcIcon(name: icon!, size: 17, color: tone),
+            const SizedBox(width: 7),
+          ],
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+                color: tone,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -377,62 +457,97 @@ class BcPill extends StatelessWidget {
   }
 }
 
-/// Petit titre de section, en capitales espacées.
+/// Petit titre de section : 11, 600, petites capitales, #64748B.
 class BcSectionTitle extends StatelessWidget {
-  const BcSectionTitle(this.label, {super.key, this.trailing});
+  const BcSectionTitle(this.label, {super.key, this.trailing, this.icon});
 
   final String label;
   final Widget? trailing;
+  final BcIconName? icon;
 
   @override
   Widget build(BuildContext context) {
     return Row(
       children: <Widget>[
-        Text(
-          label.toUpperCase(),
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 1.6,
-            color: Bc.muted,
+        if (icon != null) ...<Widget>[
+          BcIcon(name: icon!, size: 14, color: Bc.muted),
+          const SizedBox(width: 6),
+        ],
+        Expanded(
+          child: Text(
+            label.toUpperCase(),
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.88,
+              color: Bc.muted,
+            ),
           ),
         ),
-        const SizedBox(width: 10),
-        Expanded(child: Container(height: 1, color: Bc.line)),
-        if (trailing != null) ...<Widget>[const SizedBox(width: 10), trailing!],
+        if (trailing != null) trailing!,
       ],
     );
   }
 }
 
-/// Bloc plat : fond blanc, aucun arrondi, aucun bord, trait fin en bas.
+/// Bloc de la maison : fond blanc, coins 12, bordure fine.
 class BcCard extends StatelessWidget {
   const BcCard({
     required this.child,
     super.key,
-    this.padding = const EdgeInsets.fromLTRB(16, 14, 16, 14),
+    this.padding = const EdgeInsets.all(14),
+    this.flat = false,
   });
 
   final Widget child;
   final EdgeInsets padding;
 
+  /// Sans bordure : posé dans une liste, la bordure est celle du bloc.
+  final bool flat;
+
   @override
   Widget build(BuildContext context) {
     return Material(
       color: Bc.surface,
-      child: Container(
-        width: double.infinity,
-        padding: padding,
-        decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: Bc.line, width: 1)),
-        ),
-        child: child,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Bc.radiusCard),
+        side: flat ? BorderSide.none : BorderSide(color: Bc.line),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(padding: padding, child: child),
+    );
+  }
+}
+
+/// Un bloc de lignes collées : un seul cadre blanc, un trait entre les lignes.
+class BcListBlock extends StatelessWidget {
+  const BcListBlock({required this.children, super.key, this.border = true});
+
+  final List<Widget> children;
+  final bool border;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Bc.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Bc.radiusCard),
+        side: border ? BorderSide(color: Bc.line) : BorderSide.none,
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: <Widget>[
+          for (int i = 0; i < children.length; i++) ...<Widget>[
+            if (i > 0) Container(height: 1, color: Bc.line),
+            children[i],
+          ],
+        ],
       ),
     );
   }
 }
 
-/// Ligne de liste plate : avatar, titre, sous-titre, heure, séparateur.
+/// Ligne de liste : avatar 40, nom 14 en 600, aperçu 12 gris.
 class BcListRow extends StatelessWidget {
   const BcListRow({
     required this.title,
@@ -442,9 +557,10 @@ class BcListRow extends StatelessWidget {
     this.leading,
     this.onTap,
     this.onLongPress,
-    this.height = 72,
+    this.height = 68,
     this.indent = 0,
     this.tint,
+    this.selected = false,
   });
 
   final String title;
@@ -456,69 +572,59 @@ class BcListRow extends StatelessWidget {
   final double height;
   final double indent;
   final Color? tint;
+  final bool selected;
 
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Bc.surface,
+      color: selected ? Bc.blueWash : Bc.surface,
       child: InkWell(
         onTap: onTap,
         onLongPress: onLongPress,
-        child: Column(
-          children: <Widget>[
-            SizedBox(
-              height: height,
-              child: Padding(
-                padding: const EdgeInsets.only(left: 16, right: 16),
-                child: Row(
-                  children: <Widget>[
-                    if (leading != null) ...<Widget>[
-                      leading!,
-                      const SizedBox(width: 12),
-                    ],
-                    Expanded(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Text(
-                            title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                              color: tint ?? Bc.white,
-                            ),
-                          ),
-                          if (subtitle != null) ...<Widget>[
-                            const SizedBox(height: 3),
-                            Text(
-                              subtitle!,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: Bc.muted,
-                              ),
-                            ),
-                          ],
-                        ],
+        child: SizedBox(
+          height: height,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Row(
+              children: <Widget>[
+                if (leading != null) ...<Widget>[
+                  leading!,
+                  const SizedBox(width: 12),
+                ],
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: tint ?? Bc.white,
+                        ),
                       ),
-                    ),
-                    if (trailing != null) ...<Widget>[
-                      const SizedBox(width: 10),
-                      trailing!,
+                      if (subtitle != null) ...<Widget>[
+                        const SizedBox(height: 2),
+                        Text(
+                          subtitle!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 12, color: Bc.muted),
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
-              ),
+                if (trailing != null) ...<Widget>[
+                  const SizedBox(width: 10),
+                  trailing!,
+                ],
+              ],
             ),
-            Padding(
-              padding: EdgeInsets.only(left: indent),
-              child: Container(height: 1, color: Bc.line),
-            ),
-          ],
+          ),
         ),
       ),
     );

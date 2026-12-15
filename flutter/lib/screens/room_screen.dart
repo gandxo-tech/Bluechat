@@ -354,10 +354,12 @@ class _RoomScreenState extends State<RoomScreen> {
             children: <Widget>[
               BcHeader(
                 title: room.name,
+                subtitle: 'Salon · chiffré',
                 onBack: () => Navigator.of(context).pop(),
                 actions: <BcHeaderAction>[
                   BcHeaderAction(
                     'Chercher',
+                    icon: BcIconName.search,
                     onPressed: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
                         builder: (_) => SearchScreen(state: _state),

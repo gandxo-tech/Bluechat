@@ -11,9 +11,12 @@ import 'chat_screen.dart';
 import 'diagnostics_screen.dart';
 
 class ContactsScreen extends StatefulWidget {
-  const ContactsScreen({required this.state, super.key});
+  const ContactsScreen({required this.state, super.key, this.embedded = false});
 
   final AppState state;
+
+  /// Vrai dans l'onglet : pas de bouton retour.
+  final bool embedded;
 
   @override
   State<ContactsScreen> createState() => _ContactsScreenState();
@@ -206,169 +209,166 @@ class _ContactsScreenState extends State<ContactsScreen> {
       );
 
     return Scaffold(
-      body: GridBackground(
-        child: SafeArea(
-          child: Column(
-            children: <Widget>[
-              BcHeader(
-                title: 'Contacts',
-                onBack: () => Navigator.of(context).pop(),
-              ),
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(18, 6, 18, 28),
-                  children: <Widget>[
-                    BcCard(
-                      child: Row(
-                        children: <Widget>[
-                          BcIcon(
-                            name: BcIconName.bluetooth,
-                            size: 20,
-                            color: _mesh.advertising ? Bc.blueSoft : Bc.muted,
+      backgroundColor: Bc.bg,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: <Widget>[
+            BcHeader(
+              title: 'À portée',
+              subtitle: _mesh.status.label,
+              onBack: widget.embedded
+                  ? null
+                  : () => Navigator.of(context).pop(),
+              actions: <BcHeaderAction>[
+                BcHeaderAction(
+                  'Diagnostic',
+                  icon: BcIconName.gear,
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (BuildContext context) =>
+                          DiagnosticsScreen(state: _state),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
+                children: <Widget>[
+                  BcCard(
+                    child: Row(
+                      children: <Widget>[
+                        BcIcon(
+                          name: BcIconName.bluetooth,
+                          size: 18,
+                          color: _mesh.advertising ? Bc.blueSoft : Bc.muted,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Text(
+                                _mesh.advertisingName.isEmpty
+                                    ? 'Diffusion arrêtée'
+                                    : 'Tu diffuses « ${_mesh.advertisingName} »',
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '${_mesh.endpoints.length} appareil${_mesh.endpoints.length > 1 ? 's' : ''} à portée',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Bc.muted,
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: <Widget>[
-                                Text(
-                                  _mesh.status.label,
-                                  style: const TextStyle(fontSize: 13.5),
-                                ),
-                                Text(
-                                  _mesh.advertisingName.isEmpty
-                                      ? 'Diffusion arrêtée'
-                                      : 'Tu diffuses « ${_mesh.advertisingName} »',
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    color: Bc.muted,
-                                  ),
-                                ),
-                              ],
+                        ),
+                        BcGhost(
+                          label: 'Chercher',
+                          icon: BcIconName.refresh,
+                          onPressed: () => _mesh.refresh(),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (!_mesh.permissions.usable) ...<Widget>[
+                    const SizedBox(height: 12),
+                    BcCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            'Il manque des autorisations : ${_mesh.permissions.missing.join(', ')}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Bc.red,
+                              height: 1.4,
                             ),
                           ),
-                          BcPill(
-                            label: '${_mesh.endpoints.length} À PORTÉE',
-                            active: _mesh.endpoints.isNotEmpty,
+                          const SizedBox(height: 10),
+                          Row(
+                            children: <Widget>[
+                              Expanded(
+                                child: BcBar(
+                                  label: 'Autoriser',
+                                  onPressed: () => _mesh.requestAccess(),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              BcGhost(
+                                label: 'Réglages',
+                                onPressed: () => _mesh.openSettings(),
+                              ),
+                            ],
                           ),
                         ],
                       ),
                     ),
-                    if (!_mesh.permissions.usable) ...<Widget>[
-                      const SizedBox(height: 10),
-                      BcCard(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Text(
-                              'Il manque des autorisations : ${_mesh.permissions.missing.join(', ')}',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: Bc.red,
-                                height: 1.4,
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            Row(
-                              children: <Widget>[
-                                Expanded(
-                                  child: BcBar(
-                                    label: 'Autoriser',
-                                    onPressed: () => _mesh.requestAccess(),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                BcGhost(
-                                  label: 'Réglages',
-                                  onPressed: () => _mesh.openSettings(),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 20),
+                  ],
+                  if (_mesh.pending.isNotEmpty) ...<Widget>[
+                    const SizedBox(height: 18),
                     const BcSectionTitle('Appairage à confirmer'),
-                    const SizedBox(height: 10),
-                    if (_mesh.pending.isEmpty)
-                      Text(
-                        'Rien à confirmer.',
-                        style: TextStyle(fontSize: 12, color: Bc.muted),
-                      )
-                    else
-                      for (final IncomingRequest request in _mesh.pending)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: BcCard(
-                            child: Row(
-                              children: <Widget>[
-                                Expanded(
-                                  child: Text(
-                                    request.name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(fontSize: 13.5),
-                                  ),
-                                ),
-                                TextButton(
-                                  onPressed: () => _mesh.accept(request.id),
-                                  child: const Text(
-                                    'Accepter',
-                                    style: TextStyle(fontSize: 12.5),
-                                  ),
-                                ),
-                                TextButton(
-                                  onPressed: () => _mesh.reject(request.id),
-                                  child: Text(
-                                    'Refuser',
-                                    style: TextStyle(
-                                      fontSize: 12.5,
-                                      color: Bc.red,
+                    const SizedBox(height: 8),
+                    BcListBlock(
+                      children: <Widget>[
+                        for (final IncomingRequest request in _mesh.pending)
+                          SizedBox(
+                            height: 58,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                              ),
+                              child: Row(
+                                children: <Widget>[
+                                  Expanded(
+                                    child: Text(
+                                      request.name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(fontSize: 14),
                                     ),
                                   ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                    const SizedBox(height: 20),
-                    const BcSectionTitle('À portée'),
-                    const SizedBox(height: 10),
-                    if (atRange.isEmpty)
-                      BcCard(
-                        child: Column(
-                          children: <Widget>[
-                            BcIcon(
-                              name: BcIconName.bluetooth,
-                              size: 20,
-                              color: Bc.muted,
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'Aucun appareil pour l\'instant. Laisse les deux téléphones ouverts et proches.',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: Bc.muted,
-                                height: 1.5,
+                                  TextButton(
+                                    onPressed: () => _mesh.accept(request.id),
+                                    child: const Text(
+                                      'Accepter',
+                                      style: TextStyle(fontSize: 12.5),
+                                    ),
+                                  ),
+                                  TextButton(
+                                    onPressed: () => _mesh.reject(request.id),
+                                    child: Text(
+                                      'Refuser',
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        color: Bc.red,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                            const SizedBox(height: 10),
-                            BcGhost(
-                              label: 'Relancer la recherche',
-                              icon: BcIconName.refresh,
-                              expand: true,
-                              onPressed: () => _mesh.refresh(),
-                            ),
-                          ],
-                        ),
-                      )
-                    else
+                          ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 18),
+                  const BcSectionTitle('À portée'),
+                  const SizedBox(height: 8),
+                  BcListBlock(
+                    children: <Widget>[
                       for (final MeshEndpoint endpoint in atRange)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: BcCard(
+                        SizedBox(
+                          height: 66,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
                             child: Row(
                               children: <Widget>[
                                 BcAvatar(
@@ -377,11 +377,12 @@ class _ContactsScreenState extends State<ContactsScreen> {
                                   photoPath: _state.contactPhotoFor(
                                     endpoint.contactId,
                                   ),
-                                  size: 34,
+                                  size: 40,
                                 ),
-                                const SizedBox(width: 10),
+                                const SizedBox(width: 12),
                                 Expanded(
                                   child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: <Widget>[
@@ -389,14 +390,18 @@ class _ContactsScreenState extends State<ContactsScreen> {
                                         endpoint.name,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(fontSize: 13.5),
+                                        style: const TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w600,
+                                        ),
                                       ),
+                                      const SizedBox(height: 2),
                                       Text(
                                         endpoint.contactId == null
                                             ? 'Pas encore appairé'
                                             : 'Appairé',
                                         style: TextStyle(
-                                          fontSize: 11,
+                                          fontSize: 12,
                                           color: Bc.muted,
                                         ),
                                       ),
@@ -418,102 +423,117 @@ class _ContactsScreenState extends State<ContactsScreen> {
                             ),
                           ),
                         ),
-                    if (connected.isNotEmpty) ...<Widget>[
-                      const SizedBox(height: 20),
-                      const BcSectionTitle('Connecté'),
-                      const SizedBox(height: 10),
-                      for (final MeshEndpoint endpoint in connected)
+                      if (atRange.isEmpty)
                         Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: BcCard(
-                            child: Row(
-                              children: <Widget>[
-                                BcAvatar(
-                                  pseudo:
-                                      endpoint.contactName ?? endpoint.name,
-                                  photoPath: _state.contactPhotoFor(
-                                    endpoint.contactId,
-                                  ),
-                                  size: 34,
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            children: <Widget>[
+                              BcIcon(
+                                name: BcIconName.bluetooth,
+                                size: 20,
+                                color: Bc.muted,
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                'Aucun appareil pour l\'instant. Laisse les deux téléphones ouverts et proches.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Bc.muted,
+                                  height: 1.5,
                                 ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(
-                                    endpoint.contactName ?? endpoint.name,
-                                    style: const TextStyle(fontSize: 13.5),
-                                  ),
-                                ),
-                                TextButton(
-                                  onPressed: () =>
-                                      _mesh.disconnect(endpoint.id),
-                                  child: Text(
-                                    'Déconnecter',
-                                    style: TextStyle(
-                                      fontSize: 12.5,
-                                      color: Bc.red,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
+                              ),
+                              const SizedBox(height: 10),
+                              BcGhost(
+                                label: 'Relancer la recherche',
+                                icon: BcIconName.refresh,
+                                fill: true,
+                                onPressed: () => _mesh.refresh(),
+                              ),
+                            ],
                           ),
                         ),
                     ],
-                    const SizedBox(height: 20),
-                    BcSectionTitle('Contacts enregistrés (${known.length})'),
-                    const SizedBox(height: 10),
-                    if (known.isEmpty)
-                      BcCard(
-                        child: Column(
-                          children: <Widget>[
-                            BcIcon(
-                              name: BcIconName.userX,
-                              size: 20,
-                              color: Bc.muted,
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'Aucun contact enregistré. Appaire un appareil pour échanger les clés.',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: Bc.muted,
-                                height: 1.5,
+                  ),
+                  if (connected.isNotEmpty) ...<Widget>[
+                    const SizedBox(height: 18),
+                    const BcSectionTitle('Connecté'),
+                    const SizedBox(height: 8),
+                    BcListBlock(
+                      children: <Widget>[
+                        for (final MeshEndpoint endpoint in connected)
+                          SizedBox(
+                            height: 60,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                              ),
+                              child: Row(
+                                children: <Widget>[
+                                  BcAvatar(
+                                    pseudo:
+                                        endpoint.contactName ?? endpoint.name,
+                                    photoPath: _state.contactPhotoFor(
+                                      endpoint.contactId,
+                                    ),
+                                    size: 40,
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(
+                                      endpoint.contactName ?? endpoint.name,
+                                      style: const TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                  TextButton(
+                                    onPressed: () =>
+                                        _mesh.disconnect(endpoint.id),
+                                    child: Text(
+                                      'Déconnecter',
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        color: Bc.red,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                            const SizedBox(height: 10),
-                            BcGhost(
-                              label: 'Chercher un appareil',
-                              icon: BcIconName.search,
-                              expand: true,
-                              onPressed: () => _mesh.refresh(),
-                            ),
-                          ],
-                        ),
-                      )
-                    else
+                          ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 18),
+                  BcSectionTitle('Contacts enregistrés (${known.length})'),
+                  const SizedBox(height: 8),
+                  BcListBlock(
+                    children: <Widget>[
                       for (final NearbyContact contact in known)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: BcCard(
-                            padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
-                            child: Row(
-                              children: <Widget>[
-                                GestureDetector(
-                                  onTap: () => _profile(contact),
-                                  child: BcAvatar(
+                        InkWell(
+                          onTap: () => _profile(contact),
+                          child: SizedBox(
+                            height: 68,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                              ),
+                              child: Row(
+                                children: <Widget>[
+                                  BcAvatar(
                                     pseudo:
                                         _state.contactName(contact.id) ??
                                         contact.name,
                                     photoPath: contact.photoPath,
-                                    size: 38,
+                                    size: 40,
                                   ),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: GestureDetector(
-                                    onTap: () => _profile(contact),
+                                  const SizedBox(width: 12),
+                                  Expanded(
                                     child: Column(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
                                       children: <Widget>[
@@ -528,7 +548,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
                                                 maxLines: 1,
                                                 overflow: TextOverflow.ellipsis,
                                                 style: const TextStyle(
-                                                  fontSize: 13.5,
+                                                  fontSize: 14,
                                                   fontWeight: FontWeight.w600,
                                                 ),
                                               ),
@@ -541,65 +561,76 @@ class _ContactsScreenState extends State<ContactsScreen> {
                                             ],
                                           ],
                                         ),
+                                        const SizedBox(height: 2),
                                         Text(
                                           'Vu ${BcFormat.relative(contact.lastSeen)}',
                                           style: TextStyle(
-                                            fontSize: 11,
+                                            fontSize: 12,
                                             color: Bc.muted,
                                           ),
                                         ),
                                       ],
                                     ),
                                   ),
-                                ),
-                                IconButton(
-                                  onPressed: () => _rename(contact),
-                                  tooltip: 'Renommer',
-                                  icon: BcIcon(
-                                    name: BcIconName.edit,
-                                    size: 17,
-                                    color: Bc.muted,
+                                  IconButton(
+                                    onPressed: () => _rename(contact),
+                                    tooltip: 'Renommer',
+                                    icon: BcIcon(
+                                      name: BcIconName.edit,
+                                      size: 17,
+                                      color: Bc.muted,
+                                    ),
                                   ),
-                                ),
-                                IconButton(
-                                  onPressed: () => _profile(contact),
-                                  tooltip: 'Profil',
-                                  icon: BcIcon(
-                                    name: BcIconName.info,
-                                    size: 17,
-                                    color: Bc.muted,
+                                  IconButton(
+                                    onPressed: () => _profile(contact),
+                                    tooltip: 'Profil',
+                                    icon: BcIcon(
+                                      name: BcIconName.info,
+                                      size: 17,
+                                      color: Bc.muted,
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                         ),
-                    const SizedBox(height: 16),
-                    BcGhost(
-                      label: 'Diagnostic Bluetooth',
-                      icon: BcIconName.gear,
-                      expand: true,
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (BuildContext context) =>
-                              DiagnosticsScreen(state: _state),
+                      if (known.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            children: <Widget>[
+                              BcIcon(
+                                name: BcIconName.userX,
+                                size: 20,
+                                color: Bc.muted,
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                'Aucun contact enregistré. Appaire un appareil pour échanger les clés.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Bc.muted,
+                                  height: 1.5,
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              BcGhost(
+                                label: 'Chercher un appareil',
+                                icon: BcIconName.search,
+                                fill: true,
+                                onPressed: () => _mesh.refresh(),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Il sert quand quelque chose ne marche pas : il montre ce que le Bluetooth a fait, étape par étape.',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: Bc.muted,
-                        height: 1.45,
-                      ),
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

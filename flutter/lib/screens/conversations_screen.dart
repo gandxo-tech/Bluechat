@@ -292,7 +292,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                 index: _tab,
                 children: <Widget>[
                   _inbox(context),
-                  RoomsScreen(state: _state, embedded: true),
+                  ContactsScreen(state: _state, embedded: true),
                   SettingsScreen(state: _state, embedded: true),
                 ],
               ),
@@ -313,150 +313,201 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
         .where((ConversationSummary item) => !item.archived && !item.muted)
         .fold<int>(0, (int sum, ConversationSummary item) => sum + item.unread);
     final bool searching = _searching || _search.text.isNotEmpty;
+    final int archived = _state.conversations
+        .where((ConversationSummary item) => item.archived)
+        .length;
 
-    return Material(
-      color: Bc.surface,
+    return ColoredBox(
+      color: Bc.bg,
       child: Column(
-            children: <Widget>[
-              BcHeader(
-                title: 'Discussions',
-                actions: <BcHeaderAction>[
-                  BcHeaderAction('Rechercher', onPressed: _openSearch),
-                  BcHeaderAction('Contacts', onPressed: _openContacts),
-                ],
+        children: <Widget>[
+          BcHeader(
+            title: 'Discussions',
+            subtitle: items.isEmpty
+                ? 'Aucune discussion pour l\'instant'
+                : '${items.length} discussion${items.length > 1 ? 's' : ''} · sans internet',
+            actions: <BcHeaderAction>[
+              BcHeaderAction(
+                'Salons',
+                icon: BcIconName.room,
+                onPressed: _openRooms,
               ),
-              if (searching)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
-                  child: TextField(
-                    controller: _search,
-                    autofocus: true,
-                    onChanged: (_) => setState(() {}),
-                    decoration: InputDecoration(
-                      hintText: 'Rechercher dans les conversations',
-                      prefixIcon: Padding(
-                        padding: const EdgeInsets.all(13),
-                        child: BcIcon(
-                          name: BcIconName.search,
-                          size: 18,
+            ],
+            trailing: IconButton(
+              onPressed: _openSearch,
+              tooltip: 'Chercher dans les messages',
+              icon: BcIcon(name: BcIconName.search, size: 19, color: Bc.white),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+            child: TextField(
+              controller: _search,
+              onTap: () => setState(() => _searching = true),
+              onChanged: (_) => setState(() {}),
+              style: const TextStyle(fontSize: 13),
+              decoration: InputDecoration(
+                hintText: 'Rechercher une discussion',
+                prefixIcon: Padding(
+                  padding: const EdgeInsets.all(13),
+                  child: BcIcon(
+                    name: BcIconName.search,
+                    size: 17,
+                    color: Bc.muted,
+                  ),
+                ),
+                suffixIcon: _search.text.isEmpty
+                    ? null
+                    : IconButton(
+                        onPressed: () => setState(_search.clear),
+                        icon: BcIcon(
+                          name: BcIconName.close,
+                          size: 16,
                           color: Bc.muted,
                         ),
                       ),
-                      suffixIcon: _search.text.isEmpty
-                          ? null
-                          : IconButton(
-                              onPressed: () => setState(_search.clear),
-                              icon: BcIcon(
-                                name: BcIconName.close,
-                                size: 16,
-                                color: Bc.muted,
-                              ),
-                            ),
-                    ),
-                    style: const TextStyle(fontSize: 14),
-                  ),
-                ),
-              if (_state.notifications && inbox > 0)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Bc.blue.withValues(alpha: 0.06),
-                      border: Border(
-                        left: BorderSide(color: Bc.blue, width: 2),
-                      ),
-                    ),
-                    child: Row(
+              ),
+            ),
+          ),
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: _refreshNearby,
+              color: Bc.blue,
+              backgroundColor: Bc.surface,
+              child: items.isEmpty
+                  ? ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.only(top: 40),
                       children: <Widget>[
-                        BcIcon(
-                          name: BcIconName.bell,
-                          size: 16,
-                          color: Bc.blueSoft,
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            '$inbox nouveau${inbox > 1 ? 'x' : ''} message${inbox > 1 ? 's' : ''}',
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              color: Bc.blueSoft,
-                            ),
-                          ),
+                        _Empty(
+                          searching: searching,
+                          onContacts: _openContacts,
+                          onRooms: _openRooms,
                         ),
                       ],
-                    ),
-                  ),
-                ),
-              Expanded(
-                child: RefreshIndicator(
-                  onRefresh: _refreshNearby,
-                  color: Bc.blue,
-                  backgroundColor: Bc.surface,
-                  child: items.isEmpty
-                      ? ListView(
-                          physics: const AlwaysScrollableScrollPhysics(),
-                          padding: const EdgeInsets.only(top: 40),
-                          children: <Widget>[
-                            _Empty(
-                              searching: searching,
-                              onContacts: _openContacts,
-                              onRooms: _openRooms,
+                    )
+                  : ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(14, 0, 14, 18),
+                      children: <Widget>[
+                        if (_state.notifications && inbox > 0) ...<Widget>[
+                          Container(
+                            margin: const EdgeInsets.only(bottom: 12),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
                             ),
-                          ],
-                        )
-                      : ListView.separated(
-                          physics: const AlwaysScrollableScrollPhysics(),
-                          padding: const EdgeInsets.only(bottom: 16),
-                          itemCount: items.length + 1,
-                          separatorBuilder: (BuildContext context, int index) =>
-                              const SizedBox.shrink(),
-                          itemBuilder: (BuildContext context, int index) {
-                            if (index == items.length) {
-                              final int archived = _state.conversations
-                                  .where(
-                                    (ConversationSummary item) => item.archived,
-                                  )
-                                  .length;
-                              if (archived == 0)
-                                return const SizedBox(height: 10);
-                              return Center(
-                                child: TextButton.icon(
-                                  onPressed: () => setState(
-                                    () => _showArchived = !_showArchived,
-                                  ),
-                                  icon: BcIcon(
-                                    name: BcIconName.archive,
-                                    size: 16,
-                                    color: Bc.muted,
-                                  ),
-                                  label: Text(
-                                    _showArchived
-                                        ? 'Masquer les archives'
-                                        : 'Archivées ($archived)',
+                            decoration: BoxDecoration(
+                              color: Bc.blueWash,
+                              borderRadius: BorderRadius.circular(
+                                Bc.radiusField,
+                              ),
+                              border: Border.all(color: Bc.blueTint),
+                            ),
+                            child: Row(
+                              children: <Widget>[
+                                BcIcon(
+                                  name: BcIconName.bell,
+                                  size: 16,
+                                  color: Bc.blueSoft,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    '$inbox nouveau${inbox > 1 ? 'x' : ''} message${inbox > 1 ? 's' : ''}',
                                     style: TextStyle(
-                                      fontSize: 12.5,
-                                      color: Bc.muted,
+                                      fontSize: 12,
+                                      color: Bc.blueSoft,
+                                      fontWeight: FontWeight.w500,
                                     ),
                                   ),
                                 ),
-                              );
-                            }
-                            return _Row(
-                              item: items[index],
-                              photoPath: _state.contactPhotoFor(items[index].id),
-                              onTap: () => _open(items[index]),
-                              onLongPress: () => _actions(items[index]),
-                            );
-                          },
+                              ],
+                            ),
+                          ),
+                        ],
+                        BcSectionTitle(
+                          items.any((ConversationSummary e) => e.pinned)
+                              ? 'Épinglées'
+                              : 'Récentes',
+                          icon: items.any((ConversationSummary e) => e.pinned)
+                              ? BcIconName.pin
+                              : null,
                         ),
-                ),
-              ),
-            ],
+                        const SizedBox(height: 8),
+                        BcListBlock(
+                          children: <Widget>[
+                            for (final ConversationSummary item in items)
+                              _Row(
+                                item: item,
+                                photoPath: _state.contactPhotoFor(item.id),
+                                onTap: () => _open(item),
+                                onLongPress: () => _actions(item),
+                              ),
+                          ],
+                        ),
+                        if (archived > 0) ...<Widget>[
+                          const SizedBox(height: 12),
+                          BcCard(
+                            padding: EdgeInsets.zero,
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(
+                                Bc.radiusCard,
+                              ),
+                              onTap: () => setState(
+                                () => _showArchived = !_showArchived,
+                              ),
+                              child: SizedBox(
+                                height: 56,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                  ),
+                                  child: Row(
+                                    children: <Widget>[
+                                      BcIcon(
+                                        name: BcIconName.archive,
+                                        size: 18,
+                                        color: Bc.white,
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Text(
+                                          _showArchived
+                                              ? 'Masquer les archives'
+                                              : 'Archivés',
+                                          style: const TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                        ),
+                                      ),
+                                      Text(
+                                        '$archived',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: Bc.muted,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      BcIcon(
+                                        name: BcIconName.back,
+                                        size: 15,
+                                        color: Bc.muted,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+            ),
           ),
+        ],
+      ),
     );
   }
 }
@@ -479,153 +530,150 @@ class _Row extends StatelessWidget {
     final String preview = item.draft.isNotEmpty && item.unread == 0
         ? 'Brouillon : ${item.draft}'
         : item.subtitle;
-    return Material(
-      color: Bc.surface,
-      child: InkWell(
-        onTap: onTap,
-        onLongPress: onLongPress,
-        child: Column(
-          children: <Widget>[
-            SizedBox(
-              height: 72,
-              child: Padding(
-                padding: const EdgeInsets.only(left: 16, right: 16),
-                child: Row(
-                  children: <Widget>[
-                    Stack(
-                      children: <Widget>[
-                        item.isRoom
-                            ? Container(
-                                width: 48,
-                                height: 48,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: Bc.surface,
-                                  border: Border.all(color: Bc.line),
-                                ),
-                                alignment: Alignment.center,
-                                child: BcIcon(
-                                  name: BcIconName.room,
-                                  size: 20,
-                                  color: Bc.blueSoft,
-                                ),
-                              )
-                            : BcAvatar(
-                                pseudo: item.title,
-                                photoPath: photoPath,
-                                size: 48,
-                              ),
-                        if (item.online)
-                          Positioned(
-                            right: 1,
-                            bottom: 1,
-                            child: Container(
-                              width: 10,
-                              height: 10,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: Bc.blue,
-                                border: Border.all(
-                                  color: Bc.surface,
-                                  width: 1.6,
-                                ),
-                              ),
-                            ),
+    return InkWell(
+      onTap: onTap,
+      onLongPress: onLongPress,
+      child: SizedBox(
+        height: 72,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: Row(
+            children: <Widget>[
+              Stack(
+                children: <Widget>[
+                  item.isRoom
+                      ? Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Bc.avatarBg,
                           ),
-                      ],
+                          alignment: Alignment.center,
+                          child: BcIcon(
+                            name: BcIconName.room,
+                            size: 18,
+                            color: Bc.avatarInk,
+                          ),
+                        )
+                      : BcAvatar(
+                          pseudo: item.title,
+                          photoPath: photoPath,
+                          size: 40,
+                        ),
+                  if (item.online)
+                    Positioned(
+                      right: 0,
+                      bottom: 0,
+                      child: Container(
+                        width: 10,
+                        height: 10,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Bc.blue,
+                          border: Border.all(color: Bc.surface, width: 2),
+                        ),
+                      ),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Row(
-                            children: <Widget>[
-                              if (item.pinned) ...<Widget>[
-                                BcIcon(
-                                  name: BcIconName.pin,
-                                  size: 12,
-                                  color: Bc.muted,
-                                ),
-                                const SizedBox(width: 4),
-                              ],
-                              Flexible(
-                                child: Text(
-                                  item.title,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
-                                    color: Bc.white,
-                                  ),
-                                ),
-                              ),
-                              if (item.muted) ...<Widget>[
-                                const SizedBox(width: 4),
-                                BcIcon(
-                                  name: BcIconName.bellOff,
-                                  size: 13,
-                                  color: Bc.muted,
-                                ),
-                              ],
-                            ],
+                ],
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Row(
+                      children: <Widget>[
+                        if (item.pinned) ...<Widget>[
+                          BcIcon(
+                            name: BcIconName.pin,
+                            size: 12,
+                            color: Bc.muted,
                           ),
-                          const SizedBox(height: 3),
-                          Text(
-                            preview,
+                          const SizedBox(width: 4),
+                        ],
+                        Flexible(
+                          child: Text(
+                            item.title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 13,
-                              color: item.draft.isNotEmpty && item.unread == 0
-                                  ? Bc.blueSoft
-                                  : Bc.muted,
-                              fontStyle:
-                                  item.draft.isNotEmpty && item.unread == 0
-                                  ? FontStyle.italic
-                                  : FontStyle.normal,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: Bc.white,
                             ),
                           ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: <Widget>[
-                        if (item.lastAt != null)
-                          Text(
-                            BcFormat.relative(item.lastAt!),
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              color: item.unread > 0 ? Bc.blueSoft : Bc.muted,
-                            ),
-                          ),
-                        if (item.unread > 0) ...<Widget>[
-                          const SizedBox(height: 4),
-                          Text(
-                            item.unread > 99 ? '99+' : '${item.unread}',
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                              color: item.muted ? Bc.muted : Bc.blueSoft,
-                            ),
+                        ),
+                        if (item.muted) ...<Widget>[
+                          const SizedBox(width: 5),
+                          BcIcon(
+                            name: BcIconName.bellOff,
+                            size: 13,
+                            color: Bc.muted,
                           ),
                         ],
                       ],
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      preview,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: item.draft.isNotEmpty && item.unread == 0
+                            ? Bc.blueSoft
+                            : Bc.muted,
+                        fontStyle: item.draft.isNotEmpty && item.unread == 0
+                            ? FontStyle.italic
+                            : FontStyle.normal,
+                      ),
                     ),
                   ],
                 ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(left: 76),
-              child: Container(height: 1, color: Bc.line),
-            ),
-          ],
+              const SizedBox(width: 10),
+              Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: <Widget>[
+                  if (item.lastAt != null)
+                    Text(
+                      BcFormat.relative(item.lastAt!),
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: item.unread > 0
+                            ? FontWeight.w600
+                            : FontWeight.w400,
+                        color: item.unread > 0 ? Bc.blueSoft : Bc.muted,
+                      ),
+                    ),
+                  if (item.unread > 0) ...<Widget>[
+                    const SizedBox(height: 5),
+                    Container(
+                      constraints: const BoxConstraints(minWidth: 18),
+                      height: 18,
+                      padding: const EdgeInsets.symmetric(horizontal: 5),
+                      decoration: BoxDecoration(
+                        color: item.muted ? Bc.muted : Bc.blue,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        item.unread > 99 ? '99+' : '${item.unread}',
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

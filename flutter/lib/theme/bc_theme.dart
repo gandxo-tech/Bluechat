@@ -3,91 +3,123 @@ import 'package:flutter/services.dart';
 
 import '../data/models.dart';
 
-/// Palette de la maison : bleu et blanc seulement.
+/// Palette « Freebuff Design » validée par le propriétaire.
 ///
 /// Les couleurs sont des champs statiques : [apply] est appelé au démarrage et
 /// à chaque changement d'apparence. L'arbre est reconstruit avec une clé de
 /// mode, donc tous les widgets relisent la palette.
 class Bc {
-  /// Aucun arrondi : les blocs sont plats.
-  static const double radius = 2;
+  /// Coins de la maison.
+  static const double radiusCard = 12;
+  static const double radiusField = 10;
+  static const double radiusBubble = 18;
+  static const double radiusTail = 4;
+  static const double radiusPill = 999;
+
+  /// Gardé pour les anciens appels : rayon des champs et des boutons.
+  static const double radius = radiusField;
 
   /// Bleu d'action, unique dans toute l'app.
   static const Color accent = Color(0xFF1B4DE4);
+  static const Color accentDark = Color(0xFF3B6BFF);
 
   static bool isDark = false;
 
+  /// Fond des écrans.
   static Color bg = const Color(0xFFF7F9FC);
+
+  /// Fond de page derrière les écrans.
+  static Color page = const Color(0xFFEEF2F8);
+
   static Color surface = const Color(0xFFFFFFFF);
   static Color surfaceSoft = const Color(0xFFFFFFFF);
-  static Color line = const Color(0xFFE5EAF2);
-  static Color white = const Color(0xFF0B1B33);
-  static Color muted = const Color(0xFF7A8699);
-  static Color red = accent;
+  static Color field = const Color(0xFFFFFFFF);
+  static Color line = const Color(0xFFE2E8F0);
+  static Color white = const Color(0xFF0F172A);
+  static Color muted = const Color(0xFF64748B);
+  static Color red = const Color(0xFF64748B);
   static Color blue = accent;
   static Color blueSoft = const Color(0xFF1B4DE4);
+  static Color blueTint = const Color(0xFFDDE1FF);
+  static Color blueWash = const Color(0xFFEEF2FF);
+  static Color avatarBg = const Color(0xFFDDE1FF);
+  static Color avatarInk = const Color(0xFF1B4DE4);
 
   /// Ancienne grille : désactivée, gardée pour compatibilité.
-  static Color grid = const Color(0xFF7C9CC8);
+  static Color grid = const Color(0x00000000);
   static double gridOpacity = 0;
 
   static Color outgoing = accent;
   static Color outgoingText = const Color(0xFFFFFFFF);
   static Color incoming = const Color(0xFFFFFFFF);
-  static Color incomingText = const Color(0xFF0B1B33);
+  static Color incomingText = const Color(0xFF0F172A);
 
   static TextStyle get base => TextStyle(
         color: white,
-        fontFamily: 'Roboto',
+        fontFamily: 'Inter',
         height: 1.35,
-        letterSpacing: 0.1,
+        letterSpacing: 0,
       );
 
   static void apply(Brightness brightness) {
     isDark = brightness == Brightness.dark;
+    red = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
     if (isDark) {
-      // Nuit bleue, presque noire. Même bleu d'action, texte blanc.
-      bg = const Color(0xFF0A1020);
-      surface = const Color(0xFF0F1728);
-      surfaceSoft = const Color(0xFF0F1728);
-      line = const Color(0xFF1E2940);
+      bg = const Color(0xFF0B1020);
+      page = const Color(0xFF080C18);
+      surface = const Color(0xFF121829);
+      surfaceSoft = const Color(0xFF121829);
+      field = const Color(0xFF1A2338);
+      line = const Color(0xFF1E293B);
       white = const Color(0xFFFFFFFF);
-      muted = const Color(0xFF7A8699);
-      red = accent;
-      blue = accent;
-      blueSoft = const Color(0xFF7FA0FF);
-      gridOpacity = 0;
+      muted = const Color(0xFF94A3B8);
+      blue = accentDark;
+      blueSoft = const Color(0xFF93B0FF);
+      blueTint = const Color(0xFF1B2A4A);
+      blueWash = const Color(0xFF16203A);
+      avatarBg = const Color(0xFF16213C);
+      avatarInk = const Color(0xFF93B0FF);
       outgoing = accent;
       outgoingText = const Color(0xFFFFFFFF);
-      incoming = const Color(0xFF141D31);
+      incoming = const Color(0xFF121829);
       incomingText = const Color(0xFFFFFFFF);
     } else {
       bg = const Color(0xFFF7F9FC);
+      page = const Color(0xFFEEF2F8);
       surface = const Color(0xFFFFFFFF);
       surfaceSoft = const Color(0xFFFFFFFF);
-      line = const Color(0xFFE5EAF2);
-      white = const Color(0xFF0B1B33);
-      muted = const Color(0xFF7A8699);
-      red = accent;
+      field = const Color(0xFFFFFFFF);
+      line = const Color(0xFFE2E8F0);
+      white = const Color(0xFF0F172A);
+      muted = const Color(0xFF64748B);
       blue = accent;
-      blueSoft = accent;
-      gridOpacity = 0;
+      blueSoft = const Color(0xFF1B4DE4);
+      blueTint = const Color(0xFFDDE1FF);
+      blueWash = const Color(0xFFEEF2FF);
+      avatarBg = const Color(0xFFDDE1FF);
+      avatarInk = const Color(0xFF1B4DE4);
       outgoing = accent;
       outgoingText = const Color(0xFFFFFFFF);
       incoming = const Color(0xFFFFFFFF);
-      incomingText = const Color(0xFF0B1B33);
+      incomingText = const Color(0xFF0F172A);
     }
   }
 
   static ThemeData theme(Brightness brightness) {
     final bool dark = brightness == Brightness.dark;
-    final Color background = dark ? const Color(0xFF0A1020) : const Color(0xFFF7F9FC);
-    final Color card = dark ? const Color(0xFF0F1728) : const Color(0xFFFFFFFF);
-    final Color soft = dark ? const Color(0xFF0F1728) : const Color(0xFFFFFFFF);
-    final Color border = dark ? const Color(0xFF1E2940) : const Color(0xFFE5EAF2);
-    final Color ink = dark ? const Color(0xFFFFFFFF) : const Color(0xFF0B1B33);
-    const Color quiet = Color(0xFF7A8699);
-    const Color accentColor = accent;
+    final Color background = dark
+        ? const Color(0xFF0B1020)
+        : const Color(0xFFF7F9FC);
+    final Color card = dark ? const Color(0xFF121829) : const Color(0xFFFFFFFF);
+    final Color input = dark ? const Color(0xFF1A2338) : const Color(0xFFFFFFFF);
+    final Color border = dark
+        ? const Color(0xFF1E293B)
+        : const Color(0xFFE2E8F0);
+    final Color ink = dark ? const Color(0xFFFFFFFF) : const Color(0xFF0F172A);
+    final Color quiet = dark
+        ? const Color(0xFF94A3B8)
+        : const Color(0xFF64748B);
+    final Color accentColor = dark ? accentDark : accent;
 
     final ColorScheme scheme = ColorScheme(
       brightness: brightness,
@@ -95,11 +127,11 @@ class Bc {
       onPrimary: Colors.white,
       secondary: accentColor,
       onSecondary: Colors.white,
-      error: accentColor,
+      error: dark ? const Color(0xFFFF8F80) : const Color(0xFFB42318),
       onError: Colors.white,
       surface: card,
       onSurface: ink,
-      surfaceContainerHighest: soft,
+      surfaceContainerHighest: input,
       onSurfaceVariant: quiet,
       outline: border,
       outlineVariant: border,
@@ -112,14 +144,16 @@ class Bc {
       scaffoldBackgroundColor: background,
       canvasColor: background,
       splashFactory: InkRipple.splashFactory,
-      fontFamily: 'Roboto',
+      fontFamily: 'Inter',
       fontFamilyFallback: const <String>['sans-serif'],
     );
 
     return base.copyWith(
-      textTheme: base.textTheme.apply(bodyColor: ink, displayColor: ink),
+      textTheme: base.textTheme
+          .apply(bodyColor: ink, displayColor: ink)
+          .apply(fontFamily: 'Inter'),
       appBarTheme: AppBarTheme(
-        backgroundColor: card,
+        backgroundColor: background,
         surfaceTintColor: Colors.transparent,
         foregroundColor: ink,
         elevation: 0,
@@ -128,15 +162,18 @@ class Bc {
       dialogTheme: DialogThemeData(
         backgroundColor: card,
         surfaceTintColor: Colors.transparent,
-        shape: const RoundedRectangleBorder(),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(radiusCard),
+          side: BorderSide(color: border),
+        ),
         titleTextStyle: TextStyle(
-          fontFamily: 'Roboto',
+          fontFamily: 'Inter',
           fontSize: 17,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w600,
           color: ink,
         ),
         contentTextStyle: TextStyle(
-          fontFamily: 'Roboto',
+          fontFamily: 'Inter',
           fontSize: 13.5,
           height: 1.5,
           color: quiet,
@@ -145,40 +182,52 @@ class Bc {
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: card,
         surfaceTintColor: Colors.transparent,
-        modalBarrierColor: const Color(0x660B1B33),
-        shape: const RoundedRectangleBorder(),
+        modalBarrierColor: const Color(0x660B1020),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(radiusCard)),
+        ),
         elevation: 0,
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: soft,
-        hintStyle: const TextStyle(color: quiet, fontSize: 14),
-        labelStyle: const TextStyle(color: quiet, fontSize: 13),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+        fillColor: input,
+        hintStyle: TextStyle(color: quiet, fontSize: 13),
+        labelStyle: TextStyle(color: quiet, fontSize: 13),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         border: OutlineInputBorder(
-          borderRadius: const BorderRadius.all(Radius.circular(radius)),
+          borderRadius: const BorderRadius.all(Radius.circular(radiusField)),
           borderSide: BorderSide(color: border),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: const BorderRadius.all(Radius.circular(radius)),
+          borderRadius: const BorderRadius.all(Radius.circular(radiusField)),
           borderSide: BorderSide(color: border),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: const BorderRadius.all(Radius.circular(radius)),
-          borderSide: const BorderSide(color: accentColor),
+          borderRadius: const BorderRadius.all(Radius.circular(radiusField)),
+          borderSide: BorderSide(color: accentColor, width: 1.4),
         ),
       ),
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: dark ? const Color(0xFF141D31) : const Color(0xFF0B1B33),
-        contentTextStyle: const TextStyle(color: Colors.white, fontSize: 13),
+        backgroundColor: dark ? const Color(0xFF1A2338) : const Color(0xFF0F172A),
+        contentTextStyle: const TextStyle(
+          fontFamily: 'Inter',
+          color: Colors.white,
+          fontSize: 13,
+        ),
         behavior: SnackBarBehavior.floating,
-        shape: const RoundedRectangleBorder(),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(radiusField),
+        ),
       ),
       dividerTheme: DividerThemeData(color: border, thickness: 1, space: 1),
-      sliderTheme: base.sliderTheme.copyWith(activeTrackColor: accentColor, thumbColor: accentColor),
+      sliderTheme: base.sliderTheme.copyWith(
+        activeTrackColor: accentColor,
+        thumbColor: accentColor,
+      ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith(
-          (Set<WidgetState> states) => states.contains(WidgetState.selected) ? Colors.white : quiet,
+          (Set<WidgetState> states) =>
+              states.contains(WidgetState.selected) ? Colors.white : quiet,
         ),
         trackColor: WidgetStateProperty.resolveWith(
           (Set<WidgetState> states) =>
@@ -186,24 +235,29 @@ class Bc {
         ),
       ),
       iconTheme: IconThemeData(color: ink),
-      textSelectionTheme: TextSelectionThemeData(cursorColor: accentColor, selectionColor: accentColor.withValues(alpha: 0.24)),
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: accentColor,
+        selectionColor: accentColor.withValues(alpha: 0.24),
+      ),
     );
   }
 
   /// Barre système assortie au thème.
   static SystemUiOverlayStyle overlay(Brightness brightness) {
     final bool dark = brightness == Brightness.dark;
-    final Color bar = dark ? const Color(0xFF0A1020) : const Color(0xFFF7F9FC);
+    final Color bar = dark ? const Color(0xFF0B1020) : const Color(0xFFF7F9FC);
     return SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
       statusBarIconBrightness: dark ? Brightness.light : Brightness.dark,
       systemNavigationBarColor: bar,
-      systemNavigationBarIconBrightness: dark ? Brightness.light : Brightness.dark,
+      systemNavigationBarIconBrightness: dark
+          ? Brightness.light
+          : Brightness.dark,
     );
   }
 }
 
-/// Fond plat : plus de grille, plus de dégradé.
+/// Fond uni des écrans.
 class GridBackground extends StatelessWidget {
   const GridBackground({required this.child, super.key, this.opacity = 0});
 

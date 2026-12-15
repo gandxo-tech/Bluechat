@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:bluechat/data/app_info.dart';
 import 'package:bluechat/screens/chat_screen.dart';
 import 'package:bluechat/screens/conversations_screen.dart';
 import 'package:bluechat/data/avatar.dart';
@@ -407,12 +408,14 @@ Future<void> _capture(
   Widget home, {
   Future<void> Function(WidgetTester tester)? after,
   double pixelRatio = 1,
+  bool dark = false,
 }) async {
   tester.view.physicalSize = const Size(1080, 2100);
   tester.view.devicePixelRatio = pixelRatio;
   addTearDown(tester.view.reset);
 
-  final ThemeData theme = Bc.theme(Brightness.light);
+  Bc.apply(dark ? Brightness.dark : Brightness.light);
+  final ThemeData theme = Bc.theme(dark ? Brightness.dark : Brightness.light);
   await tester.pumpWidget(
     DefaultAssetBundle(
       bundle: _ProjectAssets(),
@@ -457,15 +460,20 @@ void main() {
           const MethodChannel('plugins.flutter.io/path_provider'),
           (MethodCall call) async => Directory.systemTemp.path,
         );
-    final FontLoader loader = FontLoader('Roboto');
-    loader.addFont(
-      Future<ByteData>.value(
-        ByteData.sublistView(
-          File('test/fonts/Roboto.ttf').readAsBytesSync(),
+    for (final MapEntry<String, String> font in <String, String>{
+      '400': 'assets/fonts/Inter-Regular.ttf',
+      '500': 'assets/fonts/Inter-Medium.ttf',
+      '600': 'assets/fonts/Inter-SemiBold.ttf',
+      '700': 'assets/fonts/Inter-Bold.ttf',
+    }.entries) {
+      final FontLoader loader = FontLoader('Inter');
+      loader.addFont(
+        Future<ByteData>.value(
+          ByteData.sublistView(File(font.value).readAsBytesSync()),
         ),
-      ),
-    );
-    await loader.load();
+      );
+      await loader.load();
+    }
   });
 
   testWidgets('01 discussions', (WidgetTester tester) async {
@@ -493,12 +501,9 @@ void main() {
       '03-salons',
       ConversationsScreen(state: await _state()),
       after: (WidgetTester tester) async {
-        await tester.tap(
-          find.descendant(
-            of: find.byType(BcNavBar),
-            matching: find.text('Salons'),
-          ),
-        );
+        // Les salons s'ouvrent par la pastille de l'en-tête.
+        await tester.tap(find.text('Salons').first);
+        await tester.pumpAndSettle();
       },
     );
   });
@@ -714,7 +719,7 @@ void main() {
       SettingsScreen(state: await _state()),
       after: (WidgetTester tester) async {
         await tester.scrollUntilVisible(
-          find.text('Bluechat 1.17.2 (19)'),
+          find.text(appVersionLine),
           500,
           scrollable: find.byType(Scrollable).first,
         );
@@ -860,6 +865,56 @@ void main() {
         }
       },
       pixelRatio: 3,
+    );
+  });
+
+  testWidgets('26 discussions design', (WidgetTester tester) async {
+    Bc.apply(Brightness.light);
+    await _capture(
+      tester,
+      '26-design-discussions',
+      ConversationsScreen(state: await _state()),
+      pixelRatio: 3,
+    );
+  });
+
+  testWidgets('27 conversation design', (WidgetTester tester) async {
+    Bc.apply(Brightness.light);
+    await _capture(
+      tester,
+      '27-design-conversation',
+      ChatScreen(state: await _state(), contactId: 'contact-1'),
+      pixelRatio: 3,
+    );
+  });
+
+  testWidgets('28 reglages sombre design', (WidgetTester tester) async {
+    Bc.apply(Brightness.dark);
+    await _capture(
+      tester,
+      '28-design-reglages-sombre',
+      SettingsScreen(state: await _state()),
+      pixelRatio: 3,
+      dark: true,
+    );
+  });
+
+  testWidgets('29 entree design', (WidgetTester tester) async {
+    Bc.apply(Brightness.light);
+    await _capture(
+      tester,
+      '29-design-entree',
+      OnboardingScreen(state: await _state(), onFinish: () {}),
+      pixelRatio: 3,
+      after: (WidgetTester tester) async {
+        await tester.runAsync(
+          () => precacheImage(
+            const AssetImage('assets/entree/message-qui-voyage.png'),
+            tester.element(find.byType(PageView)),
+          ),
+        );
+        await tester.pumpAndSettle();
+      },
     );
   });
 

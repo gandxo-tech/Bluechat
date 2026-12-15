@@ -193,11 +193,14 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
             children: <Widget>[
               BcHeader(
                 title: 'Diagnostic',
+                subtitle: facts.allGood
+                    ? 'Tout est prêt'
+                    : 'Quelque chose bloque',
                 onBack: () => Navigator.of(context).pop(),
               ),
               Expanded(
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(18, 6, 18, 28),
+                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 28),
                   children: <Widget>[
                     Text(
                       facts.status,

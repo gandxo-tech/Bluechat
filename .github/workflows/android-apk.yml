@@ -121,10 +121,10 @@ jobs:
           body: |
             Version ${{ env.VERSION }}.
 
-            Paquet d'autocollants « Renard Gandxo » : 7 images livrées avec
-            l'app, disponibles hors ligne dans le clavier d'autocollants.
-            L'écran Diagnostic reste là : état réel, journal, message de test
-            et rapport à copier.
+            Design « Freebuff Design » : police Inter, coins arrondis,
+            listes en blocs blancs, clair et sombre. Toutes les fonctions
+            restent là : paquet Renard Gandxo, Diagnostic, salons, sécurité,
+            autocollants et réglages.
 
             Installation : télécharge `bluechat-${{ env.VERSION }}.apk` et
             ouvre-le sur le téléphone. Si Android refuse la mise à jour,

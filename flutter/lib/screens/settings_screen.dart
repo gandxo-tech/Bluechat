@@ -1603,11 +1603,8 @@ class _VisibilityRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              BcIcon(
-                name: selected ? BcIconName.radioOn : BcIconName.radioOff,
-                size: 18,
-                color: selected ? Bc.blue : Bc.line,
-              ),
+              if (selected)
+                BcIcon(name: BcIconName.check, size: 18, color: Bc.blueSoft),
             ],
           ),
         ),

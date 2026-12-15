@@ -6,6 +6,7 @@ import '../data/models.dart';
 import '../state/app_state.dart';
 import '../theme/bc_theme.dart';
 import '../theme/bc_widgets.dart';
+import '../widgets/bc_avatar.dart';
 import '../widgets/message_bubble.dart';
 import '../widgets/reply_bar.dart';
 import '../widgets/pinned_sheet.dart';
@@ -482,85 +483,171 @@ class _RoomScreenState extends State<RoomScreen> {
                   ),
                 ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    BcPill(label: 'TOI · ${_state.selfMemberName}', active: true),
-                    for (final String id in room.members)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 6),
-                        child: Row(
-                          children: <Widget>[
-                            Flexible(
-                              child: BcPill(
-                                label: room.memberNames[id] ??
-                                    _state.contactName(id) ??
-                                    'Appareil',
-                                dot: _state.mesh.endpointForContact(id) != null,
-                              ),
-                            ),
-                            const Spacer(),
-                            if (room.isOwner)
-                              TextButton(
-                                onPressed: () => _confirmRemove(
-                                  room,
-                                  id,
-                                  room.memberNames[id] ??
-                                      _state.contactName(id) ??
-                                      'Appareil',
-                                ),
-                                child: Text(
-                                  'Retirer',
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    color: Bc.blueSoft,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    if (room.isOwner && room.requests.isNotEmpty) ...<Widget>[
-                      const SizedBox(height: 12),
-                      const BcSectionTitle('Demandes d\'entrée'),
-                      const SizedBox(height: 8),
-                      for (final RoomRequest request in room.requests)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: BcCard(
-                            padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+                    BcSectionTitle('Membres (${room.members.length + 1})'),
+                    const SizedBox(height: 8),
+                    BcListBlock(
+                      children: <Widget>[
+                        SizedBox(
+                          height: 52,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
                             child: Row(
                               children: <Widget>[
-                                const BcPastille(size: 6),
-                                const SizedBox(width: 8),
+                                BcAvatar(
+                                  pseudo: _state.selfMemberName,
+                                  photoPath: _state.profile?.photoPath,
+                                  size: 36,
+                                ),
+                                const SizedBox(width: 12),
                                 Expanded(
                                   child: Text(
-                                    request.name,
+                                    _state.selfMemberName,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(fontSize: 13.5),
+                                    style: const TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                    ),
                                   ),
                                 ),
-                                TextButton(
-                                  onPressed: () =>
-                                      _state.acceptJoin(room.id, request.contactId),
-                                  child: const Text('Accepter', style: TextStyle(fontSize: 12.5)),
-                                ),
-                                TextButton(
-                                  onPressed: () =>
-                                      _state.refuseJoin(room.id, request.contactId),
-                                  child: Text(
-                                    'Refuser',
-                                    style: TextStyle(fontSize: 12.5, color: Bc.red),
-                                  ),
-                                ),
+                                BcPill(label: 'TOI'),
                               ],
                             ),
                           ),
                         ),
+                        for (final String id in room.members)
+                          SizedBox(
+                            height: 52,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                              ),
+                              child: Row(
+                                children: <Widget>[
+                                  Stack(
+                                    children: <Widget>[
+                                      BcAvatar(
+                                        pseudo:
+                                            room.memberNames[id] ??
+                                            _state.contactName(id) ??
+                                            'Appareil',
+                                        photoPath: _state.contactPhotoFor(id),
+                                        size: 36,
+                                      ),
+                                      if (_state.mesh.endpointForContact(id) !=
+                                          null)
+                                        Positioned(
+                                          right: 0,
+                                          bottom: 0,
+                                          child: Container(
+                                            width: 9,
+                                            height: 9,
+                                            decoration: BoxDecoration(
+                                              shape: BoxShape.circle,
+                                              color: Bc.blue,
+                                              border: Border.all(
+                                                color: Bc.surface,
+                                                width: 2,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(
+                                      room.memberNames[id] ??
+                                          _state.contactName(id) ??
+                                          'Appareil',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                  if (room.isOwner)
+                                    TextButton(
+                                      onPressed: () => _confirmRemove(
+                                        room,
+                                        id,
+                                        room.memberNames[id] ??
+                                            _state.contactName(id) ??
+                                            'Appareil',
+                                      ),
+                                      child: Text(
+                                        'Retirer',
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          color: Bc.muted,
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    if (room.isOwner && room.requests.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: 12),
+                      const BcSectionTitle('Demandes d\'entrée'),
+                      const SizedBox(height: 8),
+                      BcListBlock(
+                        children: <Widget>[
+                          for (final RoomRequest request in room.requests)
+                            SizedBox(
+                              height: 52,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                ),
+                                child: Row(
+                                  children: <Widget>[
+                                    Expanded(
+                                      child: Text(
+                                        request.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(fontSize: 14),
+                                      ),
+                                    ),
+                                    TextButton(
+                                      onPressed: () => _state.acceptJoin(
+                                        room.id,
+                                        request.contactId,
+                                      ),
+                                      child: const Text(
+                                        'Accepter',
+                                        style: TextStyle(fontSize: 12.5),
+                                      ),
+                                    ),
+                                    TextButton(
+                                      onPressed: () => _state.refuseJoin(
+                                        room.id,
+                                        request.contactId,
+                                      ),
+                                      child: Text(
+                                        'Refuser',
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          color: Bc.red,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
                     ],
-                    const SizedBox(height: 6),
                   ],
                 ),
               ),

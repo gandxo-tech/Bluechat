@@ -175,10 +175,10 @@ class _StickersSettingsScreenState extends State<StickersSettingsScreen> {
                               child: Row(
                                 children: <Widget>[
                                   ClipRRect(
-                                    borderRadius: BorderRadius.circular(8),
+                                    borderRadius: BorderRadius.circular(10),
                                     child: SizedBox(
-                                      width: 46,
-                                      height: 46,
+                                      width: 44,
+                                      height: 44,
                                       child: pack.cover == null
                                           ? const SizedBox.shrink()
                                           : pack.cover!.asset
@@ -207,7 +207,7 @@ class _StickersSettingsScreenState extends State<StickersSettingsScreen> {
                                         Text(
                                           pack.name,
                                           style: const TextStyle(
-                                            fontSize: 13.5,
+                                            fontSize: 14,
                                             fontWeight: FontWeight.w600,
                                           ),
                                         ),
@@ -216,7 +216,7 @@ class _StickersSettingsScreenState extends State<StickersSettingsScreen> {
                                               ? '${pack.items.length} autocollants · livré avec l\'app'
                                               : '${pack.items.length} autocollants',
                                           style: TextStyle(
-                                            fontSize: 11,
+                                            fontSize: 12,
                                             color: Bc.muted,
                                           ),
                                         ),

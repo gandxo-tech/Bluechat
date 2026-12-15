@@ -97,7 +97,7 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
       ),
       child: Row(
         children: <Widget>[
-          BcIcon(name: BcIconName.shield, size: 18, color: Bc.red),
+          BcIcon(name: BcIconName.shield, size: 18, color: Bc.blueSoft),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -114,26 +114,20 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
 
   Widget _categoryCard(SafetyCategory category, SafetySettings settings) {
     final SafetyLevel current = settings.levelFor(category);
-    return Container(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
-      decoration: BoxDecoration(
-        color: Bc.surface,
-        border: Border.all(color: Bc.line),
-        borderRadius: BorderRadius.circular(12),
-      ),
+    return BcCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Text(
             category.label,
             style: const TextStyle(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w800,
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
             ),
           ),
           Text(
             _categoryHelp(category),
-            style: TextStyle(fontSize: 11, color: Bc.muted, height: 1.4),
+            style: TextStyle(fontSize: 12, color: Bc.muted, height: 1.45),
           ),
           const SizedBox(height: 4),
           for (final SafetyLevel level in SafetyLevel.values)
@@ -143,13 +137,12 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 child: Row(
                   children: <Widget>[
-                    BcIcon(
-                      name: level == current
-                          ? BcIconName.radioOn
-                          : BcIconName.radioOff,
-                      size: 16,
-                      color: level == current ? Bc.red : Bc.muted,
-                    ),
+                    if (level == current)
+                      BcIcon(
+                        name: BcIconName.check,
+                        size: 16,
+                        color: Bc.blueSoft,
+                      ),
                     const SizedBox(width: 8),
                     Text(
                       level.label,
@@ -177,19 +170,13 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
   }
 
   Widget _thresholdsCard(SafetySettings settings) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-      decoration: BoxDecoration(
-        color: Bc.surface,
-        border: Border.all(color: Bc.line),
-        borderRadius: BorderRadius.circular(12),
-      ),
+    return BcCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           const Text(
             'Blocage automatique',
-            style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800),
+            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 2),
           Text(
@@ -253,13 +240,7 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
 
   Widget _journalCard() {
     final List<SafetyLogEntry> entries = _state.safetyLog.take(20).toList();
-    return Container(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
-      decoration: BoxDecoration(
-        color: Bc.surface,
-        border: Border.all(color: Bc.line),
-        borderRadius: BorderRadius.circular(12),
-      ),
+    return BcCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -268,7 +249,7 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
               const Expanded(
                 child: Text(
                   'Journal local',
-                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800),
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
                 ),
               ),
               TextButton(

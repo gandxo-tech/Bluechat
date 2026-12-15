@@ -12,6 +12,8 @@ import 'package:bluechat/screens/diagnostics_screen.dart';
 import 'package:bluechat/screens/onboarding_screen.dart';
 import 'package:bluechat/screens/room_screen.dart';
 import 'package:bluechat/screens/search_screen.dart';
+import 'package:bluechat/screens/security_settings_screen.dart';
+import 'package:bluechat/screens/stickers_settings_screen.dart';
 import 'package:bluechat/screens/settings_screen.dart';
 import 'package:bluechat/nearby/mesh.dart';
 import 'package:bluechat/nearby/nearby_transport.dart';
@@ -514,6 +516,7 @@ void main() {
       tester,
       '04-salon',
       RoomScreen(state: await _state(), roomId: 'room-1'),
+      pixelRatio: 3,
     );
   });
 
@@ -531,6 +534,7 @@ void main() {
           ),
         );
       },
+      pixelRatio: 3,
     );
   });
 
@@ -540,6 +544,7 @@ void main() {
       tester,
       '06-reglages',
       SettingsScreen(state: await _state()),
+      pixelRatio: 3,
     );
   });
 
@@ -771,6 +776,7 @@ void main() {
       tester,
       '22-diagnostic',
       DiagnosticsScreen(state: await diagnosticState()),
+      pixelRatio: 3,
     );
   });
 
@@ -784,6 +790,7 @@ void main() {
         await tester.tap(find.text('Awa').first);
         await tester.pumpAndSettle();
       },
+      pixelRatio: 3,
     );
   });
 
@@ -913,6 +920,42 @@ void main() {
             tester.element(find.byType(PageView)),
           ),
         );
+        await tester.pumpAndSettle();
+      },
+    );
+  });
+
+  testWidgets('30 securite design', (WidgetTester tester) async {
+    Bc.apply(Brightness.light);
+    await _capture(
+      tester,
+      '30-design-securite',
+      SecuritySettingsScreen(state: await _state()),
+      pixelRatio: 3,
+    );
+  });
+
+  testWidgets('31 paquets design', (WidgetTester tester) async {
+    Bc.apply(Brightness.light);
+    final AppState state = await _state();
+    await state.stickers.load();
+    await _capture(
+      tester,
+      '31-design-paquets',
+      StickersSettingsScreen(state: state),
+      pixelRatio: 3,
+      after: (WidgetTester tester) async {
+        await tester.runAsync(() async {
+          for (final String path in <String>[
+            'assets/stickers/renard/renard-ok.webp',
+            'assets/stickers/bonjour.webp',
+          ]) {
+            await precacheImage(
+              AssetImage(path),
+              tester.element(find.byType(MaterialApp)),
+            );
+          }
+        });
         await tester.pumpAndSettle();
       },
     );

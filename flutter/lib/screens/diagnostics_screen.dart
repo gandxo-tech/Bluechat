@@ -202,87 +202,105 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(14, 14, 14, 28),
                   children: <Widget>[
-                    Text(
-                      facts.status,
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700,
-                        color: facts.allGood ? Bc.blueSoft : Bc.red,
-                      ),
-                    ),
-                    const SizedBox(height: 18),
                     const BcSectionTitle('Cet appareil'),
                     const SizedBox(height: 4),
-                    _Row(label: 'Version', value: facts.version),
-                    _Row(label: 'Nom affiché', value: facts.name),
-                    _Row(label: 'Code du téléphone', value: facts.code),
-                    _Row(
-                      label: 'Bluetooth',
-                      value: facts.bluetooth ? 'Allumé' : 'Éteint',
-                      ok: facts.bluetooth,
-                    ),
-                    _Row(
-                      label: 'Autorisation de proximité',
-                      value: facts.nearbyAllowed ? 'Accordée' : 'Manquante',
-                      ok: facts.nearbyAllowed,
-                    ),
-                    _Row(
-                      label: 'Recevoir app fermée',
-                      value: facts.receiving ? 'Actif' : 'Arrêté',
-                      ok: facts.receiving,
-                    ),
-                    _Row(label: 'Appareils à portée', value: '${facts.atRange}'),
-                    _Row(label: 'Messages en attente', value: '${facts.pending}'),
-                    _Row(label: 'Contacts connus', value: '${facts.contacts}'),
-                    _Row(
-                      label: 'Relais',
-                      value: facts.relay,
-                      ok: _state.relayActive,
+                    BcListBlock(
+                      children: <Widget>[
+                        _Row(label: 'Version', value: facts.version),
+                        _Row(label: 'Nom affiché', value: facts.name),
+                        _Row(label: 'Code du téléphone', value: facts.code),
+                        _Row(
+                          label: 'Bluetooth',
+                          value: facts.bluetooth ? 'Allumé' : 'Éteint',
+                          ok: facts.bluetooth,
+                        ),
+                        _Row(
+                          label: 'Autorisation de proximité',
+                          value: facts.nearbyAllowed ? 'Accordée' : 'Manquante',
+                          ok: facts.nearbyAllowed,
+                        ),
+                        _Row(
+                          label: 'Recevoir app fermée',
+                          value: facts.receiving ? 'Actif' : 'Arrêté',
+                          ok: facts.receiving,
+                        ),
+                        _Row(
+                          label: 'Appareils à portée',
+                          value: '${facts.atRange}',
+                        ),
+                        _Row(
+                          label: 'Messages en attente',
+                          value: '${facts.pending}',
+                        ),
+                        _Row(
+                          label: 'Contacts connus',
+                          value: '${facts.contacts}',
+                        ),
+                        _Row(
+                          label: 'Relais',
+                          value: facts.relay,
+                          ok: _state.relayActive,
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 20),
                     const BcSectionTitle('Appareils à portée'),
                     const SizedBox(height: 4),
-                    if (devices.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 10),
-                        child: Text(
-                          'Aucun appareil pour l\'instant.',
-                          style: TextStyle(fontSize: 12.5, color: Bc.muted),
-                        ),
-                      )
-                    else
-                      for (final MeshEndpoint endpoint in devices)
-                        _DeviceRow(
-                          endpoint: endpoint,
-                          code: _state.shortCodeFor(endpoint.contactId) ?? 'inconnu',
-                          onTap: () => _openDevice(endpoint),
-                        ),
+                    BcListBlock(
+                      children: <Widget>[
+                        if (devices.isEmpty)
+                          Padding(
+                            padding: const EdgeInsets.all(14),
+                            child: Text(
+                              'Aucun appareil pour l\'instant.',
+                              style: TextStyle(fontSize: 12, color: Bc.muted),
+                            ),
+                          )
+                        else
+                          for (final MeshEndpoint endpoint in devices)
+                            _DeviceRow(
+                              endpoint: endpoint,
+                              code:
+                                  _state.shortCodeFor(endpoint.contactId) ??
+                                  'inconnu',
+                              onTap: () => _openDevice(endpoint),
+                            ),
+                      ],
+                    ),
                     const SizedBox(height: 20),
                     const BcSectionTitle('Journal'),
                     const SizedBox(height: 4),
-                    if (_mesh.events.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 10),
-                        child: Text(
-                          'Rien pour l\'instant.',
-                          style: TextStyle(fontSize: 12.5, color: Bc.muted),
-                        ),
-                      )
-                    else
-                      for (final String line in _mesh.events.take(30))
-                        Padding(
-                          padding: const EdgeInsets.only(top: 6),
-                          child: Text(
-                            line,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: Bc.muted,
-                              height: 1.4,
-                            ),
-                          ),
-                        ),
+                    BcCard(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          if (_mesh.events.isEmpty)
+                            Text(
+                              'Rien pour l\'instant.',
+                              style: TextStyle(fontSize: 12, color: Bc.muted),
+                            )
+                          else
+                            for (final String line in _mesh.events.take(30))
+                              Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 4),
+                                child: Text(
+                                  line,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: Bc.muted,
+                                    height: 1.4,
+                                  ),
+                                ),
+                              ),
+                        ],
+                      ),
+                    ),
                     const SizedBox(height: 20),
                     Row(
                       children: <Widget>[
@@ -331,11 +349,8 @@ class _Row extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: Bc.line)),
-      ),
-      padding: const EdgeInsets.symmetric(vertical: 11),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
       child: Row(
         children: <Widget>[
           Expanded(
@@ -351,7 +366,7 @@ class _Row extends StatelessWidget {
               height: 7,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: ok! ? Bc.blue : Bc.red,
+                color: ok! ? Bc.blue : Bc.muted,
               ),
             ),
             const SizedBox(width: 8),
@@ -384,11 +399,8 @@ class _DeviceRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      child: Container(
-        decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: Bc.line)),
-        ),
-        padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         child: Row(
           children: <Widget>[
             Expanded(

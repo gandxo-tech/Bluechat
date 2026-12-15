@@ -203,7 +203,7 @@ void main() {
 
     await tester.longPress(find.text('Le plan du salon').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Répondre'));
+    await tester.tap(find.byTooltip('Répondre'));
     await tester.pumpAndSettle();
 
     expect(find.byType(BcReplyBar), findsOneWidget);
@@ -215,6 +215,6 @@ void main() {
     await tester.tap(find.byTooltip('Annuler la réponse'));
     await tester.pumpAndSettle();
     expect(find.byType(BcReplyBar), findsNothing);
-    expect(find.text('Écris un message'), findsOneWidget);
+    expect(find.text('Message'), findsOneWidget);
   });
 }

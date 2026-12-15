@@ -115,81 +115,92 @@ class MessageBubble extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (onReply != null)
-                  _Action(
-                    icon: BcIconName.back,
-                    label: 'Répondre',
-                    onTap: () {
-                      Navigator.of(sheet).pop();
-                      onReply!();
-                    },
+                SizedBox(
+                  height: 62,
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: Row(
+                      children: <Widget>[
+                        if (onReply != null)
+                          _Quick(
+                            icon: BcIconName.back,
+                            label: 'Répondre',
+                            onTap: () {
+                              Navigator.of(sheet).pop();
+                              onReply!();
+                            },
+                          ),
+                        if (onPin != null)
+                          _Quick(
+                            icon: BcIconName.pin,
+                            label: message.pinned
+                                ? 'Désépingler'
+                                : 'Épingler dans la conversation',
+                            onTap: () {
+                              Navigator.of(sheet).pop();
+                              onPin!();
+                            },
+                          ),
+                        if (message.editable && onEdit != null)
+                          _Quick(
+                            icon: BcIconName.edit,
+                            label: 'Modifier',
+                            onTap: () {
+                              Navigator.of(sheet).pop();
+                              onEdit!();
+                            },
+                          ),
+                        if (onForward != null)
+                          _Quick(
+                            icon: BcIconName.send,
+                            label: 'Transférer',
+                            onTap: () {
+                              Navigator.of(sheet).pop();
+                              onForward!();
+                            },
+                          ),
+                        if (onSelect != null &&
+                            (onReply != null || onCopy != null))
+                          _Quick(
+                            icon: BcIconName.check,
+                            label: 'Sélectionner',
+                            onTap: () {
+                              Navigator.of(sheet).pop();
+                              onSelect!();
+                            },
+                          ),
+                        if (hasText && onCopy != null)
+                          _Quick(
+                            icon: BcIconName.copy,
+                            label: 'Copier le texte',
+                            onTap: () {
+                              Navigator.of(sheet).pop();
+                              onCopy!();
+                            },
+                          ),
+                        if (onDeleteForAll != null && out)
+                          _Quick(
+                            icon: BcIconName.trash,
+                            label: 'Effacer pour tout le monde',
+                            onTap: () {
+                              Navigator.of(sheet).pop();
+                              onDeleteForAll!();
+                            },
+                          ),
+                        if (onDelete != null)
+                          _Quick(
+                            icon: BcIconName.trash,
+                            label: 'Supprimer pour moi',
+                            onTap: () {
+                              Navigator.of(sheet).pop();
+                              onDelete!();
+                            },
+                          ),
+                      ],
+                    ),
                   ),
-                if (onPin != null)
-                  _Action(
-                    icon: BcIconName.pin,
-                    label: message.pinned
-                        ? 'Désépingler'
-                        : 'Épingler dans la conversation',
-                    onTap: () {
-                      Navigator.of(sheet).pop();
-                      onPin!();
-                    },
-                  ),
-                if (message.editable && onEdit != null)
-                  _Action(
-                    icon: BcIconName.edit,
-                    label: 'Modifier',
-                    onTap: () {
-                      Navigator.of(sheet).pop();
-                      onEdit!();
-                    },
-                  ),
-                if (onForward != null)
-                  _Action(
-                    icon: BcIconName.send,
-                    label: 'Transférer',
-                    onTap: () {
-                      Navigator.of(sheet).pop();
-                      onForward!();
-                    },
-                  ),
-                if (onSelect != null && (onReply != null || onCopy != null))
-                  _Action(
-                    icon: BcIconName.check,
-                    label: 'Sélectionner',
-                    onTap: () {
-                      Navigator.of(sheet).pop();
-                      onSelect!();
-                    },
-                  ),
-                if (hasText && onCopy != null)
-                  _Action(
-                    icon: BcIconName.copy,
-                    label: 'Copier le texte',
-                    onTap: () {
-                      Navigator.of(sheet).pop();
-                      onCopy!();
-                    },
-                  ),
-                if (onDeleteForAll != null && out)
-                  _Action(
-                    icon: BcIconName.trash,
-                    label: 'Effacer pour tout le monde',
-                    danger: true,
-                    onTap: () {
-                      Navigator.of(sheet).pop();
-                      onDeleteForAll!();
-                    },
-                  ),
-                if (onDelete != null)
-                  _Action(
-                    icon: BcIconName.trash,
-                    label: 'Supprimer pour moi',
-                    onTap: () {
-                      Navigator.of(sheet).pop();
-                      onDelete!();
-                    },
-                  ),
+                ),
               ],
             ),
           ),
@@ -412,9 +423,9 @@ class MessageBubble extends StatelessWidget {
     final Widget bubbleWidget = AnimatedContainer(
           duration: const Duration(milliseconds: 160),
           margin: EdgeInsets.only(bottom: grouped ? 3 : 8),
-          padding: const EdgeInsets.fromLTRB(12, 9, 12, 7),
+          padding: const EdgeInsets.fromLTRB(10, 7, 10, 6),
           constraints: BoxConstraints(
-            maxWidth: MediaQuery.of(context).size.width * 0.8,
+            maxWidth: MediaQuery.of(context).size.width * 0.78,
           ),
           decoration: BoxDecoration(
             color: bubble,
@@ -567,10 +578,13 @@ class MessageBubble extends StatelessWidget {
     );
   }
 
-    Widget gesture() => GestureDetector(
-      onTap: selectionMode ? onTap : onTap,
-      onLongPress: onLongPress ?? () => _menu(context),
-      child: bubbleWidget,
+    Widget gesture() => SwipeToReply(
+      onReply: onReply,
+      child: GestureDetector(
+        onTap: selectionMode ? onTap : onTap,
+        onLongPress: onLongPress ?? () => _menu(context),
+        child: bubbleWidget,
+      ),
     );
 
     final CrossAxisAlignment align = out
@@ -854,7 +868,7 @@ class _Body extends StatelessWidget {
       case MessageKind.text:
         return Text(
           message.text,
-          style: TextStyle(fontSize: 13, height: 1.45, color: text),
+          style: TextStyle(fontSize: 14, height: 1.4, color: text),
         );
     }
   }
@@ -975,40 +989,100 @@ class _AudioContentState extends State<_AudioContent> {
   }
 }
 
-class _Action extends StatelessWidget {
-  const _Action({
+class _Quick extends StatelessWidget {
+  const _Quick({
     required this.icon,
     required this.label,
     required this.onTap,
-    this.danger = false,
   });
 
   final BcIconName icon;
   final String label;
   final VoidCallback onTap;
-  final bool danger;
 
   @override
   Widget build(BuildContext context) {
-    final Color tone = danger ? Bc.red : Bc.white;
-    return TextButton(
-      onPressed: onTap,
-      style: TextButton.styleFrom(
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
-        alignment: Alignment.centerLeft,
-      ),
-      child: Row(
-        children: <Widget>[
-          BcIcon(name: icon, size: 18, color: tone),
-          const SizedBox(width: 12),
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 14, color: tone),
-            ),
+    final Color tone = Bc.white;
+    return Tooltip(
+      message: label,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          width: 46,
+          height: 62,
+          child: Center(
+            child: BcIcon(name: icon, size: 21, color: tone),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+
+/// Geste Telegram : glisser un message vers la droite pour y répondre.
+class SwipeToReply extends StatefulWidget {
+  const SwipeToReply({
+    required this.child,
+    required this.onReply,
+    super.key,
+  });
+
+  final Widget child;
+  final VoidCallback? onReply;
+
+  /// Seuil de déclenchement, comme chez Telegram.
+  static const double threshold = 50;
+
+  @override
+  State<SwipeToReply> createState() => _SwipeToReplyState();
+}
+
+class _SwipeToReplyState extends State<SwipeToReply> {
+  double _dx = 0;
+
+  void _end() {
+    if (_dx >= SwipeToReply.threshold) widget.onReply?.call();
+    setState(() => _dx = 0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.onReply == null) return widget.child;
+    final double travel = _dx.clamp(0, 96);
+    return GestureDetector(
+      onHorizontalDragUpdate: (DragUpdateDetails d) {
+        setState(() => _dx = (_dx + d.delta.dx).clamp(0, 96));
+      },
+      onHorizontalDragEnd: (_) => _end(),
+      onHorizontalDragCancel: () => setState(() => _dx = 0),
+      child: Stack(
+        clipBehavior: Clip.none,
+        alignment: Alignment.centerLeft,
+        children: <Widget>[
+          if (travel > 12)
+            Positioned(
+              left: 6,
+              child: Opacity(
+                opacity: (travel / SwipeToReply.threshold).clamp(0, 1),
+                child: Container(
+                  width: 30,
+                  height: 30,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Bc.blueWash,
+                    border: Border.all(color: Bc.blueTint),
+                  ),
+                  child: BcIcon(
+                    name: BcIconName.back,
+                    size: 16,
+                    color: Bc.blueSoft,
+                  ),
+                ),
+              ),
+            ),
+          Transform.translate(offset: Offset(travel, 0), child: widget.child),
         ],
       ),
     );

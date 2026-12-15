@@ -590,7 +590,7 @@ void main() {
       after: (WidgetTester tester) async {
         await tester.longPress(find.text('Salut Awa, tu es à portée ?'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Modifier'));
+        await tester.tap(find.byTooltip('Modifier'));
       },
     );
   });
@@ -604,7 +604,7 @@ void main() {
       after: (WidgetTester tester) async {
         await tester.longPress(find.text('Salut Awa, tu es à portée ?'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Effacer pour tout le monde'));
+        await tester.tap(find.byTooltip('Effacer pour tout le monde'));
       },
     );
   });
@@ -655,7 +655,7 @@ void main() {
           find.text('Oui, je suis au marché. Le Bluetooth passe bien.').first,
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Répondre'));
+        await tester.tap(find.byTooltip('Répondre'));
         await tester.pumpAndSettle();
       },
     );
@@ -956,6 +956,40 @@ void main() {
             );
           }
         });
+        await tester.pumpAndSettle();
+      },
+    );
+  });
+
+  testWidgets('32 telegram discussions', (WidgetTester tester) async {
+    Bc.apply(Brightness.light);
+    await _capture(
+      tester,
+      '32-telegram-discussions',
+      ConversationsScreen(state: await _state()),
+      pixelRatio: 3,
+    );
+  });
+
+  testWidgets('33 telegram conversation', (WidgetTester tester) async {
+    Bc.apply(Brightness.light);
+    await _capture(
+      tester,
+      '33-telegram-conversation',
+      ChatScreen(state: await _state(), contactId: 'contact-1'),
+      pixelRatio: 3,
+    );
+  });
+
+  testWidgets('34 telegram menus', (WidgetTester tester) async {
+    Bc.apply(Brightness.light);
+    await _capture(
+      tester,
+      '34-telegram-menus',
+      ChatScreen(state: await _state(), contactId: 'contact-1'),
+      pixelRatio: 3,
+      after: (WidgetTester tester) async {
+        await tester.longPress(find.text('Salut Awa, tu es à portée ?'));
         await tester.pumpAndSettle();
       },
     );

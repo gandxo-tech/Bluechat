@@ -345,7 +345,7 @@ void main() {
 
     await tester.longPress(find.text('Version une'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Modifier'));
+    await tester.tap(find.byTooltip('Modifier'));
     await tester.pumpAndSettle();
     expect(find.text('MODIFICATION'), findsOneWidget);
 
@@ -405,7 +405,7 @@ void main() {
 
     await tester.longPress(find.text('À effacer'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Effacer pour tout le monde'));
+    await tester.tap(find.byTooltip('Effacer pour tout le monde'));
     await tester.pumpAndSettle();
 
     expect(find.text('Effacer pour tout le monde ?'), findsOneWidget);

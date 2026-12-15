@@ -322,37 +322,35 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
       child: Column(
         children: <Widget>[
           BcHeader(
-            title: 'Discussions',
+            title: 'Bluechat',
             subtitle: items.isEmpty
                 ? 'Aucune discussion pour l\'instant'
                 : '${items.length} discussion${items.length > 1 ? 's' : ''} · sans internet',
-            actions: <BcHeaderAction>[
-              BcHeaderAction(
-                'Salons',
-                icon: BcIconName.room,
-                onPressed: _openRooms,
-              ),
-            ],
             trailing: IconButton(
               onPressed: _openSearch,
               tooltip: 'Chercher dans les messages',
               icon: BcIcon(name: BcIconName.search, size: 19, color: Bc.white),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+          Container(
+            color: Bc.page,
+            padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
             child: TextField(
               controller: _search,
               onTap: () => setState(() => _searching = true),
               onChanged: (_) => setState(() {}),
-              style: const TextStyle(fontSize: 13),
+              style: const TextStyle(fontSize: 14),
               decoration: InputDecoration(
-                hintText: 'Rechercher une discussion',
+                isDense: true,
+                filled: true,
+                fillColor: Bc.page,
+                hintText: 'Rechercher',
+                hintStyle: TextStyle(fontSize: 14, color: Bc.muted),
                 prefixIcon: Padding(
-                  padding: const EdgeInsets.all(13),
+                  padding: const EdgeInsets.all(12),
                   child: BcIcon(
                     name: BcIconName.search,
-                    size: 17,
+                    size: 18,
                     color: Bc.muted,
                   ),
                 ),
@@ -362,10 +360,22 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                         onPressed: () => setState(_search.clear),
                         icon: BcIcon(
                           name: BcIconName.close,
-                          size: 16,
+                          size: 17,
                           color: Bc.muted,
                         ),
                       ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(999),
+                  borderSide: BorderSide.none,
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(999),
+                  borderSide: BorderSide.none,
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(999),
+                  borderSide: BorderSide.none,
+                ),
               ),
             ),
           ),
@@ -388,7 +398,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                     )
                   : ListView(
                       physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(14, 0, 14, 18),
+                      padding: EdgeInsets.zero,
                       children: <Widget>[
                         if (_state.notifications && inbox > 0) ...<Widget>[
                           Container(
@@ -426,26 +436,54 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                             ),
                           ),
                         ],
-                        BcSectionTitle(
-                          items.any((ConversationSummary e) => e.pinned)
-                              ? 'Épinglées'
-                              : 'Récentes',
-                          icon: items.any((ConversationSummary e) => e.pinned)
-                              ? BcIconName.pin
-                              : null,
-                        ),
-                        const SizedBox(height: 8),
-                        BcListBlock(
+                        Row(
                           children: <Widget>[
-                            for (final ConversationSummary item in items)
-                              _Row(
-                                item: item,
-                                photoPath: _state.contactPhotoFor(item.id),
-                                onTap: () => _open(item),
-                                onLongPress: () => _actions(item),
+                            Expanded(
+                              child: BcSectionTitle(
+                                items.any((ConversationSummary e) => e.pinned)
+                                    ? 'Épinglées'
+                                    : 'Récentes',
+                                icon: items.any(
+                                  (ConversationSummary e) => e.pinned,
+                                )
+                                    ? BcIconName.pin
+                                    : null,
                               ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.only(right: 12),
+                              child: TextButton(
+                                onPressed: _openRooms,
+                                child: Text(
+                                  'Salons',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: Bc.blueSoft,
+                                  ),
+                                ),
+                              ),
+                            ),
                           ],
                         ),
+                        const SizedBox(height: 8),
+                        for (int i = 0; i < items.length; i++)
+                          Column(
+                            children: <Widget>[
+                              _Row(
+                                item: items[i],
+                                photoPath: _state.contactPhotoFor(items[i].id),
+                                onTap: () => _open(items[i]),
+                                onLongPress: () => _actions(items[i]),
+                              ),
+                              if (i < items.length - 1)
+                                // Le trait part du bord gauche de l'avatar.
+                                Padding(
+                                  padding: const EdgeInsets.only(left: 66),
+                                  child: Container(height: 1, color: Bc.line),
+                                ),
+                            ],
+                          ),
                         if (archived > 0) ...<Widget>[
                           const SizedBox(height: 12),
                           BcCard(
@@ -536,15 +574,15 @@ class _Row extends StatelessWidget {
       child: SizedBox(
         height: 72,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
           child: Row(
             children: <Widget>[
               Stack(
                 children: <Widget>[
                   item.isRoom
                       ? Container(
-                          width: 40,
-                          height: 40,
+                          width: 54,
+                          height: 54,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: Bc.avatarBg,
@@ -552,14 +590,14 @@ class _Row extends StatelessWidget {
                           alignment: Alignment.center,
                           child: BcIcon(
                             name: BcIconName.room,
-                            size: 18,
+                            size: 22,
                             color: Bc.avatarInk,
                           ),
                         )
                       : BcAvatar(
                           pseudo: item.title,
                           photoPath: photoPath,
-                          size: 40,
+                          size: 54,
                         ),
                   if (item.online)
                     Positioned(
@@ -599,7 +637,7 @@ class _Row extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 14,
+                              fontSize: 16,
                               fontWeight: FontWeight.w600,
                               color: Bc.white,
                             ),
@@ -621,7 +659,7 @@ class _Row extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: 14,
                         color: item.draft.isNotEmpty && item.unread == 0
                             ? Bc.blueSoft
                             : Bc.muted,
@@ -642,7 +680,7 @@ class _Row extends StatelessWidget {
                     Text(
                       BcFormat.relative(item.lastAt!),
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: 12,
                         fontWeight: item.unread > 0
                             ? FontWeight.w600
                             : FontWeight.w400,

@@ -91,7 +91,7 @@ class BcHeader extends StatelessWidget {
           border: Border(bottom: BorderSide(color: Bc.line, width: 1)),
         ),
         child: SizedBox(
-          height: compact ? 52 : 60,
+          height: 56,
           child: Row(
             children: <Widget>[
               if (onBack != null)
@@ -99,8 +99,8 @@ class BcHeader extends StatelessWidget {
                   onTap: onBack,
                   radius: 22,
                   child: SizedBox(
-                    width: 38,
-                    height: compact ? 52 : 60,
+                    width: 42,
+                    height: 56,
                     child: Center(
                       child: BcIcon(
                         name: BcIconName.back,
@@ -124,7 +124,7 @@ class BcHeader extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Bc.base.copyWith(
-                        fontSize: 17,
+                        fontSize: 18,
                         fontWeight: FontWeight.w600,
                         color: Bc.white,
                       ),
@@ -135,7 +135,7 @@ class BcHeader extends StatelessWidget {
                         subtitle!,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 12, color: Bc.muted),
+                        style: TextStyle(fontSize: 13, color: Bc.muted),
                       ),
                     ],
                   ],
@@ -557,7 +557,7 @@ class BcListRow extends StatelessWidget {
     this.leading,
     this.onTap,
     this.onLongPress,
-    this.height = 68,
+    this.height = 72,
     this.indent = 0,
     this.tint,
     this.selected = false,
@@ -584,7 +584,7 @@ class BcListRow extends StatelessWidget {
         child: SizedBox(
           height: height,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
             child: Row(
               children: <Widget>[
                 if (leading != null) ...<Widget>[
@@ -601,7 +601,7 @@ class BcListRow extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 14,
+                          fontSize: 16,
                           fontWeight: FontWeight.w600,
                           color: tint ?? Bc.white,
                         ),
@@ -612,7 +612,7 @@ class BcListRow extends StatelessWidget {
                           subtitle!,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 12, color: Bc.muted),
+                          style: TextStyle(fontSize: 13, color: Bc.muted),
                         ),
                       ],
                     ],

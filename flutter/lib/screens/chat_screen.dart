@@ -1001,28 +1001,35 @@ class _ChatScreenState extends State<ChatScreen> {
               children: <Widget>[
                 BcHeader(
                   title: title,
-                  subtitle: 'chiffré',
+                  subtitle: 'chiffré · à portée',
                   avatar: BcAvatar(
                     pseudo: title,
                     photoPath: _state.contactPhotoFor(_contactId),
-                    size: 36,
+                    size: 40,
                   ),
                   onBack: () => Navigator.of(context).pop(),
-                  actions: <BcHeaderAction>[
-                    BcHeaderAction(
-                      'Chercher',
-                      icon: BcIconName.search,
-                      onPressed: () => setState(() => _searching = true),
-                    ),
-                  ],
-                  trailing: IconButton(
-                    onPressed: _conversationMenu,
-                    tooltip: 'Options',
-                    icon: BcIcon(
-                      name: BcIconName.more,
-                      size: 20,
-                      color: Bc.white,
-                    ),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      IconButton(
+                        onPressed: () => setState(() => _searching = true),
+                        tooltip: 'Chercher dans la conversation',
+                        icon: BcIcon(
+                          name: BcIconName.search,
+                          size: 19,
+                          color: Bc.white,
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: _conversationMenu,
+                        tooltip: 'Options',
+                        icon: BcIcon(
+                          name: BcIconName.more,
+                          size: 20,
+                          color: Bc.white,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 SafetyBar(
@@ -1646,7 +1653,7 @@ class _Composer extends StatelessWidget {
             IconButton(
               onPressed: onAttach,
               tooltip: 'Envoyer une pièce jointe',
-              icon: BcIcon(name: BcIconName.plus, color: Bc.muted),
+              icon: BcIcon(name: BcIconName.attach, color: Bc.muted),
             ),
             Expanded(
               child: TextField(
@@ -1661,10 +1668,10 @@ class _Composer extends StatelessWidget {
                 style: TextStyle(fontSize: 14.5, color: Bc.white),
                 decoration: InputDecoration(
                   isDense: true,
-                  hintText: 'Écris un message',
+                  hintText: 'Message',
                   contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
+                    horizontal: 14,
+                    vertical: 10,
                   ),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(Bc.radiusField),
@@ -1699,7 +1706,12 @@ class _Composer extends StatelessWidget {
                 color: emojiOpen ? Bc.blueSoft : Bc.muted,
               ),
             ),
-            const SizedBox(width: 4),
+            IconButton(
+              onPressed: onAttach,
+              tooltip: 'Note vocale',
+              icon: BcIcon(name: BcIconName.mic, color: Bc.muted),
+            ),
+            const SizedBox(width: 2),
             SizedBox(
               width: 46,
               height: 46,

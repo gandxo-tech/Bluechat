@@ -366,7 +366,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
                     children: <Widget>[
                       for (final MeshEndpoint endpoint in atRange)
                         SizedBox(
-                          height: 66,
+                          height: 72,
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 14),
                             child: Row(
@@ -377,7 +377,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
                                   photoPath: _state.contactPhotoFor(
                                     endpoint.contactId,
                                   ),
-                                  size: 40,
+                                  size: 54,
                                 ),
                                 const SizedBox(width: 12),
                                 Expanded(
@@ -391,7 +391,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: const TextStyle(
-                                          fontSize: 14,
+                                          fontSize: 16,
                                           fontWeight: FontWeight.w600,
                                         ),
                                       ),
@@ -401,7 +401,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
                                             ? 'Pas encore appairé'
                                             : 'Appairé',
                                         style: TextStyle(
-                                          fontSize: 12,
+                                          fontSize: 14,
                                           color: Bc.muted,
                                         ),
                                       ),
@@ -463,7 +463,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
                       children: <Widget>[
                         for (final MeshEndpoint endpoint in connected)
                           SizedBox(
-                            height: 60,
+                            height: 72,
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 14,
@@ -476,7 +476,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
                                     photoPath: _state.contactPhotoFor(
                                       endpoint.contactId,
                                     ),
-                                    size: 40,
+                                    size: 54,
                                   ),
                                   const SizedBox(width: 12),
                                   Expanded(
@@ -515,7 +515,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
                         InkWell(
                           onTap: () => _profile(contact),
                           child: SizedBox(
-                            height: 68,
+                            height: 72,
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 14,
@@ -527,7 +527,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
                                         _state.contactName(contact.id) ??
                                         contact.name,
                                     photoPath: contact.photoPath,
-                                    size: 40,
+                                    size: 54,
                                   ),
                                   const SizedBox(width: 12),
                                   Expanded(

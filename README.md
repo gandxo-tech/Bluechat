@@ -16,4 +16,4 @@ Bluechat, puis installe le nouvel APK. Tes messages restent sur les autres
 téléphones ; l'ancienne installation est effacée.
 
 Pour savoir si c'est bien la nouvelle version : ouvre Bluechat, va dans
-**Réglages** et regarde tout en bas. Tu dois lire **Bluechat 1.17.4 (21)**.
+**Réglages** et regarde tout en bas. Tu dois lire **Bluechat 1.17.5 (22)**.

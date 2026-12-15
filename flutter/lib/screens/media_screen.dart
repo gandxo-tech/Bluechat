@@ -129,6 +129,7 @@ class _MediaScreenState extends State<MediaScreen>
         elevation: 0,
         leading: IconButton(
           onPressed: () => Navigator.of(context).pop(),
+          tooltip: 'Retour',
           icon: BcIcon(name: BcIconName.back, size: 20, color: _quiet),
         ),
         title: const Text(

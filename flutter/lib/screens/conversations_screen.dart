@@ -198,41 +198,6 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                 },
               ),
               _SheetAction(
-                icon: BcIconName.archive,
-                label: item.archived ? 'Sortir des archives' : 'Archiver',
-                onTap: () async {
-                  Navigator.of(sheet).pop();
-                  if (item.isRoom) {
-                    await _state.setArchived(
-                      roomId: item.id,
-                      value: !item.archived,
-                    );
-                  } else {
-                    await _state.setArchived(
-                      contactId: item.id,
-                      value: !item.archived,
-                    );
-                  }
-                },
-              ),
-              _SheetAction(
-                icon: item.muted ? BcIconName.bell : BcIconName.bellOff,
-                label: item.muted
-                    ? 'Réactiver les notifications'
-                    : 'Mettre en sourdine',
-                onTap: () async {
-                  Navigator.of(sheet).pop();
-                  if (item.isRoom) {
-                    await _state.setMuted(roomId: item.id, value: !item.muted);
-                  } else {
-                    await _state.setMuted(
-                      contactId: item.id,
-                      value: !item.muted,
-                    );
-                  }
-                },
-              ),
-              _SheetAction(
                 icon: BcIconName.eye,
                 label: item.unread > 0
                     ? 'Marquer comme lu'
@@ -254,12 +219,12 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
               ),
               _SheetAction(
                 icon: BcIconName.trash,
-                label: 'Supprimer la conversation',
+                label: 'Supprimer la discussion',
                 danger: true,
                 onTap: () async {
                   Navigator.of(sheet).pop();
                   final bool ok = await _confirm(
-                    'Supprimer la conversation ?',
+                    'Supprimer la discussion ?',
                     item.isRoom
                         ? 'Les messages de ce salon seront supprimés de ce téléphone.'
                         : 'Les messages avec ${item.title} seront supprimés de ce téléphone. Le contact reste enregistré.',
@@ -360,6 +325,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                     ? null
                     : IconButton(
                         onPressed: () => setState(_search.clear),
+                        tooltip: 'Effacer la recherche',
                         icon: BcIcon(
                           name: BcIconName.close,
                           size: 17,

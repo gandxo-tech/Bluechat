@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:bluechat/data/app_info.dart';
+import 'package:bluechat/screens/blocked_contacts_screen.dart';
 import 'package:bluechat/screens/chat_screen.dart';
 import 'package:bluechat/screens/conversations_screen.dart';
 import 'package:bluechat/data/avatar.dart';
@@ -1034,6 +1035,46 @@ void main() {
         state.mesh.status = MeshStatus.bluetoothOff;
         state.mesh.notifyListeners();
         await tester.pump();
+      },
+    );
+  });
+
+  testWidgets('38 contacts bloques', (WidgetTester tester) async {
+    Bc.apply(Brightness.light);
+    final AppState state = await _state();
+    await state.setBlocked(state.contacts.keys.first, true);
+    await _capture(
+      tester,
+      '38-contacts-bloques',
+      BlockedContactsScreen(state: state),
+      pixelRatio: 3,
+    );
+  });
+
+  testWidgets('39 menu discussion', (WidgetTester tester) async {
+    Bc.apply(Brightness.light);
+    await _capture(
+      tester,
+      '39-menu-discussion',
+      ConversationsScreen(state: await _state()),
+      pixelRatio: 3,
+      after: (WidgetTester tester) async {
+        await tester.longPress(find.text('Awa').first);
+        await tester.pumpAndSettle();
+      },
+    );
+  });
+
+  testWidgets('40 reglages finitions', (WidgetTester tester) async {
+    Bc.apply(Brightness.light);
+    await _capture(
+      tester,
+      '40-reglages-finitions',
+      SettingsScreen(state: await _state()),
+      pixelRatio: 3,
+      after: (WidgetTester tester) async {
+        await tester.scrollUntilVisible(find.text('Vibrer'), 150);
+        await tester.pumpAndSettle();
       },
     );
   });

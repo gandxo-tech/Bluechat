@@ -222,6 +222,7 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
               if (mounted) setState(() {});
             },
             icon: const Text('−', style: TextStyle(fontSize: 18)),
+            tooltip: 'Baisser',
             color: Bc.muted,
           ),
           Text('$value', style: const TextStyle(fontSize: 12.5)),
@@ -231,6 +232,7 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
               if (mounted) setState(() {});
             },
             icon: const Text('+', style: TextStyle(fontSize: 17)),
+            tooltip: 'Monter',
             color: Bc.muted,
           ),
         ],

@@ -50,6 +50,7 @@ Future<void> showPinnedSheet(
                       ),
                       IconButton(
                         onPressed: () => Navigator.of(sheet).pop(),
+                        tooltip: 'Fermer',
                         icon: BcIcon(
                           name: BcIconName.close,
                           size: 18,

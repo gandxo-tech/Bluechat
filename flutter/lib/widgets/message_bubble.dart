@@ -10,6 +10,7 @@ import 'safety_notice.dart';
 import 'bc_avatar.dart';
 
 import '../data/format.dart';
+import '../data/haptics.dart';
 import '../data/models.dart';
 import '../data/reactions.dart';
 import '../theme/bc_theme.dart';
@@ -1041,8 +1042,11 @@ class SwipeToReply extends StatefulWidget {
 class _SwipeToReplyState extends State<SwipeToReply> {
   double _dx = 0;
 
+  bool _vibrated = false;
+
   void _end() {
     if (_dx >= SwipeToReply.threshold) widget.onReply?.call();
+    _vibrated = false;
     setState(() => _dx = 0);
   }
 
@@ -1052,7 +1056,14 @@ class _SwipeToReplyState extends State<SwipeToReply> {
     final double travel = _dx.clamp(0, 96);
     return GestureDetector(
       onHorizontalDragUpdate: (DragUpdateDetails d) {
-        setState(() => _dx = (_dx + d.delta.dx).clamp(0, 96));
+        final double next = (_dx + d.delta.dx).clamp(0, 96);
+        if (!_vibrated && next >= SwipeToReply.threshold) {
+          _vibrated = true;
+          BcHaptics.threshold();
+        } else if (next < SwipeToReply.threshold) {
+          _vibrated = false;
+        }
+        setState(() => _dx = next);
       },
       onHorizontalDragEnd: (_) => _end(),
       onHorizontalDragCancel: () => setState(() => _dx = 0),

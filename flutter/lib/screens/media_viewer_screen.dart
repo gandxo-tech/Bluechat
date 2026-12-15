@@ -42,6 +42,7 @@ class _MediaViewerScreenState extends State<MediaViewerScreen> {
         elevation: 0,
         leading: IconButton(
           onPressed: () => Navigator.of(context).pop(),
+          tooltip: 'Fermer',
           icon: BcIcon(
             name: BcIconName.close,
             size: 20,

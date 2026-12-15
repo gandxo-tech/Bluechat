@@ -164,6 +164,7 @@ class EmojiPickerState extends State<EmojiPicker> {
                               ? null
                               : IconButton(
                                   onPressed: () => setState(_search.clear),
+                                  tooltip: 'Effacer la recherche',
                                   icon: BcIcon(
                                     name: BcIconName.close,
                                     size: 15,

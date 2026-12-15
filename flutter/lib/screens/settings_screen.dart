@@ -10,6 +10,7 @@ import '../state/app_state.dart';
 import '../theme/bc_theme.dart';
 import '../theme/bc_widgets.dart';
 import '../widgets/bc_avatar.dart';
+import 'blocked_contacts_screen.dart';
 import 'contacts_screen.dart';
 import 'diagnostics_screen.dart';
 import 'backup_screen.dart';
@@ -111,6 +112,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         const Spacer(),
                         IconButton(
                           onPressed: () => Navigator.of(context).pop(),
+                          tooltip: 'Fermer',
                           icon: BcIcon(
                             name: BcIconName.close,
                             size: 18,
@@ -236,6 +238,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   const Spacer(),
                   IconButton(
                     onPressed: () => Navigator.of(context).pop(),
+                    tooltip: 'Fermer',
                     icon: BcIcon(
                       name: BcIconName.close,
                       size: 18,
@@ -532,6 +535,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         children: <Widget>[
                           SwitchListTile(
                             contentPadding: EdgeInsets.zero,
+                            value: _state.haptics,
+                            onChanged: (bool value) async {
+                              await _state.setHaptics(value);
+                              if (mounted) setState(() {});
+                            },
+                            title: const Text(
+                              'Vibrer',
+                              style: TextStyle(fontSize: 13.5),
+                            ),
+                            subtitle: Text(
+                              'Vibration courte à l\'envoi, plus marquée au glisser pour répondre.',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: Bc.muted,
+                                height: 1.4,
+                              ),
+                            ),
+                          ),
+                          Divider(height: 1, color: Bc.line),
+                          SwitchListTile(
+                            contentPadding: EdgeInsets.zero,
                             value: _state.notifications,
                             onChanged: (bool value) async {
                               await _state.setNotifications(value);
@@ -812,88 +836,49 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                       ),
                     const SizedBox(height: 20),
-                    BcSectionTitle(
-                      'Contacts bloqués (${_state.blockedContacts.length})',
-                    ),
+                    const BcSectionTitle('Confidentialité'),
                     const SizedBox(height: 10),
                     BcCard(
-                      child: _state.blockedContacts.isEmpty
-                          ? Column(
-                              children: <Widget>[
-                                BcIcon(
-                                  name: BcIconName.userX,
-                                  size: 20,
-                                  color: Bc.muted,
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  'Aucun contact bloqué. Un contact bloqué ne peut plus t\'écrire.',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: Bc.muted,
-                                    height: 1.5,
-                                  ),
-                                ),
-                                const SizedBox(height: 10),
-                                BcGhost(
-                                  label: 'Voir les contacts',
-                                  icon: BcIconName.users,
-                                  expand: true,
-                                  onPressed: () => Navigator.of(context).push(
-                                    MaterialPageRoute<void>(
-                                      builder: (BuildContext context) =>
-                                          ContactsScreen(state: _state),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            )
-                          : Column(
-                              children: <Widget>[
-                                for (final NearbyContact contact
-                                    in _state.blockedContacts)
-                                  Padding(
-                                    padding: const EdgeInsets.only(bottom: 6),
-                                    child: Row(
-                                      children: <Widget>[
-                                        BcAvatar(
-                                          pseudo:
-                                              _state.contactName(contact.id) ??
-                                              '?',
-                                          photoPath: contact.photoPath,
-                                          size: 32,
-                                        ),
-                                        const SizedBox(width: 10),
-                                        Expanded(
-                                          child: Text(
-                                            _state.contactName(contact.id) ??
-                                                'Contact',
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                              fontSize: 13,
-                                            ),
-                                          ),
-                                        ),
-                                        TextButton(
-                                          onPressed: () async {
-                                            await _state.setBlocked(
-                                              contact.id,
-                                              false,
-                                            );
-                                            if (mounted) setState(() {});
-                                          },
-                                          child: const Text(
-                                            'Débloquer',
-                                            style: TextStyle(fontSize: 12.5),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                              ],
+                      child: InkWell(
+                        onTap: () async {
+                          await Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (BuildContext context) =>
+                                  BlockedContactsScreen(state: _state),
                             ),
+                          );
+                          if (mounted) setState(() {});
+                        },
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 56),
+                          child: Row(
+                            children: <Widget>[
+                              BcIcon(
+                                name: BcIconName.userX,
+                                size: 20,
+                                color: Bc.muted,
+                              ),
+                              const SizedBox(width: 12),
+                              const Expanded(
+                                child: Text(
+                                  'Contacts bloqués',
+                                  style: TextStyle(fontSize: 14),
+                                ),
+                              ),
+                              Text(
+                                '${_state.blockedContacts.length}',
+                                style: TextStyle(fontSize: 13, color: Bc.muted),
+                              ),
+                              const SizedBox(width: 6),
+                              BcIcon(
+                                name: BcIconName.back,
+                                size: 16,
+                                color: Bc.muted,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
                     const SizedBox(height: 20),
                     const BcSectionTitle('Bluetooth'),

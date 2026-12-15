@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../data/format.dart';
+import '../data/haptics.dart';
 import '../data/models.dart';
 import '../state/app_state.dart';
 import '../theme/bc_theme.dart';
@@ -165,6 +166,7 @@ class _RoomScreenState extends State<RoomScreen> {
     _field.clear();
     setState(() => _replyingTo = null);
     await _state.sendText(text, roomId: widget.roomId, replyToId: replyId);
+    BcHaptics.sent();
     if (!mounted) return;
     await Future<void>.delayed(const Duration(milliseconds: 60));
     if (!mounted || !_scroll.hasClients) return;

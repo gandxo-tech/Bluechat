@@ -10,6 +10,7 @@ import '../data/attachments.dart';
 import '../data/emoji_sticker.dart';
 import '../data/emojis.dart';
 import '../data/format.dart';
+import '../data/haptics.dart';
 import '../data/models.dart';
 import '../state/app_state.dart';
 import '../theme/bc_theme.dart';
@@ -248,6 +249,7 @@ class _ChatScreenState extends State<ChatScreen> {
     _field.text = '';
     setState(() => _replyingTo = null);
     await _state.sendText(text, contactId: _contactId, replyToId: replyId);
+    BcHaptics.sent();
     await _state.setDraft(contactId: _contactId, draft: '');
     if (!mounted) return;
     await Future<void>.delayed(const Duration(milliseconds: 60));
@@ -925,6 +927,7 @@ class _ChatScreenState extends State<ChatScreen> {
                           _selectionMode = false;
                           _selected.clear();
                         }),
+                        tooltip: 'Quitter la sélection',
                         icon: BcIcon(name: BcIconName.close, color: Bc.white),
                       ),
                       Expanded(
@@ -975,12 +978,19 @@ class _ChatScreenState extends State<ChatScreen> {
       canPop: !_selectionMode && !_searching && _query.isEmpty && !_emojiOpen,
       onPopInvokedWithResult: (bool didPop, Object? result) {
         if (didPop) return;
-        if (_emojiOpen) {
-          setState(() => _emojiOpen = false);
+        // 1. Le clavier, 2. la recherche, 3. seulement l'écran.
+        final bool typing =
+            FocusManager.instance.primaryFocus?.context
+                ?.findAncestorWidgetOfExactType<EditableText>() !=
+            null;
+        if (MediaQuery.of(context).viewInsets.bottom > 0 ||
+            _focus.hasFocus ||
+            typing) {
+          FocusScope.of(context).unfocus();
           return;
         }
-        if (MediaQuery.of(context).viewInsets.bottom > 0) {
-          FocusScope.of(context).unfocus();
+        if (_emojiOpen) {
+          setState(() => _emojiOpen = false);
           return;
         }
         setState(() {

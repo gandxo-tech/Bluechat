@@ -13,6 +13,7 @@ import '../data/format.dart';
 import '../data/stickers.dart';
 import '../data/local_store.dart';
 import '../data/comfort.dart';
+import '../data/haptics.dart';
 import '../data/avatar.dart';
 import '../data/models.dart';
 import '../data/safety.dart';
@@ -99,6 +100,9 @@ class AppState extends ChangeNotifier {
   BcTextSize textSize = BcTextSize.normal;
   bool notifications = true;
   bool notifyPreview = true;
+
+  /// Réglage « Vibrer », allumé par défaut.
+  bool haptics = true;
 
   /// Relais des messages des autres téléphones (actif par défaut).
   bool relayEnabled = true;
@@ -230,6 +234,8 @@ class AppState extends ChangeNotifier {
       textSize = BcTextSize.fromId(snapshot['textSize'] as String?);
       notifications = snapshot['notifications'] != false;
       notifyPreview = snapshot['notifyPreview'] != false;
+      haptics = snapshot['haptics'] != false;
+      BcHaptics.enabled = haptics;
       relayEnabled = snapshot['relayEnabled'] != false;
       relayedMessages = (snapshot['relayedMessages'] as num?)?.toInt() ?? 0;
       relayedBytes = (snapshot['relayedBytes'] as num?)?.toInt() ?? 0;
@@ -321,6 +327,7 @@ class AppState extends ChangeNotifier {
     'textSize': textSize.name,
     'notifications': notifications,
     'notifyPreview': notifyPreview,
+    'haptics': haptics,
     'relayEnabled': relayEnabled,
     'relayedMessages': relayedMessages,
     'relayedBytes': relayedBytes,
@@ -394,6 +401,13 @@ class AppState extends ChangeNotifier {
   Future<void> setNotifications(bool value) async {
     notifications = value;
     await _persist();
+  }
+
+  Future<void> setHaptics(bool value) async {
+    haptics = value;
+    BcHaptics.enabled = value;
+    await _persist();
+    notifyListeners();
   }
 
   Future<void> setNotifyPreview(bool value) async {

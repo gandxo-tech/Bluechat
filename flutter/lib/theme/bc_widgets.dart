@@ -95,17 +95,24 @@ class BcHeader extends StatelessWidget {
           child: Row(
             children: <Widget>[
               if (onBack != null)
-                InkResponse(
-                  onTap: onBack,
-                  radius: 22,
-                  child: SizedBox(
-                    width: 42,
-                    height: 56,
-                    child: Center(
-                      child: BcIcon(
-                        name: BcIconName.back,
-                        size: 20,
-                        color: Bc.white,
+                Semantics(
+                  button: true,
+                  label: 'Retour',
+                  child: Tooltip(
+                    message: 'Retour',
+                    child: InkResponse(
+                      onTap: onBack,
+                      radius: 24,
+                      child: SizedBox(
+                        width: 48,
+                        height: 56,
+                        child: Center(
+                          child: BcIcon(
+                            name: BcIconName.back,
+                            size: 20,
+                            color: Bc.white,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -176,8 +183,9 @@ class _HeaderPill extends StatelessWidget {
       style: TextButton.styleFrom(
         backgroundColor: Bc.blueWash,
         foregroundColor: Bc.blueSoft,
-        minimumSize: const Size(0, 34),
+        minimumSize: const Size(48, 48),
         padding: const EdgeInsets.symmetric(horizontal: 12),
+        tapTargetSize: MaterialTapTargetSize.padded,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(Bc.radiusPill),
           side: BorderSide(color: Bc.blueTint),
@@ -372,8 +380,8 @@ class BcGhost extends StatelessWidget {
       style: TextButton.styleFrom(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         minimumSize: expand || fill
-            ? const Size(double.infinity, 44)
-            : const Size(0, 42),
+            ? const Size(double.infinity, 48)
+            : const Size(48, 48),
         backgroundColor: Bc.surface,
         foregroundColor: tone,
         shape: RoundedRectangleBorder(

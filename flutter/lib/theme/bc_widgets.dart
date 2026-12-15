@@ -641,6 +641,8 @@ class BcListRow extends StatelessWidget {
 
 enum BcIconName {
   bluetooth,
+  menu,
+  chevronRight,
   lock,
   gear,
   camera,
@@ -729,6 +731,8 @@ class BcIcon extends StatelessWidget {
   static const Map<BcIconName, List<List<dynamic>>> _icons =
       <BcIconName, List<List<dynamic>>>{
         BcIconName.bluetooth: HugeIcons.strokeRoundedBluetooth,
+        BcIconName.menu: HugeIcons.strokeRoundedMenu01,
+        BcIconName.chevronRight: HugeIcons.strokeRoundedChevronRight,
         BcIconName.lock: HugeIcons.strokeRoundedSquareLock01,
         BcIconName.gear: HugeIcons.strokeRoundedSettings01,
         BcIconName.camera: HugeIcons.strokeRoundedCamera01,

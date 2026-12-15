@@ -279,29 +279,111 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
         .where((ConversationSummary item) => !item.archived && !item.muted)
         .fold<int>(0, (int sum, ConversationSummary item) => sum + item.unread);
     final bool searching = _searching || _search.text.isNotEmpty;
-    final int archived = _state.conversations
-        .where((ConversationSummary item) => item.archived)
-        .length;
 
     return ColoredBox(
       color: Bc.bg,
       child: Column(
         children: <Widget>[
-          BcHeader(
-            title: 'Bluechat',
-            subtitle: items.isEmpty
-                ? 'Aucune discussion pour l\'instant'
-                : '${items.length} discussion${items.length > 1 ? 's' : ''} · sans internet',
-            trailing: IconButton(
-              onPressed: _openSearch,
-              tooltip: 'Chercher dans les messages',
-              icon: BcIcon(name: BcIconName.search, size: 19, color: Bc.white),
+          // En-tête : menu, titre centré, crayon.
+          Container(
+            color: Bc.bg,
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+            child: Row(
+              children: <Widget>[
+                _SquareButton(
+                  icon: BcIconName.menu,
+                  onTap: () {},
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Bluechat',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                      color: Bc.blue,
+                      letterSpacing: -0.3,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                _SquareButton(
+                  icon: BcIconName.edit,
+                  onTap: _openRooms,
+                ),
+              ],
             ),
           ),
-          BcProgressLine(active: false),
-          Container(
-            color: Bc.page,
-            padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+          // Carte Bluetooth.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+            child: Material(
+              color: Bc.surface,
+              borderRadius: BorderRadius.circular(Bc.radiusCard),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(Bc.radiusCard),
+                onTap: () {},
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(Bc.radiusCard),
+                    border: Border.all(color: Bc.line),
+                  ),
+                  child: Row(
+                    children: <Widget>[
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: Bc.blueWash,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        alignment: Alignment.center,
+                        child: BcIcon(
+                          name: BcIconName.bluetooth,
+                          size: 20,
+                          color: Bc.blue,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Text(
+                              'Bluetooth activé',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: Bc.white,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Visible par les appareils à proximité',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Bc.muted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      BcIcon(
+                        name: BcIconName.chevronRight,
+                        size: 18,
+                        color: Bc.muted,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          // Recherche.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
             child: TextField(
               controller: _search,
               onTap: () => setState(() => _searching = true),
@@ -314,10 +396,10 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                 hintText: 'Rechercher',
                 hintStyle: TextStyle(fontSize: 14, color: Bc.muted),
                 prefixIcon: Padding(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.only(left: 12, right: 8),
                   child: BcIcon(
                     name: BcIconName.search,
-                    size: 18,
+                    size: 16,
                     color: Bc.muted,
                   ),
                 ),
@@ -347,6 +429,32 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
               ),
             ),
           ),
+          // Onglets pilule.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+            child: Row(
+              children: <Widget>[
+                _PillTab(
+                  label: 'Tous',
+                  active: _tab == 0,
+                  onTap: () => setState(() => _tab = 0),
+                ),
+                const SizedBox(width: 6),
+                _PillTab(
+                  label: 'Récents',
+                  active: false,
+                  onTap: () {},
+                ),
+                const SizedBox(width: 6),
+                _PillTab(
+                  label: 'Salons',
+                  active: false,
+                  onTap: _openRooms,
+                ),
+              ],
+            ),
+          ),
+          // Liste dans une seule carte.
           Expanded(
             child: RefreshIndicator(
               onRefresh: _refreshNearby,
@@ -371,150 +479,34 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                     )
                   : ListView(
                       physics: const AlwaysScrollableScrollPhysics(),
-                      padding: EdgeInsets.zero,
+                      padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
                       children: <Widget>[
-                        if (_state.notifications && inbox > 0) ...<Widget>[
-                          Container(
-                            margin: const EdgeInsets.only(bottom: 12),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 10,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Bc.blueWash,
-                              borderRadius: BorderRadius.circular(
-                                Bc.radiusField,
-                              ),
-                              border: Border.all(color: Bc.blueTint),
-                            ),
-                            child: Row(
-                              children: <Widget>[
-                                BcIcon(
-                                  name: BcIconName.bell,
-                                  size: 16,
-                                  color: Bc.blueSoft,
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(
-                                    '$inbox nouveau${inbox > 1 ? 'x' : ''} message${inbox > 1 ? 's' : ''}',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: Bc.blueSoft,
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
+                        Container(
+                          decoration: BoxDecoration(
+                            color: Bc.surface,
+                            borderRadius: BorderRadius.circular(Bc.radiusCard),
+                            border: Border.all(color: Bc.line),
                           ),
-                        ],
-                        Row(
-                          children: <Widget>[
-                            Expanded(
-                              child: BcSectionTitle(
-                                items.any((ConversationSummary e) => e.pinned)
-                                    ? 'Épinglées'
-                                    : 'Récentes',
-                                icon: items.any(
-                                  (ConversationSummary e) => e.pinned,
-                                )
-                                    ? BcIconName.pin
-                                    : null,
-                              ),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.only(right: 12),
-                              child: TextButton(
-                                onPressed: _openRooms,
-                                child: Text(
-                                  'Salons',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                    color: Bc.blueSoft,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        for (int i = 0; i < items.length; i++)
-                          Column(
+                          child: Column(
                             children: <Widget>[
-                              _Row(
-                                item: items[i],
-                                photoPath: items[i].isRoom
-                                    ? _state.roomById(items[i].id)?.photoPath
-                                    : _state.contactPhotoFor(items[i].id),
-                                onTap: () => _open(items[i]),
-                                onLongPress: () => _actions(items[i]),
-                              ),
-                              if (i < items.length - 1)
-                                // Le trait part du bord gauche de l'avatar.
-                                Padding(
-                                  padding: const EdgeInsets.only(left: 66),
-                                  child: Container(height: 1, color: Bc.line),
+                              for (int i = 0; i < items.length; i++) ...<Widget>[
+                                _Row(
+                                  item: items[i],
+                                  photoPath: items[i].isRoom
+                                      ? _state.roomById(items[i].id)?.photoPath
+                                      : _state.contactPhotoFor(items[i].id),
+                                  onTap: () => _open(items[i]),
+                                  onLongPress: () => _actions(items[i]),
                                 ),
+                                if (i < items.length - 1)
+                                  Padding(
+                                    padding: const EdgeInsets.only(left: 74),
+                                    child: Container(height: 1, color: Bc.line),
+                                  ),
+                              ],
                             ],
                           ),
-                        if (archived > 0) ...<Widget>[
-                          const SizedBox(height: 12),
-                          BcCard(
-                            padding: EdgeInsets.zero,
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(
-                                Bc.radiusCard,
-                              ),
-                              onTap: () => setState(
-                                () => _showArchived = !_showArchived,
-                              ),
-                              child: SizedBox(
-                                height: 56,
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                  ),
-                                  child: Row(
-                                    children: <Widget>[
-                                      BcIcon(
-                                        name: BcIconName.archive,
-                                        size: 18,
-                                        color: Bc.white,
-                                      ),
-                                      const SizedBox(width: 10),
-                                      Expanded(
-                                        child: Text(
-                                          _showArchived
-                                              ? 'Masquer les archives'
-                                              : 'Archivés',
-                                          style: const TextStyle(
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w500,
-                                          ),
-                                        ),
-                                      ),
-                                      Text(
-                                        '$archived',
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          color: Bc.muted,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 6),
-                                      BcIcon(
-                                        name: BcIconName.back,
-                                        size: 15,
-                                        color: Bc.muted,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
+                        ),
                       ],
                     ),
             ),
@@ -524,6 +516,77 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
     );
   }
 }
+
+
+
+class _SquareButton extends StatelessWidget {
+  const _SquareButton({required this.icon, required this.onTap});
+
+  final BcIconName icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Bc.surface,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: Bc.line),
+          ),
+          alignment: Alignment.center,
+          child: BcIcon(name: icon, size: 20, color: Bc.blue),
+        ),
+      ),
+    );
+  }
+}
+
+class _PillTab extends StatelessWidget {
+  const _PillTab({
+    required this.label,
+    required this.active,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: active ? Bc.blue : Bc.surface,
+      borderRadius: BorderRadius.circular(999),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(999),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: active ? Bc.blue : Bc.line),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: active ? Colors.white : Bc.muted,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 
 class _Row extends StatelessWidget {
   const _Row({
@@ -549,7 +612,7 @@ class _Row extends StatelessWidget {
       child: SizedBox(
         height: 72,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
           child: Row(
             children: <Widget>[
               Stack(
@@ -646,14 +709,18 @@ class _Row extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 10),
-              Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.end,
+              const SizedBox(width: 8),
+              SizedBox(
+                width: 56,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.end,
                 children: <Widget>[
                   if (item.lastAt != null)
                     Text(
                       BcFormat.relative(item.lastAt!),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: item.unread > 0
@@ -684,6 +751,7 @@ class _Row extends StatelessWidget {
                     ),
                   ],
                 ],
+              ),
               ),
             ],
           ),

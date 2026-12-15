@@ -165,19 +165,15 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Discussions'), findsWidgets);
+    expect(find.text('Bluechat'), findsOneWidget);
     expect(find.text('Awa'), findsOneWidget);
-    expect(find.text('Aucun message'), findsOneWidget);
-
-    await tester.tap(find.byTooltip('Chercher dans les messages'));
-    await tester.pumpAndSettle();
-    expect(find.text('Cherche un mot dans tes messages'), findsOneWidget);
-    await tester.enterText(find.byType(TextField).first, 'Awa');
-    await tester.pumpAndSettle();
-    expect(find.text('Aucun résultat pour « Awa »'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField).first, 'zzz');
     await tester.pumpAndSettle();
     expect(find.text('Aucun résultat pour « zzz »'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).first, '');
+    await tester.pumpAndSettle();
+    expect(find.text('Awa'), findsOneWidget);
   });
 }

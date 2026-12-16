@@ -116,6 +116,15 @@ class AppState extends ChangeNotifier {
       <String, Map<String, dynamic>>{};
   final Set<String> relaySeen = <String>{};
 
+  /// Accusés de relais en attente d'envoi (expéditeur non connecté).
+  final Set<String> pendingRelayAcks = <String>{};
+  final Map<String, String> pendingRelayAckSenders = <String, String>{};
+
+  /// Demande d'écriture coalescée.
+  Timer? _persistTimer;
+  bool _persistRequested = false;
+  Future<void>? _persistInFlight;
+
   /// Phrase affichée quand la file a été nettoyée.
   String? relayNotice;
 
@@ -363,6 +372,29 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Une seule écriture à la fois, demandes coalescées par un seul timer.
+  void _schedulePersist() {
+    if (_persistTimer != null) return;
+    _persistTimer = Timer(Duration.zero, () {
+      _persistTimer = null;
+      _flushPersist();
+    });
+  }
+
+  Future<void> _flushPersist() async {
+    if (_persistInFlight != null) {
+      _persistRequested = true;
+      return;
+    }
+    _persistInFlight = _persist();
+    await _persistInFlight;
+    _persistInFlight = null;
+    if (_persistRequested) {
+      _persistRequested = false;
+      _schedulePersist();
+    }
+  }
+
   // ---------------------------------------------------------------------------
   // Profil, visibilité et code d'accès
   // ---------------------------------------------------------------------------
@@ -602,6 +634,31 @@ class AppState extends ChangeNotifier {
     return sentCount;
   }
 
+  /// Envoie les accusés de relais gardés en file.
+  Future<void> _flushPendingRelayAcks() async {
+    if (pendingRelayAcks.isEmpty) return;
+    final List<String> ready = pendingRelayAcks.toList(growable: false);
+    bool changed = false;
+    for (final String id in ready) {
+      final String? sender = pendingRelayAckSenders[id];
+      if (sender == null) continue;
+      final MeshEndpoint? endpoint = mesh.endpointForContact(sender);
+      if (endpoint == null) continue;
+      final String ack = jsonEncode(<String, dynamic>{
+        'k': 'relayAck',
+        'id': id,
+      });
+      await mesh.sendTo(
+        endpoint.id,
+        Uint8List.fromList(utf8.encode(ack)),
+      );
+      pendingRelayAcks.remove(id);
+      pendingRelayAckSenders.remove(id);
+      changed = true;
+    }
+    if (changed) await _persist();
+  }
+
   Future<void> _handleRelay(
     String endpointId,
     Map<String, dynamic> wire,
@@ -612,7 +669,6 @@ class AppState extends ChangeNotifier {
 
     if (envelope.to == me) {
       if (relaySeen.contains(envelope.id)) return;
-      relaySeen.add(envelope.id);
       final Map<String, dynamic>? inner = await openRelayEnvelope(
         identity: _identity!,
         envelope: envelope,
@@ -623,6 +679,8 @@ class AppState extends ChangeNotifier {
         notifyListeners();
         return;
       }
+      // On marque comme vu seulement après déchiffrement réussi.
+      relaySeen.add(envelope.id);
       // N'ajoute pas de contact automatiquement : il faut un appairage réel.
       switch (inner['t']) {
         case 'msg':
@@ -641,6 +699,10 @@ class AppState extends ChangeNotifier {
           senderEp.id,
           Uint8List.fromList(utf8.encode(ack)),
         );
+      } else {
+        // L'expéditeur n'est pas connecté : on garde l'accusé en file.
+        pendingRelayAcks.add(envelope.id);
+        pendingRelayAckSenders[envelope.id] = envelope.from;
       }
       await _persist();
       return;
@@ -1039,7 +1101,17 @@ class AppState extends ChangeNotifier {
 
     if (envelope['k'] == 'relayAck') {
       final String? id = envelope['id'] as String?;
-      if (id != null && relayQueue.containsKey(id)) {
+      final Map<String, dynamic>? entry =
+          id == null ? null : relayQueue[id];
+      final Map<String, dynamic>? env =
+          entry?['env'] as Map<String, dynamic>?;
+      final String? recipient = env?['to'] as String?;
+      // Accusé authentifié : l'expéditeur doit être le destinataire de
+      // l'enveloppe, et l'id doit correspondre.
+      if (id != null &&
+          entry != null &&
+          recipient != null &&
+          _endpointContacts[endpointId] == recipient) {
         relayQueue.remove(id);
         await _persist();
       }
@@ -1138,6 +1210,7 @@ class AppState extends ChangeNotifier {
       await _sendHello(endpointId, reply: true);
     }
 
+    await _flushPendingRelayAcks();
     await _persist();
     await flushQueue(endpointId);
     await _flushOutbox();
@@ -1426,7 +1499,7 @@ class AppState extends ChangeNotifier {
     if (index < 0) return;
     messages = List<ChatMessage>.from(messages)
       ..[index] = update(messages[index]);
-    unawaited(_persist());
+    _schedulePersist();
   }
 
   /// Fait avancer l'état d'un message sans jamais reculer (envoyé, remis, lu).
@@ -1438,7 +1511,7 @@ class AppState extends ChangeNotifier {
     if (next.index <= messages[index].state.index) return;
     messages = List<ChatMessage>.from(messages)
       ..[index] = messages[index].copyWith(state: next);
-    unawaited(_persist());
+    _schedulePersist();
   }
 
   String? contactName(String? contactId) {

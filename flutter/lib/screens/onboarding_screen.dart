@@ -69,6 +69,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     if (!_canStart) return;
     setState(() => _saving = true);
     try {
+      await widget.state.veille.refresh();
       await widget.state.veille.setLevel(widget.state.veille.level);
       await widget.state.acceptTerms();
       if (!mounted) return;

@@ -66,7 +66,7 @@ class VeilleService : Service() {
         const val BOOT = "boot"
         const val LOW_BATTERY = "low_battery_stopped"
         const val APP_VISIBLE = "app_visible"
-        const val QUEUE = "veille-queue.tmp"
+        const val QUEUE = "veille-queue.txt"
 
         const val ECO_WINDOW_MS = 25_000L
         const val ECO_CYCLE_MS = 120_000L
@@ -170,7 +170,14 @@ class VeilleService : Service() {
 
         /** Messages reçus pendant la veille, encore chiffrés. */
         fun drainQueue(context: Context): List<Map<String, String>> {
-            val file = File(context.filesDir, QUEUE)
+            val source = File(context.filesDir, QUEUE)
+            val tmp = File(context.filesDir, "veille-queue.tmp")
+            // On renomme d'abord : on ne lit jamais le fichier pendant
+            // qu'il peut être écrit.
+            if (source.exists()) {
+                source.renameTo(tmp)
+            }
+            val file = if (tmp.exists()) tmp else source
             if (!file.exists()) return emptyList()
             val rows = mutableListOf<Map<String, String>>()
             try {
@@ -278,7 +285,7 @@ class VeilleService : Service() {
             if (!resolution.status.isSuccess) return
             connected.add(endpointId)
             publishCount()
-            sendHello(endpointId)
+            // On n'envoie le profil qu'après vérification de l'identité.
         }
 
         override fun onDisconnected(endpointId: String) {

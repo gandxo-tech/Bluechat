@@ -11,7 +11,7 @@ class VeilleController extends ChangeNotifier {
   final VeillePlatform _platform;
   final DateTime Function() _clock;
 
-  VeilleLevel level = VeilleLevel.normal;
+  VeilleLevel level = VeilleLevel.off;
   DateTime? pausedUntil;
   bool boot = true;
   bool lowBattery = false;

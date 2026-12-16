@@ -1,10 +1,25 @@
 import 'dart:convert';
 
 import 'package:bluechat/data/models.dart';
+import 'package:bluechat/nearby/mesh.dart';
 import 'package:bluechat/state/app_state.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fakes.dart';
+
+class CountingTransport extends FakeTransport {
+  int stops = 0;
+  int starts = 0;
+  @override
+  Future<void> stop() async {
+    stops++;
+  }
+
+  @override
+  Future<void> start(String name) async {
+    starts++;
+  }
+}
 
 Future<void> _settle([int ms = 400]) =>
     Future<void>.delayed(Duration(milliseconds: ms));
@@ -157,5 +172,14 @@ test('envoi instantané vers un contact déjà ajouté : pas d’attente de scan
   expect(pair.a.messages, isNotEmpty);
   expect(pair.a.messages.first.text, 'Message instantané');
   expect(pair.a.mesh.anyConnected, isTrue);
+});
+
+test('refresh ne coupe pas le Bluetooth', () async {
+  final CountingTransport transport = CountingTransport();
+  final MeshController mesh = MeshController(transport);
+  await mesh.start();
+  await mesh.refresh();
+  expect(transport.stops, 0);
+  expect(transport.starts, greaterThanOrEqualTo(2));
 });
 }

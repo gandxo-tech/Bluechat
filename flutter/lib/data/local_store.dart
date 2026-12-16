@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -31,6 +32,9 @@ class LocalStore {
   SecretKey? _key;
   Directory? _root;
   bool _ready = false;
+
+  /// File d'écriture : les snapshots s'enchaînent, jamais en parallèle.
+  Future<void> _queue = Future.value();
 
   bool get isReady => _ready;
 
@@ -120,28 +124,39 @@ class LocalStore {
   }
 
   Future<void> writeSnapshot(Map<String, dynamic> snapshot) async {
-    await init();
-    final List<int> clear = utf8.encode(jsonEncode(snapshot));
-    final SecretBox box = await _aead.encrypt(clear, secretKey: _key!);
-    final Map<String, dynamic> envelope = <String, dynamic>{
-      'v': 1,
-      'n': base64Encode(box.nonce),
-      'c': base64Encode(box.cipherText),
-      'm': base64Encode(box.mac.bytes),
-    };
-    final File file = _dataPath;
-    await file.parent.create(recursive: true);
-    // Écriture atomique : on écrit dans un fichier temporaire, on garde
-    // l'ancien fichier comme .bak, puis on remplace.
-    await _tempPath.writeAsString(jsonEncode(envelope), flush: true);
-    if (await file.exists()) {
-      try {
-        await file.copy(_backupPath.path);
-      } on Object {
-        // ignore
+    final Future<void> previous = _queue;
+    final Completer<void> completer = Completer<void>();
+    _queue = completer.future;
+    await previous;
+    try {
+      await init();
+      final List<int> clear = utf8.encode(jsonEncode(snapshot));
+      final SecretBox box = await _aead.encrypt(clear, secretKey: _key!);
+      final Map<String, dynamic> envelope = <String, dynamic>{
+        'v': 1,
+        'n': base64Encode(box.nonce),
+        'c': base64Encode(box.cipherText),
+        'm': base64Encode(box.mac.bytes),
+      };
+      final File file = _dataPath;
+      await file.parent.create(recursive: true);
+      // Écriture atomique : on écrit dans un fichier temporaire, on garde
+      // l'ancien fichier comme .bak, puis on remplace. Le .bak s'écrit dans
+      // cette même section, jamais en parallèle.
+      await _tempPath.writeAsString(jsonEncode(envelope), flush: true);
+      if (await file.exists()) {
+        try {
+          await file.copy(_backupPath.path);
+        } on Object {
+          // ignore
+        }
       }
+      await _tempPath.rename(file.path);
+      completer.complete();
+    } catch (error) {
+      completer.completeError(error);
+      rethrow;
     }
-    await _tempPath.rename(file.path);
   }
 
   /// Copie locale chiffrée (le contenu reste le même fichier scellé).

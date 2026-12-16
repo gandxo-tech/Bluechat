@@ -168,9 +168,12 @@ class MeshController extends ChangeNotifier {
   }
 
   /// Relance la recherche : geste « tirer pour rafraîchir ».
+  ///
+  /// On ne coupe pas les connexions ni les transferts en cours : on relance
+  /// seulement la publicité et la découverte.
   Future<void> refresh() async {
     _log('Nouvelle recherche demandée');
-    await stop();
+    _started = false;
     await start();
   }
 

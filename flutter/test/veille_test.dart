@@ -243,4 +243,10 @@ void main() {
     expect(controller.boot, isFalse);
     expect(platform.boot, isFalse);
   });
+
+  test('la veille est éteinte par défaut', () {
+    final FakeVeille platform = FakeVeille();
+    final VeilleController controller = VeilleController(platform: platform);
+    expect(controller.level, VeilleLevel.off);
+  });
 }

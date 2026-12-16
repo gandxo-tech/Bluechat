@@ -423,7 +423,11 @@ class MessageBubble extends StatelessWidget {
 
     final Widget bubbleWidget = AnimatedContainer(
           duration: const Duration(milliseconds: 160),
-          margin: EdgeInsets.only(bottom: grouped ? 3 : 8),
+          margin: EdgeInsets.only(
+            bottom: grouped ? 3 : 8,
+            right: out ? 4 : 0,
+            left: out ? 0 : 4,
+          ),
           padding: const EdgeInsets.fromLTRB(10, 7, 10, 6),
           constraints: BoxConstraints(
             maxWidth: MediaQuery.of(context).size.width * 0.78,
@@ -576,6 +580,9 @@ class MessageBubble extends StatelessWidget {
   Widget _statusLine(BuildContext context, Color quiet) {
     if (!message.outgoing) return const SizedBox.shrink();
     final bool sending = message.progress != null && message.progress! < 1;
+    if (!sending && message.state != MessageState.queued) {
+      return const SizedBox.shrink();
+    }
     return Padding(
       padding: const EdgeInsets.only(bottom: 8, right: 4),
       child: Row(

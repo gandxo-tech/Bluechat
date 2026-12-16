@@ -802,7 +802,9 @@ void main() {
       '24-clavier-renard',
       ChatScreen(state: await _state(), contactId: 'contact-1'),
       after: (WidgetTester tester) async {
-        await tester.tap(find.byTooltip('Ouvrir les autocollants'));
+        await tester.tap(find.byTooltip('Plus d\'actions'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Autocollants'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Renard Gandxo').first);
         await tester.pumpAndSettle();

@@ -1016,20 +1016,20 @@ class _ChatScreenState extends State<ChatScreen> {
                     clipBehavior: Clip.none,
                     children: <Widget>[
                       BcAvatar(
-                        pseudo: title,
+                        pseudo: title.isEmpty ? '?' : title.substring(0, 1),
                         photoPath: _state.contactPhotoFor(_contactId),
                         size: 40,
                       ),
                       Positioned(
-                        right: 0,
-                        bottom: 0,
+                        right: 2,
+                        bottom: 2,
                         child: Container(
-                          width: 12,
-                          height: 12,
+                          width: 10,
+                          height: 10,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: const Color(0xFF35C37A),
-                            border: Border.all(color: Colors.white, width: 2),
+                            border: Border.all(color: Colors.white, width: 1.5),
                           ),
                         ),
                       ),
@@ -1698,8 +1698,49 @@ class _Composer extends StatelessWidget {
                 border: Border.all(color: Bc.line),
               ),
               child: IconButton(
-                onPressed: onAttach,
-                tooltip: 'Envoyer une pièce jointe',
+                onPressed: () => showModalBottomSheet<void>(
+                  context: context,
+                  builder: (BuildContext sheet) => SafeArea(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        ListTile(
+                          leading: BcIcon(name: BcIconName.attach, color: Bc.blue),
+                          title: const Text('Joindre un fichier'),
+                          onTap: () {
+                            Navigator.of(sheet).pop();
+                            onAttach();
+                          },
+                        ),
+                        ListTile(
+                          leading: BcIcon(name: BcIconName.mix, color: Bc.blue),
+                          title: const Text('Autocollants'),
+                          onTap: () {
+                            Navigator.of(sheet).pop();
+                            onStickers();
+                          },
+                        ),
+                        ListTile(
+                          leading: BcIcon(name: BcIconName.smile, color: Bc.blue),
+                          title: const Text('Émojis'),
+                          onTap: () {
+                            Navigator.of(sheet).pop();
+                            onEmoji();
+                          },
+                        ),
+                        ListTile(
+                          leading: BcIcon(name: BcIconName.mic, color: Bc.blue),
+                          title: const Text('Note vocale'),
+                          onTap: () {
+                            Navigator.of(sheet).pop();
+                            onAttach();
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                tooltip: 'Plus d\'actions',
                 icon: BcIcon(name: BcIconName.plus, color: Bc.blue),
               ),
             ),
@@ -1736,25 +1777,7 @@ class _Composer extends StatelessWidget {
                 ),
               ),
             ),
-            IconButton(
-              onPressed: onStickers,
-              tooltip: stickerOpen
-                  ? 'Fermer les autocollants'
-                  : 'Ouvrir les autocollants',
-              icon: BcIcon(
-                name: BcIconName.mix,
-                color: stickerOpen ? Bc.blueSoft : Bc.muted,
-              ),
-            ),
-            IconButton(
-              onPressed: onEmoji,
-              tooltip: emojiOpen ? 'Fermer le clavier' : 'Ouvrir les émojis',
-              icon: BcIcon(
-                name: BcIconName.smile,
-                color: emojiOpen ? Bc.blueSoft : Bc.muted,
-              ),
-            ),
-            const SizedBox(width: 2),
+            const SizedBox(width: 6),
             SizedBox(
               width: 46,
               height: 46,

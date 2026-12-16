@@ -148,7 +148,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Ouvrir les émojis'));
+    await tester.tap(find.byTooltip('Plus d\'actions'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Émojis'));
     await tester.pumpAndSettle();
     expect(find.byType(EmojiPicker), findsOneWidget);
 

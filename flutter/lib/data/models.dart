@@ -1,3 +1,7 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart' as hashing;
+
 import 'safety.dart';
 
 /// Apparence de l'application.
@@ -558,10 +562,14 @@ class NearbyContact {
   }
 
   /// Code court et lisible du téléphone, pour comparer deux appareils.
+  /// Identique au SHA-256 de la clé publique (comme le code de ce téléphone).
   String get fingerprint {
-    final String clean = publicKey.replaceAll(RegExp(r'[^A-Za-z0-9+/=]'), '');
-    final String tail = clean.length > 12 ? clean.substring(0, 12) : clean;
-    return tail.toUpperCase();
+    try {
+      final List<int> bytes = base64Decode(publicKey);
+      return hashing.sha256.convert(bytes).toString().substring(0, 12).toUpperCase();
+    } on Object {
+      return publicKey.replaceAll(RegExp(r'[^A-Za-z0-9]'), '').toUpperCase();
+    }
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{

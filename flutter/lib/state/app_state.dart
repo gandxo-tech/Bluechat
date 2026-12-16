@@ -1196,9 +1196,15 @@ class AppState extends ChangeNotifier {
   }
 
   bool _appliesTo(ChatMessage message, String contactId) {
-    if (message.roomId == null) return true;
-    final Room? room = roomById(message.roomId!);
-    return room != null && room.members.contains(contactId);
+    if (message.roomId != null) {
+      final Room? room = roomById(message.roomId!);
+      return room != null && room.members.contains(contactId);
+    }
+    // Un message direct sans destinataire précis (mis en file hors ligne)
+    // peut partir vers le premier contact connecté. Un message dont le
+    // destinataire est connu ne part qu vers ce contact.
+    if (message.contactId == null) return true;
+    return message.contactId == contactId;
   }
 
   Future<void> sendText(
@@ -1794,6 +1800,23 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> deleteConversation({String? contactId, String? roomId}) async {
+    final List<ChatMessage> removed = messages
+        .where(
+          (ChatMessage item) => roomId != null
+              ? item.roomId == roomId
+              : item.roomId == null && item.contactId == contactId,
+        )
+        .toList();
+    for (final ChatMessage item in removed) {
+      final String? path = item.filePath;
+      if (path == null || path.isEmpty) continue;
+      try {
+        final File file = File(path);
+        if (await file.exists()) await file.delete();
+      } on Object {
+        // ignore
+      }
+    }
     messages = messages
         .where(
           (ChatMessage item) => roomId != null
@@ -3058,6 +3081,12 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _finishIncoming(_IncomingTransfer transfer, File part) async {
+    // Évite un doublon si le même transfert est terminé deux fois.
+    if (messages.any((ChatMessage item) => item.id == transfer.msgId)) {
+      await part.delete();
+      _incoming.remove(transfer.id);
+      return;
+    }
     final String dir = await store.attachmentsDir();
     final String safeName = transfer.name.replaceAll(
       RegExp(r'[^A-Za-z0-9._-]'),
@@ -3134,19 +3163,24 @@ class AppState extends ChangeNotifier {
           item.state != MessageState.delivered &&
           item.state != MessageState.read,
     )) {
-      final Room? room = message.roomId == null
-          ? null
-          : roomById(message.roomId!);
-      MeshEndpoint? endpoint;
-      if (room != null) {
-        for (final String memberId in room.members) {
-          endpoint = mesh.endpointForContact(memberId);
-          if (endpoint != null) break;
+      String? recipientId;
+      if (message.roomId != null) {
+        final Room? room = roomById(message.roomId!);
+        if (room != null) {
+          for (final String memberId in room.members) {
+            if (mesh.endpointForContact(memberId) != null) {
+              recipientId = memberId;
+              break;
+            }
+          }
         }
+      } else {
+        recipientId = message.contactId;
       }
-      endpoint ??= mesh.connectedEndpoints.isEmpty
+      // Choisir l'endpoint du destinataire, jamais le premier connecté.
+      final MeshEndpoint? endpoint = recipientId == null
           ? null
-          : mesh.connectedEndpoints.first;
+          : mesh.endpointForContact(recipientId);
       if (endpoint == null) continue;
       final String? contactId = endpoint.contactId;
       if (contactId == null) continue;

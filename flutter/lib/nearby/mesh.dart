@@ -58,6 +58,7 @@ class MeshController extends ChangeNotifier {
   StreamSubscription<NearbySignal>? _subscription;
   AppState? _owner;
   bool _starting = false;
+  bool _started = false;
   bool _disposed = false;
 
   MeshStatus status = MeshStatus.stopped;
@@ -109,6 +110,7 @@ class MeshController extends ChangeNotifier {
 
   /// Démarre la découverte et la publicité. Demande les permissions au bon moment.
   Future<void> start() async {
+    if (_started) return;
     if (_starting) return;
     _starting = true;
     _subscription ??= transport.signals.listen(_onSignal);
@@ -152,6 +154,7 @@ class MeshController extends ChangeNotifier {
       advertising = true;
       discovering = true;
       status = MeshStatus.looking;
+      _started = true;
       notice = null;
       _log('Publicité : « $advertisingName »');
       _log('Recherche des appareils à portée');
@@ -182,6 +185,7 @@ class MeshController extends ChangeNotifier {
     endpoints.clear();
     pending.clear();
     status = MeshStatus.stopped;
+    _started = false;
     _log('Recherche arrêtée');
     _notify();
   }
@@ -275,15 +279,6 @@ class MeshController extends ChangeNotifier {
       case 'endpointFound':
         endpoints[signal.id] = MeshEndpoint(id: signal.id, name: signal.name);
         _log('Appareil trouvé : « ${signal.name} »');
-        // Contact déjà ajouté : on reconnecte tout de suite, sans attendre
-        // une nouvelle demande d'appairage manuelle.
-        final bool knownFound = _owner?.contacts.values.any(
-              (NearbyContact c) => c.name == signal.name,
-            ) ??
-            false;
-        if (knownFound && !(endpoints[signal.id]?.connected ?? false)) {
-          unawaited(connect(signal.id));
-        }
       case 'endpointLost':
         final MeshEndpoint? endpoint = endpoints[signal.id];
         if (endpoint != null && !endpoint.connected) {
@@ -306,16 +301,6 @@ class MeshController extends ChangeNotifier {
         _log(
           'Appairage proposé par « $name », code ${signal.data['code'] ?? '----'}',
         );
-        // Contact déjà ajouté : on accepte automatiquement la connexion pour
-        // ne pas bloquer l'envoi sur une confirmation manuelle.
-        final bool incoming = signal.data['incoming'] == true;
-        final bool knownInit = _owner?.contacts.values.any(
-              (NearbyContact c) => c.name == name,
-            ) ??
-            false;
-        if (incoming && knownInit) {
-          unawaited(accept(signal.id));
-        }
       case 'connected':
         final MeshEndpoint endpoint =
             endpoints[signal.id] ??

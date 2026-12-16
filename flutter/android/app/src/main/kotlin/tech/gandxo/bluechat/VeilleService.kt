@@ -246,9 +246,11 @@ class VeilleService : Service() {
                 File(filesDir, QUEUE).appendText(line)
             } catch (_: Exception) {
             }
-            // Le contenu reste chiffré ici : la notification ne montre que
-            // le nom public de l'appareil et « Nouveau message ».
-            notifyMessage(endpointId)
+            // On ne notifie que les vrais messages, pas le hello de veille.
+            val text = try { String(bytes, Charsets.UTF_8) } catch (_: Exception) { "" }
+            if (!text.contains("\"k\":\"hello\"")) {
+                notifyMessage(endpointId)
+            }
         }
 
         override fun onPayloadTransferUpdate(endpointId: String, update: PayloadTransferUpdate) {}
@@ -325,10 +327,8 @@ class VeilleService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        startForegroundCompat()
         when (intent?.action) {
             ACTION_STOP -> {
-                // Le bouton « Arrêter » coupe aussi la reprise au redémarrage.
                 prefs.edit().putString(LEVEL, "aucune").apply()
                 stopEverything()
                 stopSelf()
@@ -343,10 +343,16 @@ class VeilleService : Service() {
             }
         }
         if (!canWatch(this)) {
-            stopEverything()
             stopSelf()
             return START_NOT_STICKY
         }
+        // Android 14+ : la permission Bluetooth doit être vérifiée avant le
+        // service au premier plan.
+        if (!hasBluetoothPermission()) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        startForegroundCompat()
         // Un seul client Bluetooth à la fois : l'app visible garde la main.
         if (prefs.getBoolean(APP_VISIBLE, false)) {
             stopNearby()

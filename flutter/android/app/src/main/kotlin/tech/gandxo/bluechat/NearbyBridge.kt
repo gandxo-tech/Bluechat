@@ -194,7 +194,12 @@ class NearbyBridge(private val context: Context) {
 
     private fun start(name: String, serviceId: String) {
         advertisingName = name
-        stop()
+        // Idempotent : ne pas couper les connexions deja etablies.
+        if (advertising && discovering) return
+        client.stopAdvertising()
+        client.stopDiscovery()
+        advertising = false
+        discovering = false
 
         val advertisingOptions = AdvertisingOptions.Builder().setStrategy(STRATEGY).build()
         advertising = true

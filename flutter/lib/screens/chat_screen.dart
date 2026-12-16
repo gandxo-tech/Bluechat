@@ -94,7 +94,6 @@ class _ChatScreenState extends State<ChatScreen> {
     _field.addListener(_onTyping);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       _jumpToEnd();
-      await _state.startNearby();
       await _state.markConversationRead(contactId: _contactId);
       await _state.resumeTransfers();
       final String? focusId = widget.focusMessageId;

@@ -40,19 +40,42 @@ class LocalStore {
   }
 
   File get _dataPath => File('${_documents.path}/$_dataFile');
+  File get _backupPath => File('${_documents.path}/$_dataFile.bak');
+  File get _tempPath => File('${_documents.path}/$_dataFile.tmp');
 
   Directory get _backupsPath => Directory('${_documents.path}/$_backupDir');
 
   Future<void> init() async {
     if (_ready) return;
     _root = await getApplicationDocumentsDirectory();
-    String? stored = await _secure.read(key: _keyName);
+    String? stored;
+    try {
+      stored = await _secure.read(key: _keyName);
+    } on Object {
+      stored = null;
+    }
     if (stored == null) {
       final List<int> fresh = List<int>.generate(32, (_) => _random.nextInt(256));
       stored = base64Encode(fresh);
-      await _secure.write(key: _keyName, value: stored);
+      try {
+        await _secure.write(key: _keyName, value: stored);
+      } on Object {
+        // Keystore indisponible : on continue avec la clé en mémoire.
+      }
     }
-    _key = SecretKey(base64Decode(stored));
+    try {
+      _key = SecretKey(base64Decode(stored));
+    } on Object {
+      // Clé corrompue ou perdue : on régénère.
+      final List<int> fresh = List<int>.generate(32, (_) => _random.nextInt(256));
+      stored = base64Encode(fresh);
+      try {
+        await _secure.write(key: _keyName, value: stored);
+      } on Object {
+        // ignore
+      }
+      _key = SecretKey(base64Decode(stored));
+    }
     _ready = true;
   }
 
@@ -61,19 +84,39 @@ class LocalStore {
     final File file = _dataPath;
     if (!await file.exists()) return null;
     try {
-      final Map<String, dynamic> envelope =
-          jsonDecode(await file.readAsString()) as Map<String, dynamic>;
-      final SecretBox box = SecretBox(
-        base64Decode(envelope['c'] as String),
-        nonce: base64Decode(envelope['n'] as String),
-        mac: Mac(base64Decode(envelope['m'] as String)),
-      );
-      final List<int> clear = await _aead.decrypt(box, secretKey: _key!);
-      return jsonDecode(utf8.decode(clear)) as Map<String, dynamic>;
+      return await _readFile(file);
     } on Object {
-      // Fichier illisible ou clé changée : on repart d'un état vide.
-      return null;
+      // Fichier principal illisible : on tente la sauvegarde .bak.
+      if (await _backupPath.exists()) {
+        try {
+          final Map<String, dynamic>? data = await _readFile(_backupPath);
+          if (data != null) {
+            // Restaure la sauvegarde comme fichier principal.
+            try {
+              await _backupPath.copy(_dataPath.path);
+            } on Object {
+              // ignore
+            }
+            return data;
+          }
+        } on Object {
+          // ignore
+        }
+      }
+      throw StateError('Données illisibles : fichier corrompu');
     }
+  }
+
+  Future<Map<String, dynamic>> _readFile(File file) async {
+    final Map<String, dynamic> envelope =
+        jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+    final SecretBox box = SecretBox(
+      base64Decode(envelope['c'] as String),
+      nonce: base64Decode(envelope['n'] as String),
+      mac: Mac(base64Decode(envelope['m'] as String)),
+    );
+    final List<int> clear = await _aead.decrypt(box, secretKey: _key!);
+    return jsonDecode(utf8.decode(clear)) as Map<String, dynamic>;
   }
 
   Future<void> writeSnapshot(Map<String, dynamic> snapshot) async {
@@ -88,7 +131,17 @@ class LocalStore {
     };
     final File file = _dataPath;
     await file.parent.create(recursive: true);
-    await file.writeAsString(jsonEncode(envelope), flush: true);
+    // Écriture atomique : on écrit dans un fichier temporaire, on garde
+    // l'ancien fichier comme .bak, puis on remplace.
+    await _tempPath.writeAsString(jsonEncode(envelope), flush: true);
+    if (await file.exists()) {
+      try {
+        await file.copy(_backupPath.path);
+      } on Object {
+        // ignore
+      }
+    }
+    await _tempPath.rename(file.path);
   }
 
   /// Copie locale chiffrée (le contenu reste le même fichier scellé).

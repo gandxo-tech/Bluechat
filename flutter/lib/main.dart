@@ -143,6 +143,13 @@ class _RootState extends State<_Root> {
     _stage = _initialStage();
     _decided = widget.state.hasProfile;
     widget.state.addListener(_onState);
+    if (widget.bootError != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erreur de chargement : ${widget.bootError}')),
+        );
+      });
+    }
   }
 
   @override

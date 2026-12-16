@@ -66,7 +66,7 @@ class VeilleService : Service() {
         const val BOOT = "boot"
         const val LOW_BATTERY = "low_battery_stopped"
         const val APP_VISIBLE = "app_visible"
-        const val QUEUE = "veille-queue.txt"
+        const val QUEUE = "veille-queue.tmp"
 
         const val ECO_WINDOW_MS = 25_000L
         const val ECO_CYCLE_MS = 120_000L
@@ -241,16 +241,25 @@ class VeilleService : Service() {
         override fun onPayloadReceived(endpointId: String, payload: Payload) {
             if (payload.type != Payload.Type.BYTES) return
             val bytes = payload.asBytes() ?: return
+            val text = try { String(bytes, Charsets.UTF_8) } catch (_: Exception) { "" }
+            // On ne notifie et n'enfile que les vrais messages.
+            val isControl = text.contains("\"k\":\"hello\"") ||
+                text.contains("\"k\":\"ack\"") ||
+                text.contains("\"k\":\"relayAck\"") ||
+                text.contains("\"k\":\"relay\"")
+            if (isControl) return
             val line = "$endpointId|${Base64.encodeToString(bytes, Base64.NO_WRAP)}\n"
             try {
-                File(filesDir, QUEUE).appendText(line)
+                val file = File(filesDir, QUEUE)
+                // Borne la file : 200 entrées ou 1 Mo.
+                if (file.exists() && (file.length() > 1_000_000 ||
+                        file.readLines().size >= 200)) {
+                    return
+                }
+                file.appendText(line)
             } catch (_: Exception) {
             }
-            // On ne notifie que les vrais messages, pas le hello de veille.
-            val text = try { String(bytes, Charsets.UTF_8) } catch (_: Exception) { "" }
-            if (!text.contains("\"k\":\"hello\"")) {
-                notifyMessage(endpointId)
-            }
+            notifyMessage(endpointId)
         }
 
         override fun onPayloadTransferUpdate(endpointId: String, update: PayloadTransferUpdate) {}
@@ -617,9 +626,10 @@ class VeilleService : Service() {
         val open = PendingIntent.getActivity(
             this,
             10,
-            Intent(this, MainActivity::class.java).apply {
+                            Intent(this, MainActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 putExtra("open_endpoint", endpointId)
+                putExtra("open_veille", true)
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )

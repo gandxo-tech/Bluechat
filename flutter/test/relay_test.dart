@@ -149,4 +149,55 @@ void main() {
     expect(state.relayActive, isFalse);
     expect(state.relayStateLabel, contains('15'));
   });
+
+  test('enveloppe forgée avec une autre clé est rejetée', () async {
+    final (SimpleKeyPair alice, String alicePub) = await phone(11);
+    final (SimpleKeyPair carol, String carolPub) = await phone(12);
+    final (SimpleKeyPair eve, String evePub) = await phone(13);
+    final String aliceId = AppState.contactIdFor(base64Decode(alicePub));
+    final String carolId = AppState.contactIdFor(base64Decode(carolPub));
+
+    // Eve forge une enveloppe prétendant venir d'Alice.
+    final RelayEnvelope forged = await buildRelayEnvelope(
+      senderIdentity: eve,
+      senderPublic: base64Decode(evePub),
+      senderName: 'Eve',
+      from: aliceId,
+      to: carolId,
+      recipientPublicBase64: carolPub,
+      messageId: 'm-forged',
+      payload: <String, dynamic>{'t': 'msg', 'id': 'm-forged', 'text': 'faux'},
+    );
+    final Map<String, dynamic>? opened = await openRelayEnvelope(
+      identity: carol,
+      envelope: forged,
+      myContactId: carolId,
+    );
+    expect(opened, isNull);
+  });
+
+  test('enveloppe légitime est acceptée', () async {
+    final (SimpleKeyPair alice, String alicePub) = await phone(21);
+    final (SimpleKeyPair carol, String carolPub) = await phone(22);
+    final String aliceId = AppState.contactIdFor(base64Decode(alicePub));
+    final String carolId = AppState.contactIdFor(base64Decode(carolPub));
+
+    final RelayEnvelope env = await buildRelayEnvelope(
+      senderIdentity: alice,
+      senderPublic: base64Decode(alicePub),
+      senderName: 'Alice',
+      from: aliceId,
+      to: carolId,
+      recipientPublicBase64: carolPub,
+      messageId: 'm-ok',
+      payload: <String, dynamic>{'t': 'msg', 'id': 'm-ok', 'text': 'vrai'},
+    );
+    final Map<String, dynamic>? opened = await openRelayEnvelope(
+      identity: carol,
+      envelope: env,
+      myContactId: carolId,
+    );
+    expect(opened?['text'], 'vrai');
+  });
+
 }

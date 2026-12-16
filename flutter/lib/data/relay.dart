@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart' as hashing;
 import 'package:cryptography/cryptography.dart';
 
 /// Enveloppe de relais : chiffrée pour le destinataire seul.
@@ -120,8 +121,10 @@ Future<SecretKey> _relayKey({
   );
 }
 
-/// Scelle le contenu pour le destinataire. L'expéditeur a besoin de sa clé
-/// publique, pas d'une connexion directe.
+/// Scelle le contenu pour le destinataire. La clé de relais est dérivée par
+/// ECDH entre la clé privée d'identité de l'expéditeur et la clé publique du
+/// destinataire : le destinataire recalcule avec sa privée et fromPub et
+/// authentifie ainsi from et fromPub.
 Future<RelayEnvelope> buildRelayEnvelope({
   required SimpleKeyPair senderIdentity,
   required List<int> senderPublic,
@@ -135,9 +138,8 @@ Future<RelayEnvelope> buildRelayEnvelope({
   List<String> path = const <String>[],
   int? at,
 }) async {
-  final SimpleKeyPair ephemeral = await X25519().newKeyPair();
   final SecretKey key = await _relayKey(
-    mine: ephemeral,
+    mine: senderIdentity,
     peerPublicBase64: recipientPublicBase64,
     from: from,
     to: to,
@@ -149,7 +151,7 @@ Future<RelayEnvelope> buildRelayEnvelope({
     from: from,
     fromPub: base64Encode(senderPublic),
     fromName: senderName,
-    epk: await _ephemeralPublicBase64(ephemeral),
+    epk: base64Encode(senderPublic),
     hops: hops,
     path: path.isEmpty ? <String>[from] : path,
     at: stamp,
@@ -176,12 +178,23 @@ Future<RelayEnvelope> buildRelayEnvelope({
 
 /// Ouvre une enveloppe avec la clé privée du destinataire.
 /// Renvoie null si l'enveloppe n'est pas pour ce téléphone ou est illisible.
+String _contactIdForRelay(List<int> publicKey) =>
+    hashing.sha256.convert(publicKey).toString().substring(0, 16);
+
 Future<Map<String, dynamic>?> openRelayEnvelope({
   required SimpleKeyPair identity,
   required RelayEnvelope envelope,
   required String myContactId,
 }) async {
   if (envelope.to != myContactId) return null;
+  // Vérifie que fromPub correspond bien à from : empêche l'usurpation.
+  try {
+    if (_contactIdForRelay(base64Decode(envelope.fromPub)) != envelope.from) {
+      return null;
+    }
+  } on Object {
+    return null;
+  }
   try {
     final SecretKey key = await _relayKey(
       mine: identity,

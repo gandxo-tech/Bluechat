@@ -584,7 +584,6 @@ class AppState extends ChangeNotifier {
         if (await mesh.sendTo(endpoint.id, bytes)) sent = true;
       }
       if (!sent) continue;
-      relayQueue.remove(envelope.id);
       sentCount += 1;
       final int hops = target != null
           ? 0
@@ -624,20 +623,24 @@ class AppState extends ChangeNotifier {
         notifyListeners();
         return;
       }
-      if (!contacts.containsKey(envelope.from) &&
-          envelope.fromPub.isNotEmpty) {
-        contacts[envelope.from] = NearbyContact(
-          id: envelope.from,
-          name: envelope.fromName,
-          publicKey: envelope.fromPub,
-          lastSeen: DateTime.now(),
-        );
-      }
+      // N'ajoute pas de contact automatiquement : il faut un appairage réel.
       switch (inner['t']) {
         case 'msg':
           await _handleIncomingText('', envelope.from, inner);
         case 'loc':
           await _handleIncomingLocation(envelope.from, inner);
+      }
+      // Accusé de réception pour que l'expéditeur retire l'enveloppe.
+      final MeshEndpoint? senderEp = mesh.endpointForContact(envelope.from);
+      if (senderEp != null) {
+        final String ack = jsonEncode(<String, dynamic>{
+          'k': 'relayAck',
+          'id': envelope.id,
+        });
+        await mesh.sendTo(
+          senderEp.id,
+          Uint8List.fromList(utf8.encode(ack)),
+        );
       }
       await _persist();
       return;
@@ -1031,6 +1034,15 @@ class AppState extends ChangeNotifier {
 
     if (envelope['k'] == 'relay') {
       await _handleRelay(endpointId, envelope);
+      return;
+    }
+
+    if (envelope['k'] == 'relayAck') {
+      final String? id = envelope['id'] as String?;
+      if (id != null && relayQueue.containsKey(id)) {
+        relayQueue.remove(id);
+        await _persist();
+      }
       return;
     }
 

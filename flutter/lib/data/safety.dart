@@ -29,7 +29,7 @@ enum SafetyLevel {
 
   static SafetyLevel fromId(String? value) => SafetyLevel.values.firstWhere(
     (SafetyLevel item) => item.id == value,
-    orElse: () => SafetyLevel.off,
+    orElse: () => SafetyLevel.warn,
   );
 
   String get id => name;

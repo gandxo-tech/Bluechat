@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:bluechat/data/app_info.dart';
 import 'package:bluechat/screens/blocked_contacts_screen.dart';
 import 'package:bluechat/screens/chat_screen.dart';
+import 'package:bluechat/screens/device_profile_screen.dart';
 import 'package:bluechat/screens/conversations_screen.dart';
 import 'package:bluechat/data/avatar.dart';
 import 'package:bluechat/data/veille.dart';
@@ -86,6 +87,7 @@ Map<String, dynamic> _snapshot() {
         'out': true,
         'state': 'read',
         'contact': 'contact-1',
+        'safety': 'off',
       },
       <String, dynamic>{
         'id': 'm2',
@@ -94,6 +96,7 @@ Map<String, dynamic> _snapshot() {
         'out': false,
         'state': 'received',
         'contact': 'contact-1',
+        'safety': 'off',
       },
       <String, dynamic>{
         'id': 'm3',
@@ -102,6 +105,7 @@ Map<String, dynamic> _snapshot() {
         'out': true,
         'state': 'sent',
         'contact': 'contact-1',
+        'safety': 'off',
       },
       <String, dynamic>{
         'id': 'm4',
@@ -494,6 +498,16 @@ void main() {
       tester,
       '02-conversation',
       ChatScreen(state: await _state(), contactId: 'contact-1'),
+    );
+  });
+
+  testWidgets('41 appareil', (WidgetTester tester) async {
+    Bc.apply(Brightness.light);
+    await _capture(
+      tester,
+      '41-appareil',
+      DeviceProfileScreen(state: await _state(), contactId: 'contact-1'),
+      pixelRatio: 3,
     );
   });
 

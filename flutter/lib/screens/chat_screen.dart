@@ -1787,7 +1787,7 @@ class _Composer extends StatelessWidget {
                   padding: EdgeInsets.zero,
                   backgroundColor: canSend
                       ? Bc.blue
-                      : Bc.blue.withValues(alpha: dark ? 0.28 : 0.2),
+                      : Bc.blue.withValues(alpha: 0.55),
                   shape: const CircleBorder(),
                 ),
                 child: BcIcon(

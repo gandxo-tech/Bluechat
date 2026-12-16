@@ -8,6 +8,7 @@ import '../theme/bc_theme.dart';
 import '../theme/bc_widgets.dart';
 import '../widgets/bc_avatar.dart';
 import 'chat_screen.dart';
+import 'device_profile_screen.dart';
 import 'diagnostics_screen.dart';
 import '../widgets/bc_states.dart';
 
@@ -87,104 +88,11 @@ class _ContactsScreenState extends State<ContactsScreen> {
   }
 
   Future<void> _profile(NearbyContact contact) async {
-    final bool blocked = _state.isBlocked(contact.id);
-    await showModalBottomSheet<void>(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
-      ),
-      builder: (BuildContext sheet) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Row(
-                children: <Widget>[
-                  BcAvatar(
-                    pseudo: _state.contactName(contact.id) ?? contact.name,
-                    photoPath: contact.photoPath,
-                    size: 56,
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(
-                          _state.contactName(contact.id) ?? contact.name,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          contact.bio.isEmpty
-                              ? 'Pas de bio partagée.'
-                              : contact.bio,
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            color: Bc.muted,
-                            height: 1.4,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              _Line('Nom diffusé', contact.name),
-              _Line('Code du téléphone', contact.fingerprint),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Text(
-                  'Un code court qui identifie le téléphone de ton contact. S\'il est identique des deux côtés, c\'est bien lui.',
-                  style: TextStyle(fontSize: 11, color: Bc.muted, height: 1.45),
-                ),
-              ),
-              _Line('Identifiant', contact.id.toUpperCase()),
-              _Line('Vu', BcFormat.relative(contact.lastSeen)),
-              const SizedBox(height: 12),
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: BcGhost(
-                      label: 'Écrire',
-                      icon: BcIconName.send,
-                      expand: true,
-                      onPressed: () {
-                        Navigator.of(sheet).pop();
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (BuildContext context) => ChatScreen(
-                              state: _state,
-                              contactId: contact.id,
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: BcGhost(
-                      label: blocked ? 'Débloquer' : 'Bloquer',
-                      icon: BcIconName.userX,
-                      danger: !blocked,
-                      expand: true,
-                      onPressed: () async {
-                        await _state.setBlocked(contact.id, !blocked);
-                        if (sheet.mounted) Navigator.of(sheet).pop();
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) => DeviceProfileScreen(
+          state: _state,
+          contactId: contact.id,
         ),
       ),
     );

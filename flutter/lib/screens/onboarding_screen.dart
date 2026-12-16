@@ -90,24 +90,73 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final bool last = _index == _pageCount - 1;
 
     return Scaffold(
-      body: GridBackground(
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: <Color>[Color(0xFFFFFFFF), Color(0xFFDCE6FF)],
+          ),
+        ),
         child: SafeArea(
           child: Column(
             children: <Widget>[
-              BcHeader(
-                title: 'Bluechat',
-                subtitle: 'Sans internet · chiffré',
-                trailing: Padding(
-                  padding: const EdgeInsets.only(right: 12),
-                  child: Text(
-                    '0${_index + 1} / 0$_pageCount',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      letterSpacing: 1.2,
-                      fontWeight: FontWeight.w600,
-                      color: Bc.muted,
+              if (_index == 0)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(0, 18, 0, 6),
+                  child: Column(
+                    children: <Widget>[
+                      Stack(
+                      alignment: Alignment.center,
+                      children: <Widget>[
+                        Container(
+                          width: 110,
+                          height: 110,
+                          decoration: const BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Color(0xFFDDE1FF),
+                          ),
+                        ),
+                        Container(
+                          width: 72,
+                          height: 72,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Bc.blue,
+                          ),
+                          child: const Center(
+                            child: Text(
+                              'B',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 34,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Bluechat',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.w800,
+                        color: Bc.white,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Sans internet · chiffré',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: Bc.muted,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               Expanded(
@@ -115,15 +164,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   controller: _controller,
                   physics: const BouncingScrollPhysics(),
                   onPageChanged: (int value) => setState(() => _index = value),
-                  children: <Widget>[
+                                        children: <Widget>[
                     const _SlideView(
                       title: 'Envoie un message sans internet.',
                       body:
                           'Bluechat relie deux téléphones proches par Bluetooth. '
                           'Aucun réseau mobile, aucun wifi.',
-                      art: _ArtKind.relay,
-                      image: 'assets/entree/message-qui-voyage.png',
-                      imageColor: Color(0xFFE5EBF3),
                     ),
                     const _SlideView(
                       title: 'Aucun compte, aucun serveur.',
@@ -251,14 +297,14 @@ class _SlideView extends StatelessWidget {
   const _SlideView({
     required this.title,
     required this.body,
-    required this.art,
+    this.art,
     this.image,
     this.imageColor,
   });
 
   final String title;
   final String body;
-  final _ArtKind art;
+  final _ArtKind? art;
   final String? image;
   final Color? imageColor;
 
@@ -274,20 +320,22 @@ class _SlideView extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              SizedBox(
-                height: artHeight.clamp(150.0, 300.0),
-                width: double.infinity,
-                child: image == null
-                    ? CustomPaint(
-                        painter: _IllustrationPainter(kind: art),
-                        size: Size.infinite,
-                      )
-                    : ColoredBox(
-                        color: imageColor ?? const Color(0xFFF7F9FC),
-                        child: Image.asset(image!, fit: BoxFit.contain),
-                      ),
-              ),
-              const SizedBox(height: 18),
+              if (art != null || image != null) ...<Widget>[
+                SizedBox(
+                  height: artHeight.clamp(150.0, 300.0),
+                  width: double.infinity,
+                  child: image == null
+                      ? CustomPaint(
+                          painter: _IllustrationPainter(kind: art!),
+                          size: Size.infinite,
+                        )
+                      : ColoredBox(
+                          color: imageColor ?? const Color(0xFFF7F9FC),
+                          child: Image.asset(image!, fit: BoxFit.contain),
+                        ),
+                ),
+                const SizedBox(height: 18),
+              ],
               BcTitle(title, size: 30),
               const SizedBox(height: 12),
               Text(

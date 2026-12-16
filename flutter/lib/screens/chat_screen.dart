@@ -1011,11 +1011,29 @@ class _ChatScreenState extends State<ChatScreen> {
               children: <Widget>[
                 BcHeader(
                   title: title,
-                  subtitle: 'chiffré · à portée',
-                  avatar: BcAvatar(
-                    pseudo: title,
-                    photoPath: _state.contactPhotoFor(_contactId),
-                    size: 40,
+                  subtitle: 'À portée',
+                  avatar: Stack(
+                    clipBehavior: Clip.none,
+                    children: <Widget>[
+                      BcAvatar(
+                        pseudo: title,
+                        photoPath: _state.contactPhotoFor(_contactId),
+                        size: 40,
+                      ),
+                      Positioned(
+                        right: 0,
+                        bottom: 0,
+                        child: Container(
+                          width: 12,
+                          height: 12,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: const Color(0xFF35C37A),
+                            border: Border.all(color: Colors.white, width: 2),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                   onBack: () => Navigator.of(context).pop(),
                   trailing: Row(
@@ -1030,13 +1048,30 @@ class _ChatScreenState extends State<ChatScreen> {
                           color: Bc.blue,
                         ),
                       ),
-                      IconButton(
-                        onPressed: _conversationMenu,
-                        tooltip: 'Options',
-                        icon: BcIcon(
-                          name: BcIconName.more,
-                          size: 20,
-                          color: Bc.blue,
+                      Container(
+                        width: 40,
+                        height: 40,
+                        margin: const EdgeInsets.only(left: 4),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Colors.white,
+                          border: Border.all(color: Bc.line),
+                          boxShadow: const <BoxShadow>[
+                            BoxShadow(
+                              color: Color(0x14000000),
+                              blurRadius: 6,
+                              offset: Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: IconButton(
+                          onPressed: _conversationMenu,
+                          tooltip: 'Options',
+                          icon: BcIcon(
+                            name: BcIconName.more,
+                            size: 20,
+                            color: Bc.blue,
+                          ),
                         ),
                       ),
                     ],
@@ -1645,7 +1680,7 @@ class _Composer extends StatelessWidget {
         bottom > 0 || emojiOpen || stickerOpen ? 8 : 12,
       ),
       decoration: BoxDecoration(
-        color: Bc.bg,
+        color: Colors.white,
         border: Border(top: BorderSide(color: Bc.line)),
       ),
       child: SafeArea(
@@ -1653,10 +1688,20 @@ class _Composer extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: <Widget>[
-            IconButton(
-              onPressed: onAttach,
-              tooltip: 'Envoyer une pièce jointe',
-              icon: BcIcon(name: BcIconName.attach, color: Bc.muted),
+            Container(
+              width: 40,
+              height: 40,
+              margin: const EdgeInsets.only(right: 6),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.white,
+                border: Border.all(color: Bc.line),
+              ),
+              child: IconButton(
+                onPressed: onAttach,
+                tooltip: 'Envoyer une pièce jointe',
+                icon: BcIcon(name: BcIconName.plus, color: Bc.blue),
+              ),
             ),
             Expanded(
               child: TextField(
@@ -1671,7 +1716,7 @@ class _Composer extends StatelessWidget {
                 style: TextStyle(fontSize: 14.5, color: Bc.white),
                 decoration: InputDecoration(
                   isDense: true,
-                  hintText: 'Message',
+                  hintText: 'Message chiffré',
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 14,
                     vertical: 10,
@@ -1708,11 +1753,6 @@ class _Composer extends StatelessWidget {
                 name: BcIconName.smile,
                 color: emojiOpen ? Bc.blueSoft : Bc.muted,
               ),
-            ),
-            IconButton(
-              onPressed: onAttach,
-              tooltip: 'Note vocale',
-              icon: BcIcon(name: BcIconName.mic, color: Bc.muted),
             ),
             const SizedBox(width: 2),
             SizedBox(

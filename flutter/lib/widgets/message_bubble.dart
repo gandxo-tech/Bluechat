@@ -429,7 +429,14 @@ class MessageBubble extends StatelessWidget {
             maxWidth: MediaQuery.of(context).size.width * 0.78,
           ),
           decoration: BoxDecoration(
-            color: bubble,
+            gradient: out
+                ? LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: <Color>[Bc.blue, Bc.blueSoft],
+                  )
+                : null,
+            color: out ? null : bubble,
             borderRadius: BorderRadius.only(
               topLeft: const Radius.circular(Bc.radiusBubble),
               topRight: const Radius.circular(Bc.radiusBubble),
@@ -448,6 +455,15 @@ class MessageBubble extends StatelessWidget {
                   : (out ? Colors.transparent : Bc.line),
               width: selected || highlight ? 1.8 : 1,
             ),
+            boxShadow: out
+                ? null
+                : const <BoxShadow>[
+                    BoxShadow(
+                      color: Color(0x0F000000),
+                      blurRadius: 6,
+                      offset: Offset(0, 2),
+                    ),
+                  ],
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -521,6 +537,17 @@ class MessageBubble extends StatelessWidget {
                           : quiet,
                     ),
                   ),
+                  if (out) ...<Widget>[
+                    const SizedBox(width: 4),
+                    BcIcon(
+                      name: message.state == MessageState.read ||
+                              message.state == MessageState.delivered
+                          ? BcIconName.doneAll
+                          : BcIconName.done,
+                      size: 13,
+                      color: Bc.outgoingText.withValues(alpha: 0.78),
+                    ),
+                  ],
                   if (message.edited) ...<Widget>[
                     Text(
                       ' · modifié',

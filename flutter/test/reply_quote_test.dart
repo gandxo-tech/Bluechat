@@ -215,6 +215,6 @@ void main() {
     await tester.tap(find.byTooltip('Annuler la réponse'));
     await tester.pumpAndSettle();
     expect(find.byType(BcReplyBar), findsNothing);
-    expect(find.text('Message'), findsOneWidget);
+    expect(find.text('Message chiffré'), findsOneWidget);
   });
 }

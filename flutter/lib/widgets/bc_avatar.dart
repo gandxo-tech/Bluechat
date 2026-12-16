@@ -42,7 +42,7 @@ class BcAvatar extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: Bc.avatarBg,
+        color: Bc.blue,
         image: hasFile
             ? DecorationImage(
                 image: FileImage(File(path)),
@@ -59,7 +59,7 @@ class BcAvatar extends StatelessWidget {
                 fontSize: size * 0.34,
                 fontWeight: FontWeight.w600,
                 letterSpacing: 0.2,
-                color: Bc.avatarInk,
+                color: Colors.white,
               ),
             ),
     );

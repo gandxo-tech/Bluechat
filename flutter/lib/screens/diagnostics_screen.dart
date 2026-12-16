@@ -338,6 +338,7 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Bc.blue,
                           foregroundColor: Colors.white,
+                          side: BorderSide.none,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14),
                           ),
@@ -561,7 +562,7 @@ class _DeviceRow extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        padding: const EdgeInsets.fromLTRB(14, 12, 18, 12),
         child: Row(
           children: <Widget>[
             Expanded(

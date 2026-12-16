@@ -157,36 +157,45 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
   Future<void> _actions(ConversationSummary item) async {
     await showModalBottomSheet<void>(
       context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
-      ),
+      barrierColor: const Color(0x3394A3B8),
+      backgroundColor: Colors.transparent,
+      isScrollControlled: false,
       builder: (BuildContext sheet) => SafeArea(
-        child: SingleChildScrollView(
+        child: Container(
+          decoration: BoxDecoration(
+            color: Bc.surface,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
-                child: Row(
-                  children: <Widget>[
-                    BcPastille(),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        item.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ],
+              Center(
+                child: Container(
+                  margin: const EdgeInsets.only(top: 10, bottom: 6),
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Bc.line,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
                 ),
               ),
-              _SheetAction(
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+                child: Text(
+                  item.title,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Bc.muted,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+              _SheetRow(
+                pastilleColor: Bc.blueWash,
                 icon: BcIconName.pin,
+                iconColor: Bc.blue,
                 label: item.pinned ? 'Désépingler' : 'Épingler en haut',
                 onTap: () async {
                   Navigator.of(sheet).pop();
@@ -197,8 +206,11 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                   }
                 },
               ),
-              _SheetAction(
+              const _SheetDivider(),
+              _SheetRow(
+                pastilleColor: Bc.blueWash,
                 icon: BcIconName.eye,
+                iconColor: Bc.blue,
                 label: item.unread > 0
                     ? 'Marquer comme lu'
                     : 'Marquer comme non lu',
@@ -217,10 +229,12 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                   }
                 },
               ),
-              _SheetAction(
+              const _SheetDivider(),
+              _SheetRow(
+                pastilleColor: Bc.blueWash,
                 icon: BcIconName.trash,
+                iconColor: Bc.blue,
                 label: 'Supprimer la discussion',
-                danger: true,
                 onTap: () async {
                   Navigator.of(sheet).pop();
                   final bool ok = await _confirm(
@@ -238,6 +252,21 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                   }
                 },
               ),
+              if (!item.isRoom) ...<Widget>[
+                const _SheetDivider(),
+                _SheetRow(
+                  pastilleColor: const Color(0xFFFDECEA),
+                  icon: BcIconName.userX,
+                  iconColor: Bc.red,
+                  label: 'Bloquer ${item.title}',
+                  labelColor: Bc.red,
+                  onTap: () async {
+                    Navigator.of(sheet).pop();
+                    await _state.setBlocked(item.id, true);
+                    if (mounted) setState(() {});
+                  },
+                ),
+              ],
             ],
           ),
         ),
@@ -792,6 +821,67 @@ class _SheetAction extends StatelessWidget {
       ),
     );
   }
+}
+
+class _SheetRow extends StatelessWidget {
+  const _SheetRow({
+    required this.pastilleColor,
+    required this.icon,
+    required this.iconColor,
+    required this.label,
+    required this.onTap,
+    this.labelColor,
+  });
+
+  final Color pastilleColor;
+  final BcIconName icon;
+  final Color iconColor;
+  final String label;
+  final VoidCallback onTap;
+  final Color? labelColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color text = labelColor ?? Bc.white;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        child: Row(
+          children: <Widget>[
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: pastilleColor,
+              ),
+              alignment: Alignment.center,
+              child: BcIcon(name: icon, size: 18, color: iconColor),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w500,
+                  color: text,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SheetDivider extends StatelessWidget {
+  const _SheetDivider();
+  @override
+  Widget build(BuildContext context) =>
+      Container(height: 1, color: Bc.line, margin: const EdgeInsets.symmetric(horizontal: 20));
 }
 
 class _Empty extends StatelessWidget {

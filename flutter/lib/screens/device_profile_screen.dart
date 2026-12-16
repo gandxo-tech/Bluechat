@@ -166,12 +166,12 @@ class _DeviceProfileScreenState extends State<DeviceProfileScreen> {
               height: 112,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: Bc.blue.withValues(alpha: 0.10),
+                color: Bc.blue.withValues(alpha: 0.06),
                 boxShadow: <BoxShadow>[
                   BoxShadow(
-                    color: Bc.blue.withValues(alpha: 0.18),
-                    blurRadius: 24,
-                    spreadRadius: 2,
+                    color: Bc.blue.withValues(alpha: 0.14),
+                    blurRadius: 32,
+                    spreadRadius: 0,
                   ),
                 ],
               ),
@@ -244,7 +244,7 @@ class _DeviceProfileScreenState extends State<DeviceProfileScreen> {
                 'Copier',
                 style: TextStyle(
                   fontSize: 13,
-                  color: Bc.blue,
+                  color: Bc.muted,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -392,7 +392,7 @@ class _DeviceProfileScreenState extends State<DeviceProfileScreen> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[
-            BcIcon(name: BcIconName.userX, size: 18, color: const Color(0xFFE5484D)),
+            BcIcon(name: BcIconName.close, size: 18, color: const Color(0xFFE5484D)),
             const SizedBox(width: 8),
             Text(
               blocked ? 'Débloquer cet appareil' : 'Bloquer cet appareil',

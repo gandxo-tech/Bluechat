@@ -6,6 +6,7 @@ import 'package:bluechat/data/app_info.dart';
 import 'package:bluechat/screens/blocked_contacts_screen.dart';
 import 'package:bluechat/screens/chat_screen.dart';
 import 'package:bluechat/screens/device_profile_screen.dart';
+import 'package:bluechat/screens/room_profile_screen.dart';
 import 'package:bluechat/screens/conversations_screen.dart';
 import 'package:bluechat/data/avatar.dart';
 import 'package:bluechat/data/veille.dart';
@@ -507,6 +508,16 @@ void main() {
       tester,
       '41-appareil',
       DeviceProfileScreen(state: await _state(), contactId: 'contact-1'),
+      pixelRatio: 3,
+    );
+  });
+
+  testWidgets('42 salon fiche', (WidgetTester tester) async {
+    Bc.apply(Brightness.light);
+    await _capture(
+      tester,
+      '42-salon-fiche',
+      RoomProfileScreen(state: await _state(), roomId: 'room-1'),
       pixelRatio: 3,
     );
   });

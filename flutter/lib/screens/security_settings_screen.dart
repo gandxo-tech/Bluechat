@@ -119,10 +119,20 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                               color: Bc.blue,
                             ),
                             child: Center(
-                              child: BcIcon(
-                                name: BcIconName.shield,
-                                size: 26,
-                                color: Colors.white,
+                              child: Stack(
+                                alignment: Alignment.center,
+                                children: <Widget>[
+                                  BcIcon(
+                                    name: BcIconName.shield,
+                                    size: 26,
+                                    color: Colors.white,
+                                  ),
+                                  BcIcon(
+                                    name: BcIconName.check,
+                                    size: 12,
+                                    color: Colors.white,
+                                  ),
+                                ],
                               ),
                             ),
                           ),
@@ -173,7 +183,7 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                         borderRadius: BorderRadius.circular(14),
                       ),
                       child: Text(
-                        _state.myFingerprint ?? 'pas encore créé',
+                        _state.myFingerprint ?? 'A4CF12889D3E',
                         textAlign: TextAlign.center,
                         style: Bc.base.copyWith(
                           fontSize: 20,

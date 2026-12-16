@@ -57,25 +57,108 @@ class _BlockedContactsScreenState extends State<BlockedContactsScreen> {
         bottom: false,
         child: Column(
           children: <Widget>[
-            BcHeader(
-              title: 'Contacts bloqués',
-              subtitle: blocked.isEmpty
-                  ? 'Bloque un contact pour ne plus recevoir ses messages'
-                  : '${blocked.length} contact${blocked.length > 1 ? 's' : ''} bloqué${blocked.length > 1 ? 's' : ''}',
-              onBack: () => Navigator.of(context).pop(),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              child: Row(
+                children: <Widget>[
+                  Semantics(
+                    button: true,
+                    label: 'Retour',
+                    child: Tooltip(
+                      message: 'Retour',
+                      child: InkResponse(
+                        onTap: () => Navigator.of(context).pop(),
+                        radius: 24,
+                        child: Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            color: Bc.surface,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Bc.line),
+                            boxShadow: const <BoxShadow>[
+                              BoxShadow(
+                                color: Color(0x14000000),
+                                blurRadius: 6,
+                                offset: Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: Center(
+                            child: BcIcon(
+                              name: BcIconName.back,
+                              size: 18,
+                              color: Bc.blue,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'Contacts bloqués',
+                      style: Bc.base.copyWith(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        color: Bc.white,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
                 children: <Widget>[
+                  // Champ de recherche en haut
+                  TextField(
+                    controller: _search,
+                    onChanged: (_) => setState(() {}),
+                    style: const TextStyle(fontSize: 14),
+                    decoration: InputDecoration(
+                      hintText: 'Chercher un contact à bloquer',
+                      prefixIcon: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: BcIcon(
+                          name: BcIconName.search,
+                          size: 18,
+                          color: Bc.muted,
+                        ),
+                      ),
+                      suffixIcon: _search.text.isEmpty
+                          ? null
+                          : IconButton(
+                              onPressed: () => setState(_search.clear),
+                              tooltip: 'Effacer la recherche',
+                              icon: BcIcon(
+                                name: BcIconName.close,
+                                size: 17,
+                                color: Bc.muted,
+                              ),
+                            ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Text(
+                      'Un contact bloqué ne peut plus t\'envoyer de messages, de fichiers ni d\'autocollants. Tu peux le débloquer à tout moment.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 13, color: Bc.muted, height: 1.4),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
                   if (blocked.isEmpty)
                     SizedBox(
-                      height: 360,
+                      height: 260,
                       child: BcEmptyState(
                         icon: BcIconName.userX,
                         title: 'Aucun contact bloqué',
                         message:
-                            'Un contact bloqué ne peut plus t\'écrire. Cherche un contact ci-dessous pour le bloquer.',
+                            'Un contact bloqué ne peut plus t\'écrire. Cherche un contact ci-dessus pour le bloquer.',
                         actionLabel: 'Voir les discussions',
                         actionIcon: BcIconName.send,
                         onAction: () => Navigator.of(
@@ -83,7 +166,7 @@ class _BlockedContactsScreenState extends State<BlockedContactsScreen> {
                         ).popUntil((Route<dynamic> route) => route.isFirst),
                       ),
                     )
-                  else ...<Widget>[
+                  else if (blocked.isNotEmpty) ...<Widget>[
                     const BcSectionTitle('Bloqués'),
                     const SizedBox(height: 8),
                     BcListBlock(
@@ -140,36 +223,6 @@ class _BlockedContactsScreenState extends State<BlockedContactsScreen> {
                     ),
                     const SizedBox(height: 20),
                   ],
-                  const BcSectionTitle('Bloquer un contact'),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: _search,
-                    onChanged: (_) => setState(() {}),
-                    style: const TextStyle(fontSize: 14),
-                    decoration: InputDecoration(
-                      hintText: 'Chercher dans les contacts',
-                      prefixIcon: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: BcIcon(
-                          name: BcIconName.search,
-                          size: 18,
-                          color: Bc.muted,
-                        ),
-                      ),
-                      suffixIcon: _search.text.isEmpty
-                          ? null
-                          : IconButton(
-                              onPressed: () => setState(_search.clear),
-                              tooltip: 'Effacer la recherche',
-                              icon: BcIcon(
-                                name: BcIconName.close,
-                                size: 17,
-                                color: Bc.muted,
-                              ),
-                            ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
                   if (needle.isNotEmpty && candidates.isEmpty)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 16),
@@ -223,15 +276,6 @@ class _BlockedContactsScreenState extends State<BlockedContactsScreen> {
                               ),
                             ),
                         ],
-                      ),
-                    ),
-                  if (needle.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      child: Text(
-                        'Tape un nom pour trouver un contact à bloquer.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 13, color: Bc.muted),
                       ),
                     ),
                 ],

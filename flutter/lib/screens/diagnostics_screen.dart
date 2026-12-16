@@ -191,17 +191,202 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
         child: SafeArea(
           child: Column(
             children: <Widget>[
-              BcHeader(
-                title: 'Diagnostic',
-                subtitle: facts.allGood
-                    ? 'Tout est prêt'
-                    : 'Quelque chose bloque',
-                onBack: () => Navigator.of(context).pop(),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                child: Row(
+                  children: <Widget>[
+                    Semantics(
+                      button: true,
+                      label: 'Retour',
+                      child: Tooltip(
+                        message: 'Retour',
+                        child: InkResponse(
+                          onTap: () => Navigator.of(context).pop(),
+                          radius: 24,
+                          child: Container(
+                            width: 48,
+                            height: 48,
+                            decoration: BoxDecoration(
+                              color: Bc.surface,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: Bc.line),
+                              boxShadow: const <BoxShadow>[
+                                BoxShadow(
+                                  color: Color(0x14000000),
+                                  blurRadius: 6,
+                                  offset: Offset(0, 2),
+                                ),
+                              ],
+                            ),
+                            child: Center(
+                              child: BcIcon(
+                                name: BcIconName.back,
+                                size: 18,
+                                color: Bc.blue,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'Diagnostic',
+                        style: Bc.base.copyWith(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                          color: Bc.white,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
               Expanded(
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 28),
+                  padding: const EdgeInsets.fromLTRB(14, 8, 14, 28),
                   children: <Widget>[
+                    // Carte de statut
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: Bc.surface,
+                        border: Border.all(color: Bc.line),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Row(
+                        children: <Widget>[
+                          Container(
+                            width: 10,
+                            height: 10,
+                            decoration: const BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Color(0xFF35C37A),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                Text(
+                                  facts.allGood ? 'Tout va bien' : 'Quelque chose bloque',
+                                  style: Bc.base.copyWith(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                    color: Bc.white,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '${facts.bluetooth ? 'Bluetooth activé' : 'Bluetooth éteint'} · Bluechat ${facts.version}',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: Bc.muted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      'APPAREILS À PORTÉE (${devices.length})',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.88,
+                        color: Bc.muted,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    BcListBlock(
+                      children: <Widget>[
+                        if (devices.isEmpty)
+                          Padding(
+                            padding: const EdgeInsets.all(14),
+                            child: Text(
+                              'Aucun appareil pour l\'instant.',
+                              style: TextStyle(fontSize: 12, color: Bc.muted),
+                            ),
+                          )
+                        else
+                          for (final MeshEndpoint endpoint in devices)
+                            _DeviceRow(
+                              endpoint: endpoint,
+                              code:
+                                  _state.shortCodeFor(endpoint.contactId) ??
+                                  'inconnu',
+                              onTap: () => _openDevice(endpoint),
+                            ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: () async {
+                          if (devices.isEmpty) {
+                            _say('Aucun appareil à portée.');
+                            return;
+                          }
+                          await _sendTest(devices.first);
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Bc.blue,
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          elevation: 2,
+                        ),
+                        child: const Text(
+                          'Envoyer un message de test',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton(
+                        onPressed: _copyReport,
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: Bc.surface,
+                          side: BorderSide(color: Bc.line),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                        ),
+                        child: Text(
+                          'Copier le rapport',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: Bc.blue.withValues(alpha: 0.7),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'L\'autre téléphone doit avoir Bluechat ouvert pour recevoir le message de test.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Bc.muted,
+                        height: 1.5,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
                     const BcSectionTitle('Cet appareil'),
                     const SizedBox(height: 4),
                     BcListBlock(
@@ -241,30 +426,6 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
                           value: facts.relay,
                           ok: _state.relayActive,
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
-                    const BcSectionTitle('Appareils à portée'),
-                    const SizedBox(height: 4),
-                    BcListBlock(
-                      children: <Widget>[
-                        if (devices.isEmpty)
-                          Padding(
-                            padding: const EdgeInsets.all(14),
-                            child: Text(
-                              'Aucun appareil pour l\'instant.',
-                              style: TextStyle(fontSize: 12, color: Bc.muted),
-                            ),
-                          )
-                        else
-                          for (final MeshEndpoint endpoint in devices)
-                            _DeviceRow(
-                              endpoint: endpoint,
-                              code:
-                                  _state.shortCodeFor(endpoint.contactId) ??
-                                  'inconnu',
-                              onTap: () => _openDevice(endpoint),
-                            ),
                       ],
                     ),
                     const SizedBox(height: 20),

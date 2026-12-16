@@ -30,6 +30,7 @@ class StickerKeyboard extends StatefulWidget {
 class _StickerKeyboardState extends State<StickerKeyboard> {
   final TextEditingController _search = TextEditingController();
   String _packId = 'recents';
+  int _selectedIndex = -1;
 
   @override
   void initState() {
@@ -57,54 +58,68 @@ class _StickerKeyboardState extends State<StickerKeyboard> {
         : _packId == 'recents'
         ? widget.store.recentItems
         : widget.store.packById(_packId)?.items ?? <StickerItem>[];
+    final String packName = _packId == 'recents'
+        ? 'Récents'
+        : (widget.store.packById(_packId)?.name ?? 'Paquet');
+    final int packCount = _packId == 'recents'
+        ? widget.store.recentItems.length
+        : (widget.store.packById(_packId)?.items.length ?? 0);
+
     return Container(
-      height: 292,
+      height: 320,
       decoration: BoxDecoration(
-        color: Bc.bg,
+        color: Bc.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
         border: Border(top: BorderSide(color: Bc.line)),
       ),
       child: SafeArea(
         top: false,
         child: Column(
           children: <Widget>[
+            // Poignée
+            Center(
+              child: Container(
+                margin: const EdgeInsets.only(top: 8, bottom: 4),
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Bc.line,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            // En-tête du paquet
             Padding(
-              padding: const EdgeInsets.fromLTRB(10, 8, 4, 2),
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
               child: Row(
                 children: <Widget>[
                   Expanded(
-                    child: TextField(
-                      controller: _search,
-                      onChanged: (_) => setState(() {}),
-                      style: TextStyle(fontSize: 12.5, color: Bc.white),
-                      decoration: InputDecoration(
-                        isDense: true,
-                        hintText: 'Chercher un autocollant',
-                        hintStyle: TextStyle(fontSize: 12.5, color: Bc.muted),
-                        prefixIcon: BcIcon(
-                          name: BcIconName.search,
-                          size: 17,
-                          color: Bc.muted,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          packName,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: Bc.white,
+                          ),
                         ),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 8,
+                        const SizedBox(height: 2),
+                        Text(
+                          '$packCount autocollants',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Bc.muted,
+                          ),
                         ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(18),
-                          borderSide: BorderSide(color: Bc.line),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(18),
-                          borderSide: BorderSide(color: Bc.line),
-                        ),
-                      ),
+                      ],
                     ),
                   ),
-                  IconButton(
-                    onPressed: widget.onClose,
-                    tooltip: 'Fermer les autocollants',
-                    icon: BcIcon(
-                      name: BcIconName.close,
+                  Transform.rotate(
+                    angle: 1.5708,
+                    child: BcIcon(
+                      name: BcIconName.chevronRight,
                       size: 18,
                       color: Bc.muted,
                     ),
@@ -112,50 +127,21 @@ class _StickerKeyboardState extends State<StickerKeyboard> {
                 ],
               ),
             ),
+            // Onglets des paquets (pour changer de paquet)
             if (!searching)
               SizedBox(
-                height: 34,
+                height: 30,
                 child: ListView(
                   scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
                   children: <Widget>[
                     _tab('recents', 'Récents'),
                     for (final StickerPack pack in widget.store.orderedPacks)
                       _tab(pack.id, pack.name),
-                    if (widget.onCreatePack != null)
-                      Padding(
-                        padding: const EdgeInsets.only(left: 4),
-                        child: InkWell(
-                          onTap: widget.onCreatePack,
-                          borderRadius: BorderRadius.circular(999),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 5,
-                            ),
-                            child: Row(
-                              children: <Widget>[
-                                BcIcon(
-                                  name: BcIconName.plus,
-                                  size: 15,
-                                  color: Bc.blueSoft,
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  'Créer',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: Bc.blueSoft,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
                   ],
                 ),
               ),
+            const SizedBox(height: 6),
             Expanded(
               child: items.isEmpty
                   ? Center(
@@ -171,43 +157,46 @@ class _StickerKeyboardState extends State<StickerKeyboard> {
                       ),
                     )
                   : GridView.builder(
-                      padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
+                      padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
                       gridDelegate:
                           const SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 4,
-                            mainAxisSpacing: 6,
-                            crossAxisSpacing: 6,
+                            crossAxisCount: 3,
+                            mainAxisSpacing: 8,
+                            crossAxisSpacing: 8,
+                            childAspectRatio: 1,
                           ),
                       itemCount: items.length,
                       itemBuilder: (BuildContext context, int index) {
                         final StickerItem item = items[index];
+                        final bool selected = _selectedIndex == index;
                         return InkWell(
-                          onTap: () => widget.onPick(item),
-                          borderRadius: BorderRadius.circular(10),
+                          onTap: () {
+                            setState(() => _selectedIndex = index);
+                            widget.onPick(item);
+                          },
+                          borderRadius: BorderRadius.circular(12),
                           child: Tooltip(
                             message: item.label,
                             child: Container(
-                              padding: const EdgeInsets.all(6),
+                              padding: const EdgeInsets.all(8),
                               decoration: BoxDecoration(
-                                color: Bc.surfaceSoft,
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: Bc.line),
+                                color: selected
+                                    ? Bc.blueWash
+                                    : const Color(0xFFF1F4FA),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: selected ? Bc.blue : Bc.line,
+                                  width: selected ? 1.5 : 1,
+                                ),
                               ),
                               child: item.asset
                                   ? Image.asset(
                                       item.path,
                                       fit: BoxFit.contain,
-                                      // Un fichier livré qui manque ne casse rien.
-                                      errorBuilder:
-                                          (BuildContext context, Object error, StackTrace? stack) =>
-                                              const SizedBox.shrink(),
                                     )
                                   : Image.file(
                                       File(item.path),
                                       fit: BoxFit.contain,
-                                      errorBuilder:
-                                          (BuildContext context, Object error, StackTrace? stack) =>
-                                              const SizedBox.shrink(),
                                     ),
                             ),
                           ),
@@ -220,27 +209,29 @@ class _StickerKeyboardState extends State<StickerKeyboard> {
       ),
     );
   }
-
   Widget _tab(String id, String label) {
-    final bool active = _packId == id;
+    final bool selected = _packId == id;
     return Padding(
       padding: const EdgeInsets.only(right: 6),
       child: InkWell(
-        onTap: () => setState(() => _packId = id),
+        onTap: () => setState(() {
+          _packId = id;
+          _selectedIndex = -1;
+        }),
         borderRadius: BorderRadius.circular(999),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
           decoration: BoxDecoration(
-            color: active ? Bc.blue.withValues(alpha: 0.2) : Bc.surfaceSoft,
+            color: selected ? Bc.blueWash : Colors.transparent,
             borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: active ? Bc.blue : Bc.line),
+            border: Border.all(color: selected ? Bc.blue : Bc.line),
           ),
           child: Text(
             label,
             style: TextStyle(
               fontSize: 11,
-              color: active ? Bc.blueSoft : Bc.muted,
-              fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+              fontWeight: FontWeight.w600,
+              color: selected ? Bc.blue : Bc.muted,
             ),
           ),
         ),

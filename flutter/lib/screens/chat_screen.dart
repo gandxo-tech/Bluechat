@@ -1235,6 +1235,21 @@ class _ChatScreenState extends State<ChatScreen> {
                     text: _replyingTo!.quoteText,
                     onClose: () => setState(() => _replyingTo = null),
                   ),
+                if (_stickerOpen)
+                  StickerKeyboard(
+                    store: _state.stickers,
+                    onPick: _sendStickerItem,
+                    onClose: () => setState(() => _stickerOpen = false),
+                    onCreatePack: () async {
+                      await Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (BuildContext context) =>
+                              StickerPackGalleryScreen(state: _state),
+                        ),
+                      );
+                      if (mounted) setState(() {});
+                    },
+                  ),
                 _Composer(
                   field: _field,
                   focusNode: _focus,
@@ -1260,21 +1275,6 @@ class _ChatScreenState extends State<ChatScreen> {
                     onSticker: _sendSticker,
                     onClose: () => setState(() => _emojiOpen = false),
                     recents: _state.recentEmojis,
-                  ),
-                if (_stickerOpen)
-                  StickerKeyboard(
-                    store: _state.stickers,
-                    onPick: _sendStickerItem,
-                    onClose: () => setState(() => _stickerOpen = false),
-                    onCreatePack: () async {
-                      await Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (BuildContext context) =>
-                              StickerPackGalleryScreen(state: _state),
-                        ),
-                      );
-                      if (mounted) setState(() {});
-                    },
                   ),
               ],
             ),

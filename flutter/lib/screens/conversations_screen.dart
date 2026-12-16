@@ -256,7 +256,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                 const _SheetDivider(),
                 _SheetRow(
                   pastilleColor: const Color(0xFFFDECEA),
-                  icon: BcIconName.userX,
+                  icon: BcIconName.close,
                   iconColor: Bc.red,
                   label: 'Bloquer ${item.title}',
                   labelColor: Bc.red,

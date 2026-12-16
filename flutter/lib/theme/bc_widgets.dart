@@ -100,17 +100,29 @@ class BcHeader extends StatelessWidget {
                   label: 'Retour',
                   child: Tooltip(
                     message: 'Retour',
-                    child: InkResponse(
+                                          child: InkResponse(
                       onTap: onBack,
                       radius: 24,
-                      child: SizedBox(
+                      child: Container(
                         width: 48,
-                        height: 56,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          color: Bc.surface,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Bc.line),
+                          boxShadow: const <BoxShadow>[
+                            BoxShadow(
+                              color: Color(0x14000000),
+                              blurRadius: 6,
+                              offset: Offset(0, 2),
+                            ),
+                          ],
+                        ),
                         child: Center(
                           child: BcIcon(
                             name: BcIconName.back,
-                            size: 20,
-                            color: Bc.white,
+                            size: 18,
+                            color: Bc.blue,
                           ),
                         ),
                       ),

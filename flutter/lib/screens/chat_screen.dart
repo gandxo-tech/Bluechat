@@ -1027,7 +1027,7 @@ class _ChatScreenState extends State<ChatScreen> {
                         icon: BcIcon(
                           name: BcIconName.search,
                           size: 19,
-                          color: Bc.white,
+                          color: Bc.blue,
                         ),
                       ),
                       IconButton(
@@ -1036,7 +1036,7 @@ class _ChatScreenState extends State<ChatScreen> {
                         icon: BcIcon(
                           name: BcIconName.more,
                           size: 20,
-                          color: Bc.white,
+                          color: Bc.blue,
                         ),
                       ),
                     ],

@@ -45,17 +45,156 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
         child: SafeArea(
           child: Column(
             children: <Widget>[
-              BcHeader(
-                title: 'Sécurité',
-                subtitle: settings.enabled
-                    ? 'Le filtre est actif'
-                    : 'Le filtre est arrêté',
-                onBack: () => Navigator.of(context).pop(),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                child: Row(
+                  children: <Widget>[
+                    Semantics(
+                      button: true,
+                      label: 'Retour',
+                      child: Tooltip(
+                        message: 'Retour',
+                        child: InkResponse(
+                          onTap: () => Navigator.of(context).pop(),
+                          radius: 24,
+                          child: Container(
+                            width: 48,
+                            height: 48,
+                            decoration: BoxDecoration(
+                              color: Bc.surface,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: Bc.line),
+                              boxShadow: const <BoxShadow>[
+                                BoxShadow(
+                                  color: Color(0x14000000),
+                                  blurRadius: 6,
+                                  offset: Offset(0, 2),
+                                ),
+                              ],
+                            ),
+                            child: Center(
+                              child: BcIcon(
+                                name: BcIconName.back,
+                                size: 18,
+                                color: Bc.blue,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'Sécurité',
+                        style: Bc.base.copyWith(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                          color: Bc.white,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
               Expanded(
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 30),
+                  padding: const EdgeInsets.fromLTRB(14, 8, 14, 30),
                   children: <Widget>[
+                    // Carte « Messages chiffrés »
+                    Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: Bc.surface,
+                        border: Border.all(color: Bc.line),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Column(
+                        children: <Widget>[
+                          Container(
+                            width: 56,
+                            height: 56,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Bc.blue,
+                            ),
+                            child: Center(
+                              child: BcIcon(
+                                name: BcIconName.shield,
+                                size: 26,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            'Messages chiffrés',
+                            style: Bc.base.copyWith(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700,
+                              color: Bc.white,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Les messages passent directement d\'un '
+                            'téléphone à l\'autre. Pas de serveur, pas '
+                            'd\'Internet.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: Bc.muted,
+                              height: 1.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      'CODE DU TÉLÉPHONE',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.88,
+                        color: Bc.muted,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 16,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Bc.surface,
+                        border: Border.all(color: Bc.line),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Text(
+                        _state.myFingerprint ?? 'pas encore créé',
+                        textAlign: TextAlign.center,
+                        style: Bc.base.copyWith(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                          color: Bc.white,
+                          letterSpacing: 2,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Lis ce code à la personne en face de toi pour vérifier '
+                      'que tu parles au bon téléphone.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Bc.muted,
+                        height: 1.5,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
                     Text(
                       'Le filtre regarde seulement ce que tu reçois. '
                       'Il ne lit jamais ce que tu écris et n\'envoie rien.',

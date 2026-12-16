@@ -483,7 +483,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           child: Row(
                             children: <Widget>[
                               BcAvatar(
-                                pseudo: profile.pseudo,
+                                pseudo: profile.pseudo.isEmpty
+                                    ? '?'
+                                    : profile.pseudo.substring(0, 1),
                                 photoPath: profile.photoPath,
                                 size: 54,
                               ),
@@ -1504,11 +1506,20 @@ class _ChoiceRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 2),
         child: Row(
           children: <Widget>[
-            BcIcon(
-              name: icon,
-              size: 20,
-              color: selected ? Bc.blueSoft : Bc.muted,
-              filled: selected,
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: Bc.blue.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Center(
+                child: BcIcon(
+                  name: icon,
+                  size: 18,
+                  color: Bc.blue,
+                ),
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(

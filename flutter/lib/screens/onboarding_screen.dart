@@ -106,43 +106,65 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   padding: const EdgeInsets.fromLTRB(0, 18, 0, 6),
                   child: Column(
                     children: <Widget>[
-                      Stack(
-                      alignment: Alignment.center,
-                      children: <Widget>[
-                        Container(
-                          width: 110,
-                          height: 110,
-                          decoration: const BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Color(0xFFDDE1FF),
-                          ),
-                        ),
-                        Container(
-                          width: 72,
-                          height: 72,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Bc.blue,
-                          ),
-                          child: const Center(
-                            child: Text(
-                              'B',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 34,
-                                fontWeight: FontWeight.w800,
+                      SizedBox(
+                        width: 180,
+                        height: 180,
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: <Widget>[
+                            Container(
+                              width: 180,
+                              height: 180,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: Color(0xFFDCE6FF),
+                                  width: 1.5,
+                                ),
                               ),
                             ),
-                          ),
+                            Container(
+                              width: 130,
+                              height: 130,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: Color(0xFFDCE6FF),
+                                  width: 1.5,
+                                ),
+                              ),
+                            ),
+                            Container(
+                              width: 72,
+                              height: 72,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: Bc.blue,
+                                boxShadow: const <BoxShadow>[
+                                  BoxShadow(
+                                    color: Color(0x331B4DE4),
+                                    blurRadius: 24,
+                                    spreadRadius: 4,
+                                  ),
+                                ],
+                              ),
+                              child: Center(
+                                child: BcIcon(
+                                  name: BcIconName.bluetooth,
+                                  size: 32,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
+                      ),
                     const SizedBox(height: 12),
                     Text(
                       'Bluechat',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontSize: 28,
+                        fontSize: 26,
                         fontWeight: FontWeight.w800,
                         color: Bc.white,
                       ),
@@ -152,8 +174,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       'Sans internet · chiffré',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontSize: 13,
+                        fontSize: 14,
                         color: Bc.muted,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: 200,
+                      child: Text(
+                        'Envoie un message sans internet.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 15,
+                          color: Bc.muted,
+                          height: 1.4,
+                        ),
                       ),
                     ),
                   ],
@@ -165,12 +200,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   physics: const BouncingScrollPhysics(),
                   onPageChanged: (int value) => setState(() => _index = value),
                                         children: <Widget>[
-                    const _SlideView(
-                      title: 'Envoie un message sans internet.',
-                      body:
-                          'Bluechat relie deux téléphones proches par Bluetooth. '
-                          'Aucun réseau mobile, aucun wifi.',
-                    ),
+                    const SizedBox.shrink(),
                     const _SlideView(
                       title: 'Aucun compte, aucun serveur.',
                       body:
@@ -260,24 +290,20 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     ),
                     if (!last) ...<Widget>[
                       const SizedBox(height: 16),
-                      Row(
-                        children: <Widget>[
-                          Expanded(
-                            child: BcBar(
-                              label: 'Suivant',
-                              icon: BcIconName.send,
-                              onPressed: _next,
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          TextButton(
-                            onPressed: _skip,
-                            child: Text(
-                              'Passer',
-                              style: TextStyle(fontSize: 13, color: Bc.muted),
-                            ),
-                          ),
-                        ],
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        child: BcBar(
+                          label: 'Suivant',
+                          onPressed: _next,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      TextButton(
+                        onPressed: _skip,
+                        child: Text(
+                          'Passer',
+                          style: TextStyle(fontSize: 12, color: Bc.muted),
+                        ),
                       ),
                     ],
                   ],

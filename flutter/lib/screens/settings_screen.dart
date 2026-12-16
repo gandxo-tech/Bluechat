@@ -416,59 +416,110 @@ class _SettingsScreenState extends State<SettingsScreen> {
         bottom: false,
         child: Column(
             children: <Widget>[
-              BcHeader(
-                title: widget.embedded ? 'Profil' : 'Réglages',
-                onBack: widget.embedded
-                    ? null
-                    : () => Navigator.of(context).pop(),
-              ),
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 30),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                child: Row(
                   children: <Widget>[
-                    if (profile != null)
-                      BcCard(
-                        child: Row(
-                          children: <Widget>[
-                            BcAvatar(
-                              pseudo: profile.pseudo,
-                              photoPath: profile.photoPath,
-                              size: 54,
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: <Widget>[
-                                  Text(
-                                    profile.pseudo,
-                                    style: const TextStyle(
-                                      fontSize: 15.5,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 3),
-                                  Text(
-                                    profile.bio.isEmpty
-                                        ? 'Pas encore de bio.'
-                                        : profile.bio,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: Bc.muted,
-                                      height: 1.4,
-                                    ),
+                    if (!widget.embedded)
+                      Semantics(
+                        button: true,
+                        label: 'Retour',
+                        child: Tooltip(
+                          message: 'Retour',
+                          child: InkResponse(
+                            onTap: () => Navigator.of(context).pop(),
+                            radius: 24,
+                            child: Container(
+                              width: 48,
+                              height: 48,
+                              decoration: BoxDecoration(
+                                color: Bc.surface,
+                                shape: BoxShape.circle,
+                                border: Border.all(color: Bc.line),
+                                boxShadow: const <BoxShadow>[
+                                  BoxShadow(
+                                    color: Color(0x14000000),
+                                    blurRadius: 6,
+                                    offset: Offset(0, 2),
                                   ),
                                 ],
                               ),
+                              child: Center(
+                                child: BcIcon(
+                                  name: BcIconName.back,
+                                  size: 18,
+                                  color: Bc.blue,
+                                ),
+                              ),
                             ),
-                            BcGhost(
-                              label: 'Modifier',
-                              icon: BcIconName.kid,
-                              onPressed: _editProfile,
-                            ),
-                          ],
+                          ),
+                        ),
+                      ),
+                    if (!widget.embedded) const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'Réglages',
+                        style: Bc.base.copyWith(
+                          fontSize: 28,
+                          fontWeight: FontWeight.w800,
+                          color: Bc.white,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(14, 8, 14, 30),
+                  children: <Widget>[
+                    const BcSectionTitle('Profil'),
+                    const SizedBox(height: 8),
+                    if (profile != null)
+                      InkWell(
+                        onTap: _editProfile,
+                        borderRadius: BorderRadius.circular(16),
+                        child: BcCard(
+                          child: Row(
+                            children: <Widget>[
+                              BcAvatar(
+                                pseudo: profile.pseudo,
+                                photoPath: profile.photoPath,
+                                size: 54,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: <Widget>[
+                                    Text(
+                                      profile.pseudo,
+                                      style: const TextStyle(
+                                        fontSize: 15.5,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      'Code du téléphone affiché',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: Bc.muted,
+                                        height: 1.4,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              BcIcon(
+                                name: BcIconName.chevronRight,
+                                size: 18,
+                                color: Bc.muted,
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     const SizedBox(height: 20),

@@ -103,11 +103,11 @@ class _RoomProfileScreenState extends State<RoomProfileScreen> {
             _header(context),
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
                 child: Column(
                   children: <Widget>[
                     _avatarBlock(name, photo),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 4),
                     GestureDetector(
                       onTap: _changePhoto,
                       child: Text(
@@ -119,13 +119,13 @@ class _RoomProfileScreenState extends State<RoomProfileScreen> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 12),
                     _actionTiles(context),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 6),
                     _descriptionCard(),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 6),
                     _infoCard(),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 6),
                     _leaveButton(),
                   ],
                 ),
@@ -221,7 +221,7 @@ class _RoomProfileScreenState extends State<RoomProfileScreen> {
             BcAvatar(
               pseudo: name.isEmpty ? '?' : name.substring(0, 1),
               photoPath: photo,
-              size: 88,
+              size: 80,
             ),
           ],
         ),
@@ -271,11 +271,11 @@ class _RoomProfileScreenState extends State<RoomProfileScreen> {
             ),
           );
         }),
-        const SizedBox(width: 8),
+        const SizedBox(width: 6),
         _tile(BcIconName.file, 'Fichier', () {}),
-        const SizedBox(width: 8),
+        const SizedBox(width: 6),
         _tile(BcIconName.users, 'Ajouter', () {}),
-        const SizedBox(width: 8),
+        const SizedBox(width: 6),
         _tile(BcIconName.more, 'Plus', () {}),
       ],
     );
@@ -286,7 +286,7 @@ class _RoomProfileScreenState extends State<RoomProfileScreen> {
       child: GestureDetector(
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 12),
+          padding: const EdgeInsets.symmetric(vertical: 8),
           decoration: BoxDecoration(
             color: Bc.surface,
             borderRadius: BorderRadius.circular(14),
@@ -305,7 +305,7 @@ class _RoomProfileScreenState extends State<RoomProfileScreen> {
                   child: BcIcon(name: icon, size: 20, color: Bc.blue),
                 ),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 4),
               Text(
                 label,
                 style: TextStyle(
@@ -324,7 +324,7 @@ class _RoomProfileScreenState extends State<RoomProfileScreen> {
   Widget _descriptionCard() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: Bc.surface,
         borderRadius: BorderRadius.circular(16),
@@ -376,15 +376,15 @@ class _RoomProfileScreenState extends State<RoomProfileScreen> {
 
   Widget _infoRow(BcIconName icon, String title, String count) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      child: Row(
-        children: <Widget>[
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: Bc.blue.withValues(alpha: 0.10),
-              borderRadius: BorderRadius.circular(18),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          child: Row(
+            children: <Widget>[
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: Bc.blue.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(16),
             ),
             child: Center(
               child: BcIcon(name: icon, size: 18, color: Bc.blue),

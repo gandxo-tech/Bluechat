@@ -59,6 +59,7 @@ class TransferSession extends ChangeNotifier {
 
   StreamSubscription<NearbySignal>? _sub;
   String? _endpoint;
+  String? _lostEndpoint;
   TransferHandshake? _handshake;
   TransferCipher? _cipher;
   bool _pumping = false;
@@ -101,7 +102,9 @@ class TransferSession extends ChangeNotifier {
       case 'endpointFound':
         if (!receiving &&
             _endpoint == null &&
-            TransferCode.codeFromName(signal.name) == code) {
+            (TransferCode.codeFromName(signal.name) == code ||
+                signal.id == _lostEndpoint)) {
+          _lostEndpoint = null;
           _endpoint = signal.id;
           _set(TransferStage.connecting, 'Connexion au téléphone…');
           await transport.connect(signal.id);
@@ -128,15 +131,11 @@ class TransferSession extends ChangeNotifier {
         } else if (stage != TransferStage.done) {
           _endpoint = null;
           _cipher = null;
+          _lostEndpoint = lost.isEmpty ? _lostEndpoint : lost;
           _set(
             TransferStage.searching,
             'Connexion coupée. Reprise automatique…',
           );
-          if (lost.isNotEmpty) {
-            Timer(const Duration(seconds: 2), () {
-              if (stage != TransferStage.done) transport.connect(lost);
-            });
-          }
         }
       case 'connectionFailed':
       case 'error':
@@ -337,7 +336,12 @@ class TransferSession extends ChangeNotifier {
     try {
       return await completer.future.timeout(
         timeout,
-        onTimeout: () => false,
+        onTimeout: () {
+          if (stage != TransferStage.done && _cipher != null) {
+            unawaited(_resume());
+          }
+          return false;
+        },
       );
     } finally {
       _waits.remove(key);

@@ -266,7 +266,7 @@ class VeilleService : Service() {
                 file.appendText(line)
             } catch (_: Exception) {
             }
-            notifyMessage(endpointId)
+            // La notification se fait côté Dart, après décodage.
         }
 
         override fun onPayloadTransferUpdate(endpointId: String, update: PayloadTransferUpdate) {}

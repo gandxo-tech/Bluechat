@@ -348,6 +348,7 @@ class MainActivity : FlutterActivity() {
     override fun onStart() {
         super.onStart()
         openVeille = openVeille || intent?.getBooleanExtra("open_veille", false) == true
+        openEndpoint = intent?.getStringExtra("open_endpoint") ?: openEndpoint
         VeilleService.setAppVisible(applicationContext, true)
     }
 
@@ -359,6 +360,7 @@ class MainActivity : FlutterActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.getBooleanExtra("open_veille", false)) openVeille = true
+        intent.getStringExtra("open_endpoint")?.let { openEndpoint = it }
     }
 
     override fun onRequestPermissionsResult(
@@ -415,5 +417,8 @@ class MainActivity : FlutterActivity() {
         /** Le bouton « Régler » de la notification demande l'écran Veille. */
         @Volatile
         private var openVeille = false
+
+        @Volatile
+        private var openEndpoint: String? = null
     }
 }

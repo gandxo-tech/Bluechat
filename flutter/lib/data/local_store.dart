@@ -56,29 +56,19 @@ class LocalStore {
     try {
       stored = await _secure.read(key: _keyName);
     } on Object {
-      stored = null;
+      // On ne régénère pas : l'erreur remonte.
+      rethrow;
     }
     if (stored == null) {
       final List<int> fresh = List<int>.generate(32, (_) => _random.nextInt(256));
       stored = base64Encode(fresh);
-      try {
-        await _secure.write(key: _keyName, value: stored);
-      } on Object {
-        // Keystore indisponible : on continue avec la clé en mémoire.
-      }
+      await _secure.write(key: _keyName, value: stored);
     }
     try {
       _key = SecretKey(base64Decode(stored));
     } on Object {
-      // Clé corrompue ou perdue : on régénère.
-      final List<int> fresh = List<int>.generate(32, (_) => _random.nextInt(256));
-      stored = base64Encode(fresh);
-      try {
-        await _secure.write(key: _keyName, value: stored);
-      } on Object {
-        // ignore
-      }
-      _key = SecretKey(base64Decode(stored));
+      // Clé illisible : on remonte, sans écraser.
+      rethrow;
     }
     _ready = true;
   }
@@ -213,6 +203,10 @@ class LocalStore {
     if (await _backupsPath.exists()) await _backupsPath.delete(recursive: true);
     final Directory photos = Directory('${_documents.path}/photos');
     if (await photos.exists()) await photos.delete(recursive: true);
+    final Directory files = Directory('${_documents.path}/files');
+    if (await files.exists()) await files.delete(recursive: true);
+    final Directory stickers = Directory('${_documents.path}/stickers');
+    if (await stickers.exists()) await stickers.delete(recursive: true);
     await _secure.delete(key: _keyName);
     _key = null;
     _ready = false;

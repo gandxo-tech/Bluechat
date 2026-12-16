@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 
 import '../data/attachments.dart';
@@ -535,8 +536,26 @@ class _ChatScreenState extends State<ChatScreen> {
       final List<String> paths = <String>[];
       final List<int> sizes = <int>[];
       for (int i = 0; i < picked.length; i += 1) {
-        final Uint8List bytes = await picked[i].readAsBytes();
-        final String path = '$dir/album-${DateTime.now().microsecondsSinceEpoch}-$i.jpg';
+        final Uint8List raw = await picked[i].readAsBytes();
+        final img.Image? decoded = img.decodeImage(raw);
+        img.Image image = decoded ?? img.Image(width: 1, height: 1);
+        if (decoded != null &&
+            (image.width > 1600 || image.height > 1600)) {
+          final bool wider = image.width >= image.height;
+          image = img.copyResize(
+            image,
+            width: wider ? 1600 : null,
+            height: wider ? null : 1600,
+          );
+        }
+        final Uint8List bytes = decoded == null
+            ? raw
+            : Uint8List.fromList(img.encodeJpg(image, quality: 80));
+        if (bytes.length > maxAttachmentBytes) {
+          throw AttachmentTooLarge(bytes.length);
+        }
+        final String path =
+            '$dir/album-${DateTime.now().microsecondsSinceEpoch}-$i.jpg';
         await File(path).writeAsBytes(bytes, flush: true);
         paths.add(path);
         sizes.add(bytes.length);

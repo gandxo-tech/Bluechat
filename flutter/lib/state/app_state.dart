@@ -160,6 +160,8 @@ class AppState extends ChangeNotifier {
 
   String? _salt;
   String? _hash;
+  int _failedCodeAttempts = 0;
+  DateTime? _codeLockedUntil;
 
   Uint8List? _publicKey;
   SimpleKeyPair? _identity;
@@ -875,10 +877,17 @@ class AppState extends ChangeNotifier {
   String? _hashOf(String code) {
     final String? salt = _salt;
     if (salt == null) return null;
-    return hashing.sha256.convert(utf8.encode('$salt:$code')).toString();
+    // Dérivation lente, plusieurs milliers de tours.
+    List<int> bytes = utf8.encode('$salt:$code');
+    for (int i = 0; i < 10000; i++) {
+      bytes = hashing.sha256.convert(bytes).bytes;
+    }
+    return hashing.sha256.convert(bytes).toString();
   }
 
   Future<void> setCode(String code) async {
+    _failedCodeAttempts = 0;
+    _codeLockedUntil = null;
     final Random random = Random.secure();
     _salt = List<int>.generate(
       16,
@@ -891,13 +900,29 @@ class AppState extends ChangeNotifier {
   Future<void> removeCode() async {
     _salt = null;
     _hash = null;
+    _failedCodeAttempts = 0;
+    _codeLockedUntil = null;
     await _persist();
   }
 
   bool checkCode(String code) {
+    final DateTime now = DateTime.now();
+    if (_codeLockedUntil != null && now.isBefore(_codeLockedUntil!)) {
+      return false;
+    }
     final String? expected = _hash;
     if (expected == null) return true;
-    return _hashOf(code) == expected;
+    final bool ok = _hashOf(code) == expected;
+    if (ok) {
+      _failedCodeAttempts = 0;
+      _codeLockedUntil = null;
+      return true;
+    }
+    _failedCodeAttempts += 1;
+    if (_failedCodeAttempts >= 5) {
+      _codeLockedUntil = now.add(const Duration(seconds: 30));
+    }
+    return false;
   }
 
   // ---------------------------------------------------------------------------
@@ -1042,7 +1067,33 @@ class AppState extends ChangeNotifier {
       final String data = row['data'] ?? '';
       if (data.isEmpty) continue;
       try {
-        await onTransportPayload(row['id'] ?? 'veille', base64Decode(data));
+        final bool real = await onTransportPayload(
+          row['id'] ?? 'veille',
+          base64Decode(data),
+        );
+        if (real) {
+          final String endpointId = row['id'] ?? 'veille';
+          final String? contactId = _endpointContacts[endpointId];
+          if (contactId != null &&
+              !(prefsFor(contactId: contactId).muted)) {
+            final String title = contactName(contactId) ?? 'Bluechat';
+            final ChatMessage? last = messages
+                .where(
+                  (ChatMessage item) =>
+                      !item.outgoing && item.contactId == contactId,
+                )
+                .lastOrNull;
+            final String text = last == null
+                ? ''
+                : (last.text.isEmpty ? BcFormat.preview(last) : last.text);
+            final MessageNotice notice = MessageNotice.build(
+              sender: title,
+              text: text,
+              showPreview: notifyPreview,
+            );
+            await Comfort.notify(notice.title, notice.body);
+          }
+        }
       } on Object {
         // Un bloc illisible ne doit pas bloquer les suivants.
       }
@@ -1078,25 +1129,25 @@ class AppState extends ChangeNotifier {
     await mesh.sendTo(endpointId, Uint8List.fromList(utf8.encode(hello)));
   }
 
-  Future<void> onTransportPayload(String endpointId, Uint8List bytes) async {
+  Future<bool> onTransportPayload(String endpointId, Uint8List bytes) async {
     Map<String, dynamic>? envelope;
     try {
       envelope = jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>;
     } on Object {
       wireNotice = 'Bloc reçu illisible.';
       notifyListeners();
-      return;
+      return false;
     }
 
     if (envelope['k'] == 'hello') {
       await _handleHello(endpointId, envelope);
       await flushRelay();
-      return;
+      return false;
     }
 
     if (envelope['k'] == 'relay') {
       await _handleRelay(endpointId, envelope);
-      return;
+      return false;
     }
 
     if (envelope['k'] == 'relayAck') {
@@ -1115,21 +1166,23 @@ class AppState extends ChangeNotifier {
         relayQueue.remove(id);
         await _persist();
       }
-      return;
+      return false;
     }
 
     final String? contactId = _endpointContacts[endpointId];
     if (contactId == null) {
       wireNotice = 'Message reçu sans clé partagée : appairage incomplet.';
       notifyListeners();
-      return;
+      return false;
     }
 
     final Map<String, dynamic>? inner = await _open(contactId, envelope);
-    if (inner == null) return;
+    if (inner == null) return false;
 
+    bool realMessage = false;
     switch (inner['t']) {
       case 'msg':
+        realMessage = true;
         await _handleIncomingText(endpointId, contactId, inner);
       case 'ack':
         await _handleAck(inner);
@@ -1156,6 +1209,7 @@ class AppState extends ChangeNotifier {
       case 'edit':
         await _handleEdit(contactId, inner);
       case 'loc':
+        realMessage = true;
         await _handleIncomingLocation(contactId, inner);
       case 'fileDone':
         await _handleFileDone(inner);
@@ -1163,6 +1217,7 @@ class AppState extends ChangeNotifier {
         wireNotice = 'Type de message inconnu : ${inner['t']}';
         notifyListeners();
     }
+    return realMessage;
   }
 
   Future<void> _handleHello(
@@ -3528,6 +3583,8 @@ class AppState extends ChangeNotifier {
 
   Future<void> wipe() async {
     await mesh.stop();
+    await veille.setLevel(VeilleLevel.off);
+    await veille.drain();
     await store.deleteAll();
     profile = null;
     visibility = BcVisibility.visible;
@@ -3538,6 +3595,8 @@ class AppState extends ChangeNotifier {
     _incoming.clear();
     _salt = null;
     _hash = null;
+    _failedCodeAttempts = 0;
+    _codeLockedUntil = null;
     _identity = null;
     _identitySeed = null;
     _publicKey = null;

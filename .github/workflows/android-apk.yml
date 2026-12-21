@@ -42,7 +42,7 @@ jobs:
         working-directory: flutter
         run: |
           set +e
-          flutter test 2>&1 | tee /tmp/bluechat-test.log
+          flutter test --concurrency=1 2>&1 | tee /tmp/bluechat-test.log
           code=${PIPESTATUS[0]}
           if [ "$code" -ne 0 ]; then
             grep -E "^[0-9]{2}:[0-9]{2} .*(\[E\]|Some tests failed)|Expected:|Actual:|EXCEPTION|The test description was" /tmp/bluechat-test.log | head -40 | while IFS= read -r line; do echo "::error::$line"; done
@@ -121,10 +121,11 @@ jobs:
           body: |
             Version ${{ env.VERSION }}.
 
-            Design « Freebuff Design » : police Inter, coins arrondis,
-            listes en blocs blancs, clair et sombre. Toutes les fonctions
-            restent là : paquet Renard Gandxo, Diagnostic, salons, sécurité,
-            autocollants et réglages.
+            Mode clair bleu et blanc. Reconnexion automatique des contacts
+            connus, renvoi des messages sans accusé (1 s), lien Bluetooth
+            gardé quand l'écran se verrouille, découverte relancée par la
+            veille. Toutes les fonctions restent là : paquet Renard Gandxo,
+            Diagnostic, salons, sécurité, autocollants et réglages.
 
             Installation : télécharge `bluechat-${{ env.VERSION }}.apk` et
             ouvre-le sur le téléphone. Si Android refuse la mise à jour,

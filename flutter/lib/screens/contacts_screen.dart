@@ -164,7 +164,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
                               Text(
                                 _mesh.advertisingName.isEmpty
                                     ? 'Diffusion arrêtée'
-                                    : 'Tu diffuses « ${_mesh.advertisingName} »',
+                                    : 'Tu diffuses « ${_state.displayName} »',
                                 style: const TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w500,

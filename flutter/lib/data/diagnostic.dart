@@ -49,7 +49,7 @@ class DiagnosticFacts {
   /// La phrase du haut. Une seule, lisible d'un coup d'œil.
   String get status {
     if (!bluetooth) return 'Bluetooth éteint';
-    if (!nearbyAllowed) return 'Autorisation de proximité manquante';
+    if (!nearbyAllowed) return 'Autorisation à portée manquante';
     if (!receiving) return 'Réception arrêtée';
     if (atRange == 0) return 'Aucun appareil à portée';
     return 'Tout est prêt';
@@ -72,7 +72,7 @@ class DiagnosticFacts {
       ..writeln('Appareil : $name (code $code)')
       ..writeln('Bluetooth : ${bluetooth ? 'allumé' : 'éteint'}')
       ..writeln(
-        'Autorisation de proximité : '
+        'Autorisation à portée : '
         '${nearbyAllowed ? 'accordée' : 'manquante'}',
       )
       ..writeln('Recevoir app fermée : ${receiving ? 'actif' : 'arrêté'}')

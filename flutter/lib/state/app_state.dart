@@ -96,7 +96,8 @@ class AppState extends ChangeNotifier {
   /// Vrai pendant le déchiffrement des données au démarrage.
   bool loading = false;
 
-  BcThemeMode themeMode = BcThemeMode.system;
+  /// Mode clair par défaut : bleu et blanc, sobre.
+  BcThemeMode themeMode = BcThemeMode.light;
   BcTextSize textSize = BcTextSize.normal;
   bool notifications = true;
   bool notifyPreview = true;
@@ -124,6 +125,20 @@ class AppState extends ChangeNotifier {
   Timer? _persistTimer;
   bool _persistRequested = false;
   Future<void>? _persistInFlight;
+
+  /// Renvoi des messages sans accusé et de la file d'attente.
+  /// Délais courts au début : 1 s, 2 s, 4 s, 8 s, puis 10 s.
+  static const List<Duration> retryDelays = <Duration>[
+    Duration(seconds: 1),
+    Duration(seconds: 2),
+    Duration(seconds: 4),
+    Duration(seconds: 8),
+    Duration(seconds: 10),
+  ];
+  Timer? _retryTimer;
+  int _retryStep = 0;
+  bool _retrying = false;
+  bool _disposed = false;
 
   /// Phrase affichée quand la file a été nettoyée.
   String? relayNotice;
@@ -177,6 +192,31 @@ class AppState extends ChangeNotifier {
 
   bool get hasCode => _hash != null;
   bool get hasProfile => profile != null;
+
+  /// Nom diffusé en Bluetooth : le nom visible suivi du début du code du
+  /// téléphone. Il permet à un contact connu de se reconnecter seul, sans
+  /// appairage manuel. Le pont natif coupe à 24 caractères.
+  String get advertisingName {
+    final String? fp = myFingerprint;
+    if (fp == null) return displayName;
+    final String tag = fp.substring(0, 8);
+    final String base = displayName.length > 15
+        ? displayName.substring(0, 15)
+        : displayName;
+    return '$base $tag';
+  }
+
+  /// Contact connu dont le code du téléphone finit un nom diffusé.
+  String? contactIdForAdvertisingName(String name) {
+    final String trimmed = name.trim();
+    if (trimmed.length < 8) return null;
+    final String tag = trimmed.substring(trimmed.length - 8).toUpperCase();
+    if (!RegExp(r'^[0-9A-F]{8}$').hasMatch(tag)) return null;
+    for (final NearbyContact contact in contacts.values) {
+      if (contact.fingerprint.startsWith(tag)) return contact.id;
+    }
+    return null;
+  }
 
   /// Nom montré aux autres appareils, selon la visibilité choisie.
   String get displayName {
@@ -574,11 +614,13 @@ class AppState extends ChangeNotifier {
     };
     await _persist();
     await flushRelay();
+    _scheduleRetry();
   }
 
   /// Envoie les enveloppes en attente dès qu'un téléphone est à portée.
   Future<int> flushRelay() async {
     if (relayQueue.isEmpty) return 0;
+    if (mesh.anyConnected) _scheduleRetry();
     final int cleaned = purgeRelayQueue(relayQueue);
     if (cleaned > 0) {
       relayNotice =
@@ -631,6 +673,7 @@ class AppState extends ChangeNotifier {
           relayVia: hops,
         ),
       );
+      _scheduleRetry();
     }
     if (sentCount > 0) await _persist();
     return sentCount;
@@ -991,6 +1034,7 @@ class AppState extends ChangeNotifier {
     );
     return jsonEncode(<String, dynamic>{
       'v': 1,
+      'from': contactIdFor(_publicKey!),
       'n': base64Encode(box.nonce),
       'c': base64Encode(box.cipherText),
       'm': base64Encode(box.mac.bytes),
@@ -1029,8 +1073,23 @@ class AppState extends ChangeNotifier {
 
   Future<void> startNearby() async {
     await _ensureIdentity();
-    await veille.configure(name: displayName, hello: await _helloJson());
+    await veille.configure(name: advertisingName, hello: await _helloJson());
     await mesh.start();
+  }
+
+  /// Retour au premier plan ou déverrouillage : on garde le lien existant,
+  /// on draine la veille et on relance la file d'attente.
+  Future<void> onAppResumed() async {
+    appInBackground = false;
+    await _ensureIdentity();
+    await veille.configure(name: advertisingName, hello: await _helloJson());
+    if (!mesh.anyConnected) await mesh.refresh();
+    await drainVeille();
+    await purgeExpired();
+    await flushRelay();
+    await _flushOutbox();
+    _scheduleRetry(immediate: true);
+    notifyListeners();
   }
 
   Future<String> _helloJson() async {
@@ -1067,14 +1126,24 @@ class AppState extends ChangeNotifier {
       final String data = row['data'] ?? '';
       if (data.isEmpty) continue;
       try {
+        String? sender;
+        try {
+          final Map<String, dynamic> raw =
+              jsonDecode(utf8.decode(base64Decode(data))) as Map<String, dynamic>;
+          sender = raw['from'] as String?;
+        } on Object {
+          sender = null;
+        }
         final bool real = await onTransportPayload(
           row['id'] ?? 'veille',
           base64Decode(data),
         );
         if (real) {
           final String endpointId = row['id'] ?? 'veille';
-          final String? contactId = _endpointContacts[endpointId];
+          final String? contactId =
+              _endpointContacts[endpointId] ?? sender;
           if (contactId != null &&
+              contacts.containsKey(contactId) &&
               !(prefsFor(contactId: contactId).muted)) {
             final String title = contactName(contactId) ?? 'Bluechat';
             final ChatMessage? last = messages
@@ -1111,7 +1180,80 @@ class AppState extends ChangeNotifier {
 
   void onTransportDisconnected(String endpointId) {
     _endpointContacts.remove(endpointId);
+    if (!mesh.anyConnected) _cancelRetry();
     notifyListeners();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Renvoi automatique : messages sans accusé et files d'attente
+  // ---------------------------------------------------------------------------
+
+  Iterable<ChatMessage> get _unackedOutgoing => messages.where(
+    (ChatMessage item) =>
+        item.outgoing &&
+        !item.deleted &&
+        item.state == MessageState.sent &&
+        (item.kind == MessageKind.text || item.kind == MessageKind.location),
+  );
+
+  bool get _hasRetryWork {
+    if (_unackedOutgoing.isNotEmpty && mesh.anyConnected) return true;
+    if (relayQueue.isNotEmpty && mesh.anyConnected) return true;
+    if (outbox.isNotEmpty && mesh.anyConnected) return true;
+    if (transfers.isNotEmpty && mesh.anyConnected) return true;
+    return false;
+  }
+
+  void _cancelRetry() {
+    _retryTimer?.cancel();
+    _retryTimer = null;
+    _retryStep = 0;
+  }
+
+  void _scheduleRetry({bool immediate = false}) {
+    if (_disposed) return;
+    if (!_hasRetryWork) {
+      _cancelRetry();
+      return;
+    }
+    if (_retryTimer != null && !immediate) return;
+    _retryTimer?.cancel();
+    final Duration delay = immediate
+        ? const Duration(milliseconds: 20)
+        : retryDelays[_retryStep.clamp(0, retryDelays.length - 1)];
+    _retryTimer = Timer(delay, _retryTick);
+  }
+
+  Future<void> _retryTick() async {
+    _retryTimer = null;
+    if (_disposed || _retrying) return;
+    _retrying = true;
+    try {
+      if (mesh.anyConnected) {
+        for (final MeshEndpoint endpoint in mesh.connectedEndpoints) {
+          final String? contactId = endpoint.contactId;
+          if (contactId == null) continue;
+          final List<ChatMessage> pending = _unackedOutgoing
+              .where((ChatMessage item) => item.contactId == contactId)
+              .toList(growable: false);
+          for (final ChatMessage message in pending) {
+            await _deliver(message, endpoint.id, contactId);
+          }
+        }
+        await flushRelay();
+        await _flushOutbox();
+      }
+    } on Object {
+      // Un incident réseau ne bloque pas la boucle de renvoi.
+    } finally {
+      _retrying = false;
+      if (_hasRetryWork) {
+        _retryStep = (_retryStep + 1).clamp(0, retryDelays.length - 1);
+        _scheduleRetry();
+      } else {
+        _cancelRetry();
+      }
+    }
   }
 
   Future<void> _sendHello(String endpointId, {bool reply = false}) async {
@@ -1169,11 +1311,21 @@ class AppState extends ChangeNotifier {
       return false;
     }
 
-    final String? contactId = _endpointContacts[endpointId];
+    String? contactId = _endpointContacts[endpointId];
+    // Message sorti de la veille ou après redémarrage : l'expéditeur est dans
+    // l'enveloppe claire et doit être un contact connu. Le chiffrement et la
+    // donnée associée (AAD) vérifient ensuite que c'est bien lui.
+    if (contactId == null) {
+      final String? from = envelope['from'] as String?;
+      if (from != null && contacts.containsKey(from)) contactId = from;
+    }
     if (contactId == null) {
       wireNotice = 'Message reçu sans clé partagée : appairage incomplet.';
       notifyListeners();
       return false;
+    }
+    if (_endpointContacts[endpointId] == null) {
+      _endpointContacts[endpointId] = contactId;
     }
 
     final Map<String, dynamic>? inner = await _open(contactId, envelope);
@@ -1269,6 +1421,15 @@ class AppState extends ChangeNotifier {
     await _persist();
     await flushQueue(endpointId);
     await _flushOutbox();
+    // Messages déjà partis mais sans accusé : on les renvoie tout de suite
+    // (connexion retrouvée ou premier accusé perdu).
+    final List<ChatMessage> unacked = _unackedOutgoing
+        .where((ChatMessage item) => item.contactId == id)
+        .toList(growable: false);
+    for (final ChatMessage message in unacked) {
+      await _deliver(message, endpointId, id);
+    }
+    _scheduleRetry(immediate: true);
     notifyListeners();
   }
 
@@ -1540,6 +1701,9 @@ class AppState extends ChangeNotifier {
             contactId: item.contactId ?? contactId,
           ),
         );
+        _scheduleRetry();
+      } else {
+        _scheduleRetry(immediate: true);
       }
       return;
     }
@@ -1567,6 +1731,7 @@ class AppState extends ChangeNotifier {
     messages = List<ChatMessage>.from(messages)
       ..[index] = messages[index].copyWith(state: next);
     _schedulePersist();
+    _scheduleRetry();
   }
 
   String? contactName(String? contactId) {
@@ -3608,6 +3773,9 @@ class AppState extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
+    _cancelRetry();
+    _persistTimer?.cancel();
     mesh.removeListener(_onMesh);
     mesh.dispose();
     super.dispose();

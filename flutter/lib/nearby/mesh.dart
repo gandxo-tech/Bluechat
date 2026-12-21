@@ -148,8 +148,9 @@ class MeshController extends ChangeNotifier {
         return;
       }
 
-      // Le nom diffusé suit la visibilité choisie.
-      advertisingName = _owner?.displayName ?? 'Bluechat';
+      // Le nom diffusé suit la visibilité choisie et porte le début du code
+      // du téléphone : un contact connu se reconnecte seul.
+      advertisingName = _owner?.advertisingName ?? 'Bluechat';
       await transport.start(advertisingName);
       advertising = true;
       discovering = true;
@@ -282,6 +283,14 @@ class MeshController extends ChangeNotifier {
       case 'endpointFound':
         endpoints[signal.id] = MeshEndpoint(id: signal.id, name: signal.name);
         _log('Appareil trouvé : « ${signal.name} »');
+        // Contact déjà connu : on se reconnecte sans attendre un geste.
+        final String? known = _owner?.contactIdForAdvertisingName(signal.name);
+        if (known != null &&
+            _owner?.mesh.endpointForContact(known) == null &&
+            !pending.any((IncomingRequest item) => item.id == signal.id)) {
+          _log('Reconnexion automatique à « ${signal.name} »');
+          unawaited(connect(signal.id));
+        }
       case 'endpointLost':
         final MeshEndpoint? endpoint = endpoints[signal.id];
         if (endpoint != null && !endpoint.connected) {
@@ -293,17 +302,28 @@ class MeshController extends ChangeNotifier {
         endpoints[signal.id] = MeshEndpoint(id: signal.id, name: name)
           ..connecting = true;
         pending.removeWhere((IncomingRequest item) => item.id == signal.id);
-        pending.add(
-          IncomingRequest(
-            id: signal.id,
-            name: name,
-            code: (signal.data['code'] as String?) ?? '',
-            incoming: signal.data['incoming'] == true,
-          ),
-        );
-        _log(
-          'Appairage proposé par « $name », code ${signal.data['code'] ?? '----'}',
-        );
+        // Contact déjà connu (code du téléphone au bout du nom) : on accepte
+        // tout de suite, sans redemander l'appairage.
+        final String? known = _owner?.contactIdForAdvertisingName(name);
+        if (known != null) {
+          final MeshEndpoint knownEndpoint = endpoints[signal.id]!;
+          knownEndpoint.contactId = known;
+          knownEndpoint.contactName = _owner?.contactName(known) ?? name;
+          _log('Connexion acceptée pour le contact connu « $name »');
+          unawaited(accept(signal.id));
+        } else {
+          pending.add(
+            IncomingRequest(
+              id: signal.id,
+              name: name,
+              code: (signal.data['code'] as String?) ?? '',
+              incoming: signal.data['incoming'] == true,
+            ),
+          );
+          _log(
+            'Appairage proposé par « $name », code ${signal.data['code'] ?? '----'}',
+          );
+        }
       case 'connected':
         final MeshEndpoint endpoint =
             endpoints[signal.id] ??

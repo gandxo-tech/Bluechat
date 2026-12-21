@@ -321,7 +321,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
               children: <Widget>[
                 _SquareButton(
                   icon: BcIconName.menu,
-                  onTap: () {},
+                  onTap: _openSettings,
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -352,7 +352,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
               borderRadius: BorderRadius.circular(Bc.radiusCard),
               child: InkWell(
                 borderRadius: BorderRadius.circular(Bc.radiusCard),
-                onTap: () {},
+                onTap: _openContacts,
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   decoration: BoxDecoration(
@@ -381,7 +381,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
                             Text(
-                              'Bluetooth activé',
+                              'À portée · chiffré',
                               style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w700,
@@ -390,7 +390,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              'Visible par les appareils à proximité',
+                              'Trouve un téléphone à portée ou ouvre tes salons',
                               style: TextStyle(
                                 fontSize: 12,
                                 color: Bc.muted,

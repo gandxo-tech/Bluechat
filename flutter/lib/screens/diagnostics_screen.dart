@@ -401,7 +401,7 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
                           ok: facts.bluetooth,
                         ),
                         _Row(
-                          label: 'Autorisation de proximité',
+                          label: 'Autorisation à portée',
                           value: facts.nearbyAllowed ? 'Accordée' : 'Manquante',
                           ok: facts.nearbyAllowed,
                         ),

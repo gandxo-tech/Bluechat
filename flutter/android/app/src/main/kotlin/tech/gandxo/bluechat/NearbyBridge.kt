@@ -39,6 +39,9 @@ class NearbyBridge(private val context: Context) {
         /** Canal séparé pour le transfert entre deux téléphones. */
         const val TRANSFER_SERVICE_ID = "tech.gandxo.bluechat.transfer"
         private val STRATEGY: Strategy = Strategy.P2P_CLUSTER
+
+        /** Nearby arrête publicité et recherche après un moment : on les relance. */
+        const val RENEW_MS = 4 * 60 * 1000L
     }
 
     private val client: ConnectionsClient = Nearby.getConnectionsClient(context)
@@ -49,7 +52,38 @@ class NearbyBridge(private val context: Context) {
     private var advertising = false
     private var discovering = false
     private var advertisingName = ""
+    private var serviceId = SERVICE_ID
     private val endpoints = linkedMapOf<String, String>()
+
+    /** Connexions lancées par ce téléphone : il doit aussi accepter. */
+    private val outgoing = mutableSetOf<String>()
+    private val connected = linkedMapOf<String, String>()
+
+    private val renew = object : Runnable {
+        override fun run() {
+            renewNow()
+            if (advertising || discovering) main.postDelayed(this, RENEW_MS)
+        }
+    }
+
+    /** Relance publicité et recherche sans toucher aux connexions. */
+    private fun renewNow() {
+        if (!advertising && !discovering) return
+        if (advertising) {
+            val options = AdvertisingOptions.Builder().setStrategy(STRATEGY).build()
+            client.startAdvertising(advertisingName, serviceId, lifecycle, options)
+                .addOnFailureListener { error ->
+                    emit("error", mapOf("step" to "advertising", "message" to error.message))
+                }
+        }
+        if (discovering) {
+            val options = DiscoveryOptions.Builder().setStrategy(STRATEGY).build()
+            client.startDiscovery(serviceId, discoveryCallback, options)
+                .addOnFailureListener { error ->
+                    emit("error", mapOf("step" to "discovery", "message" to error.message))
+                }
+        }
+    }
 
     private fun emit(type: String, data: Map<String, Any?> = emptyMap()) {
         val payload = HashMap<String, Any?>()
@@ -78,6 +112,16 @@ class NearbyBridge(private val context: Context) {
 
     private val lifecycle = object : ConnectionLifecycleCallback() {
         override fun onConnectionInitiated(endpointId: String, info: ConnectionInfo) {
+            endpoints[endpointId] = info.endpointName
+            // Nearby exige acceptConnection des DEUX côtés pour recevoir les
+            // blocs. Sans cela, celui qui appelle ne recevait jamais l'accusé
+            // de réception ni les réponses.
+            if (endpointId in outgoing) {
+                client.acceptConnection(endpointId, payloadCallback)
+                    .addOnFailureListener { error ->
+                        emit("error", mapOf("step" to "accept", "message" to error.message))
+                    }
+            }
             emit(
                 "connectionInitiated",
                 mapOf(
@@ -90,9 +134,11 @@ class NearbyBridge(private val context: Context) {
         }
 
         override fun onConnectionResult(endpointId: String, resolution: ConnectionResolution) {
+            outgoing.remove(endpointId)
             if (resolution.status.isSuccess) {
-                endpoints[endpointId] = endpoints[endpointId] ?: "Appareil"
-                emit("connected", mapOf("id" to endpointId))
+                val name = endpoints[endpointId] ?: "Appareil"
+                connected[endpointId] = name
+                emit("connected", mapOf("id" to endpointId, "name" to name))
             } else {
                 emit(
                     "connectionFailed",
@@ -104,6 +150,8 @@ class NearbyBridge(private val context: Context) {
 
         override fun onDisconnected(endpointId: String) {
             endpoints.remove(endpointId)
+            connected.remove(endpointId)
+            outgoing.remove(endpointId)
             emit("disconnected", mapOf("id" to endpointId))
         }
     }
@@ -176,11 +224,14 @@ class NearbyBridge(private val context: Context) {
                 }
                 try {
                     val bytes = Base64.decode(data, Base64.NO_WRAP)
+                    // Répond seulement quand Nearby confirme l'envoi : la file
+                    // d'attente sait ainsi qu'un bloc n'est pas parti.
                     client.sendPayload(id, Payload.fromBytes(bytes))
+                        .addOnSuccessListener { result.success(null) }
                         .addOnFailureListener { error ->
                             emit("sendFailed", mapOf("id" to id, "message" to error.message))
+                            result.error("send-failed", error.message, null)
                         }
-                    result.success(null)
                 } catch (error: Exception) {
                     result.error("send-failed", error.message, null)
                 }
@@ -192,8 +243,9 @@ class NearbyBridge(private val context: Context) {
         }
     }
 
-    private fun start(name: String, serviceId: String) {
+    private fun start(name: String, service: String) {
         advertisingName = name
+        serviceId = service
         // Relance la publicité et la découverte sans couper les connexions.
         if (advertising || discovering) {
             client.stopAdvertising()
@@ -201,6 +253,7 @@ class NearbyBridge(private val context: Context) {
             advertising = false
             discovering = false
         }
+        main.removeCallbacks(renew)
 
         val advertisingOptions = AdvertisingOptions.Builder().setStrategy(STRATEGY).build()
         advertising = true
@@ -217,20 +270,26 @@ class NearbyBridge(private val context: Context) {
                 discovering = false
                 emit("error", mapOf("step" to "discovery", "message" to error.message))
             }
+        main.postDelayed(renew, RENEW_MS)
     }
 
     private fun stop() {
+        main.removeCallbacks(renew)
         client.stopAdvertising()
         client.stopDiscovery()
         client.stopAllEndpoints()
         advertising = false
         discovering = false
         endpoints.clear()
+        outgoing.clear()
+        connected.clear()
     }
 
     private fun connect(endpointId: String) {
+        outgoing.add(endpointId)
         client.requestConnection(advertisingName.ifBlank { "Bluechat" }, endpointId, lifecycle)
             .addOnFailureListener { error ->
+                outgoing.remove(endpointId)
                 emit("error", mapOf("step" to "connection", "message" to error.message))
             }
     }
@@ -247,6 +306,7 @@ class NearbyBridge(private val context: Context) {
         "discovering" to discovering,
         "name" to advertisingName,
         "endpoints" to endpoints.map { mapOf("id" to it.key, "name" to it.value) },
+        "connected" to connected.map { mapOf("id" to it.key, "name" to it.value) },
         "bluetooth" to bluetoothEnabled(),
         "location" to locationEnabled(),
         "sdk" to Build.VERSION.SDK_INT,

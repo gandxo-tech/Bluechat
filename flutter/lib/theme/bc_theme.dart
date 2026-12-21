@@ -94,6 +94,8 @@ class Bc {
       outgoingText = const Color(0xFFFFFFFF);
       incoming = const Color(0xFF121829);
       incomingText = const Color(0xFFFFFFFF);
+      // Bleu et blanc uniquement : « à portée » prend le bleu de la maison.
+      green = accentDark;
     } else {
       bg = const Color(0xFFF5F8FF);
       page = const Color(0xFFF5F8FF);
@@ -112,7 +114,8 @@ class Bc {
       avatarBg = const Color(0xFFDDE1FF);
       avatarInk = const Color(0xFF55627A);
       red = const Color(0xFFE5484D);
-      green = const Color(0xFF35C37A);
+      // Bleu et blanc uniquement : « à portée » prend le bleu de la maison.
+      green = accent;
       outgoing = accent;
       outgoingText = const Color(0xFFFFFFFF);
       incoming = const Color(0xFFFFFFFF);

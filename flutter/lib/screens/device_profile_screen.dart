@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../data/app_info.dart';
 import '../data/format.dart';
 import '../data/models.dart';
 import '../state/app_state.dart';
@@ -65,7 +66,7 @@ class _DeviceProfileScreenState extends State<DeviceProfileScreen> {
     final bool blocked = _state.isBlocked(widget.contactId);
     final String deviceLabel = contact == null
         ? 'Android · Bluechat'
-        : 'Android · Bluechat 1.17.18';
+        : 'Android · $appVersionLine';
     final String btId = contact?.fingerprint ?? widget.contactId.toUpperCase();
     return Scaffold(
       backgroundColor: Bc.bg,
@@ -236,7 +237,7 @@ class _DeviceProfileScreenState extends State<DeviceProfileScreen> {
           Divider(height: 1, color: Bc.line),
           _infoRow(
             icon: BcIconName.bluetooth,
-            title: 'ID Bluetooth',
+            title: 'Code du téléphone',
             value: btId,
             trailing: GestureDetector(
               onTap: () => _copy(btId),

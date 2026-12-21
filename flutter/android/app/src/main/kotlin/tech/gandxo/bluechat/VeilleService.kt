@@ -220,6 +220,30 @@ class VeilleService : Service() {
     private val seen = mutableSetOf<String>()
     private val names = mutableMapOf<String, String>()
     private val connected = mutableSetOf<String>()
+    private val requested = mutableSetOf<String>()
+
+    /** Un seul minuteur de recherche et un seul de repos à la fois. */
+    private val windowRunnable = Runnable { onWindowEnd() }
+    private val restRunnable = Runnable { if (nearbyOn && canWatch(this@VeilleService)) startDiscoveryNow() }
+    private val renewRunnable = object : Runnable {
+        override fun run() {
+            if (!nearbyOn) return
+            // Nearby expire la publicité et la recherche : on les relance.
+            val connections = client ?: return
+            val name = prefs.getString(NAME, "Bluechat")?.ifBlank { "Bluechat" } ?: "Bluechat"
+            try {
+                connections.startAdvertising(
+                    name,
+                    NearbyBridge.SERVICE_ID,
+                    lifecycle,
+                    AdvertisingOptions.Builder().setStrategy(Strategy.P2P_CLUSTER).build(),
+                )
+                if (!discoveryOn) startDiscoveryNow()
+            } catch (_: Exception) {
+            }
+            handler.postDelayed(this, NearbyBridge.RENEW_MS)
+        }
+    }
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -249,9 +273,23 @@ class VeilleService : Service() {
             if (payload.type != Payload.Type.BYTES) return
             val bytes = payload.asBytes() ?: return
             val text = try { String(bytes, Charsets.UTF_8) } catch (_: Exception) { "" }
+            // Un hello reçu : on répond avec notre hello pour que l'autre
+            // téléphone reconnaisse le contact et nous écrive.
+            if (text.contains("\"k\":\"hello\"")) {
+                if (!text.contains("\"reply\":true")) {
+                    val hello = prefs.getString(HELLO, null)
+                    if (hello != null) {
+                        val reply = hello.replace("\"reply\":false", "\"reply\":true")
+                        try {
+                            client?.sendPayload(endpointId, Payload.fromBytes(reply.toByteArray()))
+                        } catch (_: Exception) {
+                        }
+                    }
+                }
+                return
+            }
             // On ne notifie et n'enfile que les vrais messages.
-            val isControl = text.contains("\"k\":\"hello\"") ||
-                text.contains("\"k\":\"ack\"") ||
+            val isControl = text.contains("\"k\":\"ack\"") ||
                 text.contains("\"k\":\"relayAck\"") ||
                 text.contains("\"k\":\"relay\"")
             if (isControl) return
@@ -282,15 +320,19 @@ class VeilleService : Service() {
         }
 
         override fun onConnectionResult(endpointId: String, resolution: ConnectionResolution) {
+            requested.remove(endpointId)
             if (!resolution.status.isSuccess) return
             connected.add(endpointId)
+            startDiscoveryNow()
+            sendHello(endpointId)
             publishCount()
-            // On n'envoie le profil qu'après vérification de l'identité.
         }
 
         override fun onDisconnected(endpointId: String) {
             connected.remove(endpointId)
+            requested.remove(endpointId)
             publishCount()
+            if ((seen + connected).isEmpty()) startDiscoveryNow()
         }
     }
 
@@ -299,16 +341,21 @@ class VeilleService : Service() {
             names[endpointId] = info.endpointName
             val added = seen.add(endpointId)
             if (added) {
-                // Quelqu'un est là : on cherche sans repos.
+                // Quelqu'un est là : on cherche sans repos et on se connecte.
                 backoff = FIRST_BACKOFF_MS
-                handler.removeCallbacksAndMessages(null)
+                handler.removeCallbacks(windowRunnable)
+                handler.removeCallbacks(restRunnable)
                 startDiscoveryNow()
+                connect(endpointId)
                 publishCount()
             }
         }
 
         override fun onEndpointLost(endpointId: String) {
-            if (seen.remove(endpointId)) publishCount()
+            if (seen.remove(endpointId)) {
+                publishCount()
+                if ((seen + connected).isEmpty()) startDiscoveryNow()
+            }
         }
     }
 
@@ -411,12 +458,29 @@ class VeilleService : Service() {
             AdvertisingOptions.Builder().setStrategy(Strategy.P2P_CLUSTER).build(),
         )
         startDiscoveryNow()
+        handler.removeCallbacks(renewRunnable)
+        handler.postDelayed(renewRunnable, NearbyBridge.RENEW_MS)
+    }
+
+    private fun connect(endpointId: String) {
+        if (endpointId in connected || endpointId in requested) return
+        val connections = client ?: return
+        val name = prefs.getString(NAME, "Bluechat")?.ifBlank { "Bluechat" } ?: "Bluechat"
+        requested.add(endpointId)
+        try {
+            connections.requestConnection(name, endpointId, lifecycle)
+                .addOnFailureListener { requested.remove(endpointId) }
+        } catch (_: Exception) {
+            requested.remove(endpointId)
+        }
     }
 
     /** Une fenêtre de recherche, puis un repos qui grandit si personne ne répond. */
     private fun startDiscoveryNow() {
         val connections = client ?: return
         if (!nearbyOn) return
+        handler.removeCallbacks(windowRunnable)
+        handler.removeCallbacks(restRunnable)
         if (!discoveryOn) {
             discoveryOn = true
             try {
@@ -432,27 +496,18 @@ class VeilleService : Service() {
         }
         val eco = prefs.getString(LEVEL, "eco") == "eco"
         val window = if (eco) ECO_WINDOW_MS else FIRST_WINDOW_MS
-        handler.postDelayed(
-            object : Runnable {
-                override fun run() {
-                    if (!nearbyOn) return
-                    if ((seen + connected).isNotEmpty()) {
-                        // Quelqu'un est là : la recherche continue.
-                        return
-                    }
-                    stopDiscovery()
-                    val rest = if (eco) ECO_CYCLE_MS - ECO_WINDOW_MS else backoff
-                    if (!eco) {
-                        backoff = (backoff * 2).coerceAtMost(MAX_BACKOFF_MS)
-                    }
-                    handler.postDelayed(
-                        { if (nearbyOn && canWatch(this@VeilleService)) startDiscoveryNow() },
-                        rest,
-                    )
-                }
-            },
-            window,
-        )
+        handler.postDelayed(windowRunnable, window)
+    }
+
+    private fun onWindowEnd() {
+        if (!nearbyOn) return
+        if ((seen + connected).isNotEmpty()) return
+        stopDiscovery()
+        val eco = prefs.getString(LEVEL, "eco") == "eco"
+        val rest = if (eco) ECO_CYCLE_MS - ECO_WINDOW_MS else backoff
+        if (!eco) backoff = (backoff * 2).coerceAtMost(MAX_BACKOFF_MS)
+        handler.removeCallbacks(restRunnable)
+        handler.postDelayed(restRunnable, rest)
     }
 
     private fun stopDiscovery() {
@@ -469,8 +524,11 @@ class VeilleService : Service() {
         discoveryOn = false
         seen.clear()
         connected.clear()
+        requested.clear()
         atRange = 0
-        handler.removeCallbacksAndMessages(null)
+        handler.removeCallbacks(windowRunnable)
+        handler.removeCallbacks(restRunnable)
+        handler.removeCallbacks(renewRunnable)
         val connections = client ?: return
         try {
             connections.stopAdvertising()

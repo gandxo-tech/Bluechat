@@ -556,7 +556,7 @@ void main() {
         await tester.tap(
           find.descendant(
             of: find.byType(BcNavBar),
-            matching: find.text('Profil'),
+            matching: find.text('Réglages'),
           ),
         );
       },
@@ -830,8 +830,6 @@ void main() {
         await tester.tap(find.byTooltip('Plus d\'actions'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Autocollants'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Renard Gandxo').first);
         await tester.pumpAndSettle();
         // Les images du paquet se chargent avant la capture.
         await tester.runAsync(() async {

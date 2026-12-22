@@ -43,14 +43,16 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(
-      find.textContaining('Envoie un message sans internet'),
+      find.textContaining('Échangez des messages en toute confidentialité'),
       findsWidgets,
     );
+    expect(find.text('Commencer'), findsOneWidget);
+    expect(find.text('Comment ça fonctionne ?'), findsOneWidget);
+
+    await tester.tap(find.text('Commencer'));
+    await tester.pumpAndSettle();
     expect(find.text('Suivant'), findsOneWidget);
     expect(find.text('Passer'), findsOneWidget);
-
-    await tester.tap(find.text('Suivant'));
-    await tester.pumpAndSettle();
     expect(find.textContaining('Aucun compte, aucun serveur'), findsWidgets);
 
     await tester.tap(find.text('Suivant'));

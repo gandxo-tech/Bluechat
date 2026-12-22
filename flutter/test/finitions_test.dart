@@ -137,8 +137,10 @@ void main() {
       (Widget w) =>
           w is TextField && w.decoration?.hintText == 'Chercher dans la conversation',
     );
-    // Recherche ouverte, champ actif : premier retour = ferme le clavier.
-    await tester.tap(find.byTooltip('Chercher dans la conversation'));
+    // Recherche ouverte depuis le menu, champ actif : premier retour = ferme le clavier.
+    await tester.tap(find.byTooltip('Options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Chercher dans la conversation'));
     await tester.pumpAndSettle();
     await tester.tap(searchField);
     await tester.enterText(searchField, 'reçu');
@@ -193,11 +195,7 @@ void main() {
     await tester.scrollUntilVisible(find.text('Vibrer'), 150);
     await tester.pumpAndSettle();
     expect(find.text('Vibrer'), findsOneWidget);
-    final Finder toggle = find.ancestor(
-      of: find.text('Vibrer'),
-      matching: find.byType(SwitchListTile),
-    );
-    await tester.tap(toggle);
+    await tester.tap(find.text('Vibrer'));
     await tester.pumpAndSettle();
     expect(state.haptics, isFalse);
     expect(BcHaptics.enabled, isFalse);

@@ -842,7 +842,8 @@ class _ChatScreenState extends State<ChatScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
       ),
       builder: (BuildContext sheet) => SafeArea(
-        child: Column(
+        child: SingleChildScrollView(
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             const SizedBox(height: 10),
@@ -918,6 +919,7 @@ class _ChatScreenState extends State<ChatScreen> {
               },
             ),
           ],
+        ),
         ),
       ),
     );
@@ -1028,72 +1030,83 @@ class _ChatScreenState extends State<ChatScreen> {
             bottom: false,
             child: Column(
               children: <Widget>[
-                BcHeader(
-                  title: title,
-                  subtitle: 'À portée',
-                  avatar: Stack(
-                    clipBehavior: Clip.none,
-                    children: <Widget>[
-                      BcAvatar(
-                        pseudo: title.isEmpty ? '?' : title.substring(0, 1),
-                        photoPath: _state.contactPhotoFor(_contactId),
-                        size: 40,
-                      ),
-                      Positioned(
-                        right: 2,
-                        bottom: 2,
-                        child: Container(
-                          width: 10,
-                          height: 10,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: const Color(0xFF35C37A),
-                            border: Border.all(color: Colors.white, width: 1.5),
-                          ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 6, 12, 4),
+                  child: SizedBox(
+                    height: 48,
+                    child: Row(
+                      children: <Widget>[
+                        BcIconButton(
+                          icon: BcIconName.chevronLeft,
+                          semanticLabel: 'Retour',
+                          tooltip: 'Retour',
+                          onTap: () => Navigator.of(context).pop(),
                         ),
-                      ),
-                    ],
-                  ),
-                  onBack: () => Navigator.of(context).pop(),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      IconButton(
-                        onPressed: () => setState(() => _searching = true),
-                        tooltip: 'Chercher dans la conversation',
-                        icon: BcIcon(
-                          name: BcIconName.search,
-                          size: 19,
-                          color: Bc.blue,
-                        ),
-                      ),
-                      Container(
-                        width: 40,
-                        height: 40,
-                        margin: const EdgeInsets.only(left: 4),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: Colors.white,
-                          border: Border.all(color: Bc.line),
-                          boxShadow: const <BoxShadow>[
-                            BoxShadow(
-                              color: Color(0x14000000),
-                              blurRadius: 6,
-                              offset: Offset(0, 2),
+                        const SizedBox(width: 4),
+                        Stack(
+                          clipBehavior: Clip.none,
+                          children: <Widget>[
+                            BcAvatar(
+                              pseudo: title.isEmpty
+                                  ? '?'
+                                  : title.substring(0, 1),
+                              photoPath: _state.contactPhotoFor(_contactId),
+                              size: 38,
+                            ),
+                            Positioned(
+                              right: 0,
+                              bottom: 1,
+                              child: Container(
+                                width: 11,
+                                height: 11,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: Bc.green,
+                                  border: Border.all(
+                                    color: Bc.surface,
+                                    width: 2.2,
+                                  ),
+                                ),
+                              ),
                             ),
                           ],
                         ),
-                        child: IconButton(
-                          onPressed: _conversationMenu,
-                          tooltip: 'Options',
-                          icon: BcIcon(
-                            name: BcIconName.more,
-                            size: 20,
-                            color: Bc.blue,
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Text(
+                                title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Bc.base.copyWith(
+                                  fontSize: 16.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: Bc.white,
+                                ),
+                              ),
+                              Text(
+                                'À portée',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Bc.muted,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                      ),
-                    ],
+                        BcIconButton(
+                          icon: BcIconName.more,
+                          tooltip: 'Options',
+                          semanticLabel: 'Options',
+                          onTap: _conversationMenu,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
                 BcProgressLine(active: _state.loading),
@@ -1333,18 +1346,19 @@ class _ChatScreenState extends State<ChatScreen> {
             child: Center(
               child: Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
+                  horizontal: 12,
+                  vertical: 5,
                 ),
                 decoration: BoxDecoration(
-                  color: Bc.surface,
+                  color: Bc.isDark
+                      ? Colors.white.withValues(alpha: 0.06)
+                      : const Color(0xFFEEF3FA),
                   borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: Bc.line),
                 ),
                 child: Text(
                   BcFormat.separator(message.at),
                   style: TextStyle(
-                    fontSize: 10.5,
+                    fontSize: 11,
                     color: Bc.muted,
                     fontWeight: FontWeight.w600,
                   ),
@@ -1416,7 +1430,7 @@ class _ChatScreenState extends State<ChatScreen> {
     if (children.isEmpty) return const SizedBox.shrink();
     return ListView(
       controller: _scroll,
-      padding: const EdgeInsets.fromLTRB(14, 6, 14, 14),
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 14),
       children: children,
     );
   }
@@ -1690,16 +1704,15 @@ class _Composer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final double bottom = MediaQuery.of(context).viewInsets.bottom;
-    final bool dark = Bc.isDark;
     return Container(
       padding: EdgeInsets.fromLTRB(
-        6,
-        8,
-        8,
-        bottom > 0 || emojiOpen || stickerOpen ? 8 : 12,
+        14,
+        10,
+        14,
+        bottom > 0 || emojiOpen || stickerOpen ? 8 : 16,
       ),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Bc.surface,
         border: Border(top: BorderSide(color: Bc.line)),
       ),
       child: SafeArea(
@@ -1708,15 +1721,17 @@ class _Composer extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.end,
           children: <Widget>[
             Container(
-              width: 40,
-              height: 40,
-              margin: const EdgeInsets.only(right: 6),
+              width: 38,
+              height: 38,
+              margin: const EdgeInsets.only(right: 10, bottom: 3),
               decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Colors.white,
-                border: Border.all(color: Bc.line),
+                borderRadius: BorderRadius.circular(12),
+                gradient: stickerOpen ? Bc.accentGradient : null,
+                color: stickerOpen ? null : Bc.surface,
+                border: stickerOpen ? null : Border.all(color: Bc.line),
               ),
               child: IconButton(
+                padding: EdgeInsets.zero,
                 onPressed: () => showModalBottomSheet<void>(
                   context: context,
                   builder: (BuildContext sheet) => SafeArea(
@@ -1760,7 +1775,11 @@ class _Composer extends StatelessWidget {
                   ),
                 ),
                 tooltip: 'Plus d\'actions',
-                icon: BcIcon(name: BcIconName.plus, color: Bc.blue),
+                icon: BcIcon(
+                  name: stickerOpen ? BcIconName.smile : BcIconName.plus,
+                  size: 19,
+                  color: stickerOpen ? Colors.white : Bc.blue,
+                ),
               ),
             ),
             Expanded(
@@ -1773,48 +1792,53 @@ class _Composer extends StatelessWidget {
                 textInputAction: TextInputAction.newline,
                 onTap: onTyping,
                 onChanged: (_) => onTyping(),
-                style: TextStyle(fontSize: 14.5, color: Bc.white),
+                style: TextStyle(fontSize: 13.5, color: Bc.white),
                 decoration: InputDecoration(
                   isDense: true,
+                  filled: true,
+                  fillColor: Bc.surface,
                   hintText: 'Message chiffré',
+                  hintStyle: TextStyle(fontSize: 13.5, color: Bc.muted),
                   contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 10,
+                    horizontal: 16,
+                    vertical: 12,
                   ),
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(Bc.radiusField),
+                    borderRadius: BorderRadius.circular(22),
                     borderSide: BorderSide(color: Bc.line),
                   ),
                   enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(Bc.radiusField),
+                    borderRadius: BorderRadius.circular(22),
                     borderSide: BorderSide(color: Bc.line),
                   ),
                   focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(2),
-                    borderSide: BorderSide(color: Bc.blue),
+                    borderRadius: BorderRadius.circular(22),
+                    borderSide: BorderSide(color: Bc.blue, width: 1.4),
                   ),
                 ),
               ),
             ),
-            const SizedBox(width: 6),
-            SizedBox(
-              width: 46,
-              height: 46,
+            const SizedBox(width: 10),
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: Bc.accentGradient,
+              ),
               child: TextButton(
                 onPressed: canSend ? onSend : null,
                 style: TextButton.styleFrom(
                   padding: EdgeInsets.zero,
-                  backgroundColor: canSend
-                      ? Bc.blue
-                      : Bc.blue.withValues(alpha: 0.55),
+                  backgroundColor: Colors.transparent,
                   shape: const CircleBorder(),
                 ),
                 child: BcIcon(
                   name: BcIconName.send,
                   size: 19,
                   color: canSend
-                      ? Bc.outgoingText
-                      : Bc.outgoingText.withValues(alpha: 0.6),
+                      ? Colors.white
+                      : Colors.white.withValues(alpha: 0.6),
                 ),
               ),
             ),

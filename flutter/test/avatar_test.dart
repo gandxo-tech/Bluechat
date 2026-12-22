@@ -158,7 +158,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('AW'), findsOneWidget);
+    expect(find.text('A'), findsOneWidget);
     expect(_drawsPhoto(tester), isFalse);
   });
 

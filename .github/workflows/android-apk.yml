@@ -121,10 +121,11 @@ jobs:
           body: |
             Version ${{ env.VERSION }}.
 
-            Mode clair bleu et blanc. Reconnexion automatique des contacts
-            connus, renvoi des messages sans accusé (1 s), lien Bluetooth
-            gardé quand l'écran se verrouille, découverte relancée par la
-            veille. Toutes les fonctions restent là : paquet Renard Gandxo,
+            Interface alignée sur les maquettes validées : entrée, discussions,
+            conversation, autocollants avec le clavier Renard Gandxo, fiche
+            appareil, fiche salon, réglages, sécurité, diagnostic et contacts
+            bloqués. Mode clair bleu et blanc par défaut, mode sombre dans les
+            réglages. Toutes les fonctions restent là : paquet Renard Gandxo,
             Diagnostic, salons, sécurité, autocollants et réglages.
 
             Installation : télécharge `bluechat-${{ env.VERSION }}.apk` et

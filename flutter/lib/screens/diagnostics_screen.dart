@@ -8,6 +8,7 @@ import '../nearby/mesh.dart';
 import '../state/app_state.dart';
 import '../theme/bc_theme.dart';
 import '../theme/bc_widgets.dart';
+import '../widgets/bc_avatar.dart';
 
 /// L'état réel de l'app, en mots simples. Sert à tester à deux téléphones.
 class DiagnosticsScreen extends StatefulWidget {
@@ -192,80 +193,55 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
           child: Column(
             children: <Widget>[
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                child: Row(
-                  children: <Widget>[
-                    Semantics(
-                      button: true,
-                      label: 'Retour',
-                      child: Tooltip(
-                        message: 'Retour',
-                        child: InkResponse(
-                          onTap: () => Navigator.of(context).pop(),
-                          radius: 24,
-                          child: Container(
-                            width: 48,
-                            height: 48,
-                            decoration: BoxDecoration(
-                              color: Bc.surface,
-                              shape: BoxShape.circle,
-                              border: Border.all(color: Bc.line),
-                              boxShadow: const <BoxShadow>[
-                                BoxShadow(
-                                  color: Color(0x14000000),
-                                  blurRadius: 6,
-                                  offset: Offset(0, 2),
-                                ),
-                              ],
-                            ),
-                            child: Center(
-                              child: BcIcon(
-                                name: BcIconName.back,
-                                size: 18,
-                                color: Bc.blue,
-                              ),
-                            ),
+                padding: const EdgeInsets.fromLTRB(12, 6, 12, 4),
+                child: SizedBox(
+                  height: 48,
+                  child: Row(
+                    children: <Widget>[
+                      BcIconButton(
+                        icon: BcIconName.chevronLeft,
+                        semanticLabel: 'Retour',
+                        tooltip: 'Retour',
+                        onTap: () => Navigator.of(context).pop(),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Diagnostic',
+                          style: Bc.base.copyWith(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                            color: Bc.white,
                           ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        'Diagnostic',
-                        style: Bc.base.copyWith(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
-                          color: Bc.white,
-                        ),
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
               Expanded(
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(14, 8, 14, 28),
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
                   children: <Widget>[
                     // Carte de statut
-                    Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: Bc.surface,
-                        border: Border.all(color: Bc.line),
-                        borderRadius: BorderRadius.circular(14),
+                    BcCard(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 15,
                       ),
                       child: Row(
                         children: <Widget>[
                           Container(
                             width: 10,
                             height: 10,
-                            decoration: const BoxDecoration(
+                            decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              color: Color(0xFF35C37A),
+                              color: facts.allGood
+                                  ? Bc.green
+                                  : const Color(0xFFE5484D),
                             ),
                           ),
-                          const SizedBox(width: 10),
+                          const SizedBox(width: 12),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -273,8 +249,8 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
                                 Text(
                                   facts.allGood ? 'Tout va bien' : 'Quelque chose bloque',
                                   style: Bc.base.copyWith(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w600,
                                     color: Bc.white,
                                   ),
                                 ),
@@ -293,15 +269,7 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
                       ),
                     ),
                     const SizedBox(height: 14),
-                    Text(
-                      'APPAREILS À PORTÉE (${devices.length})',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0.88,
-                        color: Bc.muted,
-                      ),
-                    ),
+                    BcSectionTitle('Appareils à portée (${devices.length})'),
                     const SizedBox(height: 8),
                     BcListBlock(
                       children: <Widget>[
@@ -325,59 +293,24 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
                       ],
                     ),
                     const SizedBox(height: 12),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton(
-                        onPressed: () async {
-                          if (devices.isEmpty) {
-                            _say('Aucun appareil à portée.');
-                            return;
-                          }
-                          await _sendTest(devices.first);
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Bc.blue,
-                          foregroundColor: Colors.white,
-                          side: BorderSide.none,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          elevation: 2,
-                        ),
-                        child: const Text(
-                          'Envoyer un message de test',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
+                    BcBar(
+                      label: 'Envoyer un message de test',
+                      height: 48,
+                      onPressed: () async {
+                        if (devices.isEmpty) {
+                          _say('Aucun appareil à portée.');
+                          return;
+                        }
+                        await _sendTest(devices.first);
+                      },
                     ),
-                    const SizedBox(height: 8),
-                    SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton(
-                        onPressed: _copyReport,
-                        style: OutlinedButton.styleFrom(
-                          backgroundColor: Bc.surface,
-                          side: BorderSide(color: Bc.line),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                        ),
-                        child: Text(
-                          'Copier le rapport',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: Bc.blue.withValues(alpha: 0.7),
-                          ),
-                        ),
-                      ),
+                    const SizedBox(height: 10),
+                    BcGhost(
+                      label: 'Copier le rapport',
+                      expand: true,
+                      onPressed: _copyReport,
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 10),
                     Text(
                       'L\'autre téléphone doit avoir Bluechat ouvert pour recevoir le message de test.',
                       textAlign: TextAlign.center,
@@ -389,7 +322,7 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
                     ),
                     const SizedBox(height: 14),
                     const BcSectionTitle('Cet appareil'),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 8),
                     BcListBlock(
                       children: <Widget>[
                         _Row(label: 'Version', value: facts.version),
@@ -562,9 +495,33 @@ class _DeviceRow extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 12, 18, 12),
+        padding: const EdgeInsets.fromLTRB(14, 11, 10, 11),
         child: Row(
           children: <Widget>[
+            Stack(
+              clipBehavior: Clip.none,
+              children: <Widget>[
+                BcAvatar(
+                  pseudo: endpoint.contactName ?? endpoint.name,
+                  size: 38,
+                ),
+                if (endpoint.connected)
+                  Positioned(
+                    right: 0,
+                    bottom: 0,
+                    child: Container(
+                      width: 10,
+                      height: 10,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Bc.green,
+                        border: Border.all(color: Bc.surface, width: 2),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -572,8 +529,8 @@ class _DeviceRow extends StatelessWidget {
                   Text(
                     endpoint.contactName ?? endpoint.name,
                     style: const TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -585,18 +542,14 @@ class _DeviceRow extends StatelessWidget {
               ),
             ),
             Text(
-              endpoint.connected
-                  ? 'connecté'
-                  : endpoint.connecting
-                  ? 'connexion'
-                  : 'pas connecté',
+              'Tester',
               style: TextStyle(
-                fontSize: 11.5,
-                color: endpoint.connected ? Bc.blueSoft : Bc.muted,
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: Bc.muted,
               ),
             ),
-            const SizedBox(width: 6),
-            BcIcon(name: BcIconName.more, size: 14, color: Bc.muted),
+            const SizedBox(width: 8),
           ],
         ),
       ),

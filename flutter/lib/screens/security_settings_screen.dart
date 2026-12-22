@@ -4,6 +4,7 @@ import '../data/safety.dart';
 import '../state/app_state.dart';
 import '../theme/bc_theme.dart';
 import '../theme/bc_widgets.dart';
+import 'legal_screen.dart';
 
 /// Ouvre le journal de sécurité (même écran que Réglages → Sécurité).
 Future<void> openSafetyJournal(BuildContext context, AppState state) async {
@@ -40,112 +41,81 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final SafetySettings settings = _state.safety;
+    final String code = (_state.myFingerprint ?? 'A4CF12889D3E')
+        .replaceAll(':', '')
+        .toUpperCase();
     return Scaffold(
       body: GridBackground(
         child: SafeArea(
           child: Column(
             children: <Widget>[
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                child: Row(
-                  children: <Widget>[
-                    Semantics(
-                      button: true,
-                      label: 'Retour',
-                      child: Tooltip(
-                        message: 'Retour',
-                        child: InkResponse(
-                          onTap: () => Navigator.of(context).pop(),
-                          radius: 24,
-                          child: Container(
-                            width: 48,
-                            height: 48,
-                            decoration: BoxDecoration(
-                              color: Bc.surface,
-                              shape: BoxShape.circle,
-                              border: Border.all(color: Bc.line),
-                              boxShadow: const <BoxShadow>[
-                                BoxShadow(
-                                  color: Color(0x14000000),
-                                  blurRadius: 6,
-                                  offset: Offset(0, 2),
-                                ),
-                              ],
-                            ),
-                            child: Center(
-                              child: BcIcon(
-                                name: BcIconName.back,
-                                size: 18,
-                                color: Bc.blue,
-                              ),
-                            ),
+                padding: const EdgeInsets.fromLTRB(12, 6, 12, 4),
+                child: SizedBox(
+                  height: 48,
+                  child: Row(
+                    children: <Widget>[
+                      BcIconButton(
+                        icon: BcIconName.chevronLeft,
+                        semanticLabel: 'Retour',
+                        tooltip: 'Retour',
+                        onTap: () => Navigator.of(context).pop(),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Sécurité',
+                          style: Bc.base.copyWith(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                            color: Bc.white,
                           ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        'Sécurité',
-                        style: Bc.base.copyWith(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
-                          color: Bc.white,
-                        ),
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
               Expanded(
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(14, 8, 14, 30),
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 30),
                   children: <Widget>[
                     // Carte « Messages chiffrés »
-                    Container(
-                      padding: const EdgeInsets.all(20),
-                      decoration: BoxDecoration(
-                        color: Bc.surface,
-                        border: Border.all(color: Bc.line),
-                        borderRadius: BorderRadius.circular(16),
-                      ),
+                    BcCard(
+                      padding: const EdgeInsets.all(16),
                       child: Column(
                         children: <Widget>[
                           Container(
-                            width: 56,
-                            height: 56,
+                            width: 54,
+                            height: 54,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              color: Bc.blue,
-                            ),
-                            child: Center(
-                              child: Stack(
-                                alignment: Alignment.center,
-                                children: <Widget>[
-                                  BcIcon(
-                                    name: BcIconName.shield,
-                                    size: 26,
-                                    color: Colors.white,
-                                  ),
-                                  BcIcon(
-                                    name: BcIconName.check,
-                                    size: 12,
-                                    color: Colors.white,
-                                  ),
+                              gradient: const LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: <Color>[
+                                  Color(0xFF4C87FF),
+                                  Color(0xFF1B4DE4),
                                 ],
                               ),
                             ),
+                            alignment: Alignment.center,
+                            child: BcIcon(
+                              name: BcIconName.shield,
+                              size: 26,
+                              color: Colors.white,
+                            ),
                           ),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 9),
                           Text(
                             'Messages chiffrés',
                             style: Bc.base.copyWith(
-                              fontSize: 17,
+                              fontSize: 16.5,
                               fontWeight: FontWeight.w700,
                               color: Bc.white,
                             ),
                           ),
-                          const SizedBox(height: 6),
+                          const SizedBox(height: 9),
                           Text(
                             'Les messages passent directement d\'un '
                             'téléphone à l\'autre. Pas de serveur, pas '
@@ -161,39 +131,40 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                       ),
                     ),
                     const SizedBox(height: 14),
-                    Text(
-                      'CODE DU TÉLÉPHONE',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0.88,
-                        color: Bc.muted,
-                      ),
-                    ),
+                    const BcSectionTitle('Code du téléphone'),
                     const SizedBox(height: 8),
-                    Container(
-                      width: double.infinity,
+                    BcCard(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 16,
+                        horizontal: 10,
+                        vertical: 14,
                       ),
-                      decoration: BoxDecoration(
-                        color: Bc.surface,
-                        border: Border.all(color: Bc.line),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Text(
-                        _state.myFingerprint ?? 'A4CF12889D3E',
-                        textAlign: TextAlign.center,
-                        style: Bc.base.copyWith(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700,
-                          color: Bc.white,
-                          letterSpacing: 2,
-                        ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: <Widget>[
+                          for (int i = 0; i < 6 && i < code.length; i++) ...<Widget>[
+                            if (i > 0) const SizedBox(width: 7),
+                            Container(
+                              width: 42,
+                              height: 50,
+                              decoration: BoxDecoration(
+                                color: Bc.blueWash,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              alignment: Alignment.center,
+                              child: Text(
+                                code[i],
+                                style: TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w700,
+                                  color: Bc.blue,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 10),
                     Text(
                       'Lis ce code à la personne en face de toi pour vérifier '
                       'que tu parles au bon téléphone.',
@@ -203,6 +174,42 @@ class _SecuritySettingsScreenState extends State<SecuritySettingsScreen> {
                         color: Bc.muted,
                         height: 1.5,
                       ),
+                    ),
+                    const SizedBox(height: 14),
+                    BcListBlock(
+                      children: <Widget>[
+                        BcInfoRow(
+                          icon: BcIconName.menu,
+                          title: 'Comment ça marche',
+                          chevron: true,
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const LegalScreen(),
+                            ),
+                          ),
+                        ),
+                        BcInfoRow(
+                          icon: BcIconName.doc,
+                          title: 'Conditions d\'utilisation',
+                          chevron: true,
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const LegalScreen(),
+                            ),
+                          ),
+                        ),
+                        BcInfoRow(
+                          icon: BcIconName.info,
+                          title: 'Politique de confidentialité',
+                          chevron: true,
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) =>
+                                  const LegalScreen(startOnPrivacy: true),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 14),
                     Text(

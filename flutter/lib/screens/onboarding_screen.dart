@@ -91,112 +91,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final bool last = _index == _pageCount - 1;
 
     return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: <Color>[Color(0xFFFFFFFF), Color(0xFFDCE6FF)],
-          ),
-        ),
+      body: GridBackground(
         child: SafeArea(
           child: Column(
             children: <Widget>[
-              if (_index == 0)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(0, 18, 0, 6),
-                  child: Column(
-                    children: <Widget>[
-                      SizedBox(
-                        width: 180,
-                        height: 180,
-                        child: Stack(
-                          alignment: Alignment.center,
-                          children: <Widget>[
-                            Container(
-                              width: 180,
-                              height: 180,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: Color(0xFFDCE6FF),
-                                  width: 1.5,
-                                ),
-                              ),
-                            ),
-                            Container(
-                              width: 130,
-                              height: 130,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: Color(0xFFDCE6FF),
-                                  width: 1.5,
-                                ),
-                              ),
-                            ),
-                            Container(
-                              width: 72,
-                              height: 72,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: Bc.blue,
-                                boxShadow: const <BoxShadow>[
-                                  BoxShadow(
-                                    color: Color(0x331B4DE4),
-                                    blurRadius: 24,
-                                    spreadRadius: 4,
-                                  ),
-                                ],
-                              ),
-                              child: Center(
-                                child: BcIcon(
-                                  name: BcIconName.bluetooth,
-                                  size: 32,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Bluechat',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 26,
-                        fontWeight: FontWeight.w800,
-                        color: Bc.white,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Sans internet · chiffré',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: Bc.muted,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    SizedBox(
-                      width: 200,
-                      child: Text(
-                        'Envoie un message sans internet.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 15,
-                          color: Bc.muted,
-                          height: 1.4,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
               Expanded(
-                child: PageView(
+                child: Stack(
+                  children: <Widget>[
+                    PageView(
                   controller: _controller,
                   physics: const BouncingScrollPhysics(),
                   onPageChanged: (int value) => setState(() => _index = value),
@@ -268,8 +170,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     ),
                   ],
                 ),
+                    if (_index == 0)
+                      Positioned.fill(
+                        child: _HeroPage(onStart: _next, onHow: _openLegal),
+                      ),
+                  ],
+                ),
               ),
-              Padding(
+              if (_index != 0)
+                Padding(
                 padding: const EdgeInsets.fromLTRB(22, 6, 22, 18),
                 child: Column(
                   children: <Widget>[
@@ -279,12 +188,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         final bool on = i == _index;
                         return AnimatedContainer(
                           duration: const Duration(milliseconds: 160),
-                          margin: const EdgeInsets.symmetric(horizontal: 3),
-                          width: on ? 24 : 7,
-                          height: 3,
+                          margin: const EdgeInsets.symmetric(horizontal: 3.5),
+                          width: on ? 20 : 7,
+                          height: on ? 7 : 7,
                           decoration: BoxDecoration(
-                            color: on ? Bc.blueSoft : Bc.line,
-                            borderRadius: BorderRadius.circular(2),
+                            color: on ? Bc.blue : const Color(0xFFCBD5E1),
+                            borderRadius: BorderRadius.circular(99),
                           ),
                         );
                       }),
@@ -303,7 +212,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         onPressed: _skip,
                         child: Text(
                           'Passer',
-                          style: TextStyle(fontSize: 12, color: Bc.muted),
+                          style: TextStyle(fontSize: 13, color: Bc.muted),
                         ),
                       ),
                     ],
@@ -313,6 +222,167 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Écran d'entrée des maquettes : anneaux, logo, titre, texte, points, bouton.
+class _HeroPage extends StatelessWidget {
+  const _HeroPage({required this.onStart, required this.onHow});
+
+  final VoidCallback onStart;
+  final VoidCallback onHow;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool dark = Bc.isDark;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      child: Column(
+        children: <Widget>[
+          Expanded(
+            child: Stack(
+              alignment: Alignment.center,
+              children: <Widget>[
+                Container(
+                  width: 260,
+                  height: 260,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: Bc.blue.withValues(alpha: 0.16),
+                    ),
+                  ),
+                ),
+                Container(
+                  width: 360,
+                  height: 360,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: Bc.blue.withValues(alpha: 0.16),
+                    ),
+                  ),
+                ),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Container(
+                      width: 104,
+                      height: 104,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: const LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          stops: <double>[0, 0.6, 1],
+                          colors: <Color>[
+                            Color(0xFF4C87FF),
+                            Color(0xFF1B4DE4),
+                            Color(0xFF1238B0),
+                          ],
+                        ),
+                        boxShadow: <BoxShadow>[
+                          BoxShadow(
+                            color: Bc.blue.withValues(alpha: 0.08),
+                            spreadRadius: 12,
+                          ),
+                          BoxShadow(
+                            color: Bc.blue.withValues(alpha: 0.05),
+                            spreadRadius: 28,
+                          ),
+                        ],
+                      ),
+                      alignment: Alignment.center,
+                      child: BcIcon(
+                        name: BcIconName.bluetooth,
+                        size: 44,
+                        color: Colors.white,
+                        stroke: 2.1,
+                      ),
+                    ),
+                    const SizedBox(height: 30),
+                    Text(
+                      'Bluechat',
+                      style: Bc.base.copyWith(
+                        fontSize: 38,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.76,
+                        color: Bc.white,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Messagerie Bluetooth sécurisée',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: dark
+                            ? const Color(0xFFC9D6F5)
+                            : const Color(0xFF3B4A63),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: 310,
+                      child: Text(
+                        'Échangez des messages en toute confidentialité, sans Internet.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          height: 1.55,
+                          color: Bc.muted,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 40),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Container(
+                          width: 20,
+                          height: 7,
+                          decoration: BoxDecoration(
+                            color: Bc.blue,
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                        ),
+                        const SizedBox(width: 7),
+                        for (int i = 0; i < 2; i++) ...<Widget>[
+                          Container(
+                            width: 7,
+                            height: 7,
+                            decoration: const BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Color(0xFFCBD5E1),
+                            ),
+                          ),
+                          if (i == 0) const SizedBox(width: 7),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          BcBar(label: 'Commencer', onPressed: onStart),
+          const SizedBox(height: 4),
+          TextButton(
+            onPressed: onHow,
+            style: TextButton.styleFrom(padding: const EdgeInsets.all(8)),
+            child: Text(
+              'Comment ça fonctionne ?',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: Bc.blue,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

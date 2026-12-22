@@ -10,10 +10,10 @@ import '../data/models.dart';
 /// mode, donc tous les widgets relisent la palette.
 class Bc {
   /// Coins de la maison.
-  static const double radiusCard = 12;
-  static const double radiusField = 10;
+  static const double radiusCard = 18;
+  static const double radiusField = 12;
   static const double radiusBubble = 18;
-  static const double radiusTail = 4;
+  static const double radiusTail = 6;
   static const double radiusPill = 999;
 
   /// Gardé pour les anciens appels : rayon des champs et des boutons.
@@ -22,17 +22,18 @@ class Bc {
   /// Bleu d'action, unique dans toute l'app.
   static const Color accent = Color(0xFF1B4DE4);
   static const Color accentDark = Color(0xFF3B6BFF);
+  static const Color accentBright = Color(0xFF2F6BFF);
 
-  /// Vert « à portée ».
+  /// Vert « à portée » : la pastille de présence des maquettes.
   static Color green = const Color(0xFF35C37A);
 
   static bool isDark = false;
 
   /// Fond des écrans.
-  static Color bg = const Color(0xFFF5F8FF);
+  static Color bg = const Color(0xFFF7F9FC);
 
   /// Fond de page derrière les écrans.
-  static Color page = const Color(0xFFF5F8FF);
+  static Color page = const Color(0xFFF7F9FC);
 
   static Color surface = const Color(0xFFFFFFFF);
   static Color surfaceSoft = const Color(0xFFFFFFFF);
@@ -40,19 +41,23 @@ class Bc {
   static Color line = const Color(0xFFE2E8F3);
   static Color white = const Color(0xFF0F1B33);
   static Color muted = const Color(0xFF64748B);
+  static Color section = const Color(0xFF7B8AA3);
+  static Color faint = const Color(0xFF94A3B8);
   static Color red = const Color(0xFFE5484D);
+  static Color redWash = const Color(0xFFFFF1F1);
+  static Color redLine = const Color(0xFFFBD0D1);
   static Color blue = accent;
   static Color blueSoft = const Color(0xFF1B4DE4);
-  static Color blueTint = const Color(0xFFDDE1FF);
-  static Color blueWash = const Color(0xFFEEF2FF);
-  static Color avatarBg = const Color(0xFFDDE1FF);
-  static Color avatarInk = const Color(0xFF55627A);
+  static Color blueTint = const Color(0xFFD6E3FF);
+  static Color blueWash = const Color(0xFFEAF1FF);
+  static Color avatarBg = const Color(0xFFEAF1FF);
+  static Color avatarInk = const Color(0xFF1B4DE4);
 
   /// Texte gris sur le fond bleu clair des avatars (#DDE1FF) : contraste 4,9.
   static Color inkOnWash = const Color(0xFF55627A);
 
   /// Bordure des champs : contraste 3,5 sur blanc.
-  static Color fieldBorder = const Color(0xFF7C899C);
+  static Color fieldBorder = const Color(0xFF94A3B8);
 
   /// Ancienne grille : désactivée, gardée pour compatibilité.
   static Color grid = const Color(0x00000000);
@@ -62,6 +67,18 @@ class Bc {
   static Color outgoingText = const Color(0xFFFFFFFF);
   static Color incoming = const Color(0xFFFFFFFF);
   static Color incomingText = const Color(0xFF0F1B33);
+
+  /// Dégradé bleu des boutons, des bulles envoyées et des avatars.
+  static const LinearGradient accentGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: <Color>[Color(0xFF2F6BFF), Color(0xFF1B4DE4)],
+  );
+
+  /// Dégradé d'un écran : blanc en haut, bleu très pâle en bas.
+  static List<Color> get pageGradient => isDark
+      ? const <Color>[Color(0xFF101A33), Color(0xFF0B1020), Color(0xFF080C18)]
+      : const <Color>[Color(0xFFFFFFFF), Color(0xFFF7F9FC), Color(0xFFEEF4FF)];
 
   static TextStyle get base => TextStyle(
         color: white,
@@ -73,6 +90,7 @@ class Bc {
   static void apply(Brightness brightness) {
     isDark = brightness == Brightness.dark;
     red = isDark ? const Color(0xFFFF6B70) : const Color(0xFFE5484D);
+    green = const Color(0xFF35C37A);
     if (isDark) {
       bg = const Color(0xFF0B1020);
       page = const Color(0xFF080C18);
@@ -82,8 +100,12 @@ class Bc {
       line = const Color(0xFF1E293B);
       white = const Color(0xFFFFFFFF);
       muted = const Color(0xFF94A3B8);
+      section = const Color(0xFF94A3B8);
+      faint = const Color(0xFF64748B);
       inkOnWash = const Color(0xFF94A3B8);
       fieldBorder = const Color(0xFF94A3B8);
+      redWash = const Color(0xFF2A1719);
+      redLine = const Color(0xFF4A2427);
       blue = accentDark;
       blueSoft = const Color(0xFF93B0FF);
       blueTint = const Color(0xFF1B2A4A);
@@ -94,28 +116,28 @@ class Bc {
       outgoingText = const Color(0xFFFFFFFF);
       incoming = const Color(0xFF121829);
       incomingText = const Color(0xFFFFFFFF);
-      // Bleu et blanc uniquement : « à portée » prend le bleu de la maison.
-      green = accentDark;
     } else {
-      bg = const Color(0xFFF5F8FF);
-      page = const Color(0xFFF5F8FF);
+      bg = const Color(0xFFF7F9FC);
+      page = const Color(0xFFF7F9FC);
       surface = const Color(0xFFFFFFFF);
       surfaceSoft = const Color(0xFFFFFFFF);
       field = const Color(0xFFFFFFFF);
       line = const Color(0xFFE2E8F3);
       white = const Color(0xFF0F1B33);
       muted = const Color(0xFF64748B);
+      section = const Color(0xFF7B8AA3);
+      faint = const Color(0xFF94A3B8);
       inkOnWash = const Color(0xFF55627A);
-      fieldBorder = const Color(0xFF7C899C);
+      fieldBorder = const Color(0xFF94A3B8);
+      redWash = const Color(0xFFFFF1F1);
+      redLine = const Color(0xFFFBD0D1);
+      red = const Color(0xFFE5484D);
       blue = accent;
       blueSoft = const Color(0xFF1B4DE4);
-      blueTint = const Color(0xFFDDE1FF);
-      blueWash = const Color(0xFFEEF2FF);
-      avatarBg = const Color(0xFFDDE1FF);
-      avatarInk = const Color(0xFF55627A);
-      red = const Color(0xFFE5484D);
-      // Bleu et blanc uniquement : « à portée » prend le bleu de la maison.
-      green = accent;
+      blueTint = const Color(0xFFD6E3FF);
+      blueWash = const Color(0xFFEAF1FF);
+      avatarBg = const Color(0xFFEAF1FF);
+      avatarInk = const Color(0xFF1B4DE4);
       outgoing = accent;
       outgoingText = const Color(0xFFFFFFFF);
       incoming = const Color(0xFFFFFFFF);
@@ -127,7 +149,7 @@ class Bc {
     final bool dark = brightness == Brightness.dark;
     final Color background = dark
         ? const Color(0xFF0B1020)
-        : const Color(0xFFF5F8FF);
+        : const Color(0xFFF7F9FC);
     final Color card = dark ? const Color(0xFF121829) : const Color(0xFFFFFFFF);
     final Color input = dark ? const Color(0xFF1A2338) : const Color(0xFFFFFFFF);
     final Color border = dark
@@ -135,7 +157,7 @@ class Bc {
         : const Color(0xFFE2E8F3);
     final Color fieldLine = dark
         ? const Color(0xFF94A3B8)
-        : const Color(0xFF7C899C);
+        : const Color(0xFFCBD5E1);
     final Color ink = dark ? const Color(0xFFFFFFFF) : const Color(0xFF0F1B33);
     final Color quiet = dark
         ? const Color(0xFF94A3B8)
@@ -209,16 +231,16 @@ class Bc {
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: card,
         surfaceTintColor: Colors.transparent,
-        modalBarrierColor: const Color(0x660B1020),
+        modalBarrierColor: const Color(0x610F1B33),
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(radiusCard)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
         ),
         elevation: 0,
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: input,
-        hintStyle: TextStyle(color: quiet, fontSize: 13),
+        hintStyle: TextStyle(color: quiet, fontSize: 13.5),
         labelStyle: TextStyle(color: quiet, fontSize: 13),
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         border: OutlineInputBorder(
@@ -253,10 +275,13 @@ class Bc {
       ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith(
-          (Set<WidgetState> states) =>
-              states.contains(WidgetState.selected) ? Colors.white : quiet,
+          (Set<WidgetState> states) => Colors.white,
         ),
         trackColor: WidgetStateProperty.resolveWith(
+          (Set<WidgetState> states) =>
+              states.contains(WidgetState.selected) ? accentColor : border,
+        ),
+        trackOutlineColor: WidgetStateProperty.resolveWith(
           (Set<WidgetState> states) =>
               states.contains(WidgetState.selected) ? accentColor : border,
         ),
@@ -272,7 +297,7 @@ class Bc {
   /// Barre système assortie au thème.
   static SystemUiOverlayStyle overlay(Brightness brightness) {
     final bool dark = brightness == Brightness.dark;
-    final Color bar = dark ? const Color(0xFF0B1020) : const Color(0xFFF5F8FF);
+    final Color bar = dark ? const Color(0xFF0B1020) : const Color(0xFFF7F9FC);
     return SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
       statusBarIconBrightness: dark ? Brightness.light : Brightness.dark,
@@ -284,7 +309,7 @@ class Bc {
   }
 }
 
-/// Fond uni des écrans.
+/// Fond des écrans : dégradé blanc → bleu très pâle, uni en sombre.
 class GridBackground extends StatelessWidget {
   const GridBackground({required this.child, super.key, this.opacity = 0});
 
@@ -293,7 +318,17 @@ class GridBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ColoredBox(color: Bc.bg, child: child);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          stops: const <double>[0, 0.45, 1],
+          colors: Bc.pageGradient,
+        ),
+      ),
+      child: child,
+    );
   }
 }
 
@@ -303,7 +338,6 @@ extension BcContext on BuildContext {
       ? BcThemeMode.dark
       : BcThemeMode.light;
 }
-
 
 /// Transition de page : fondu de 160 ms. Rien si le téléphone demande
 /// moins d'animations.

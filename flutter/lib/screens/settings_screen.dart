@@ -412,56 +412,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     return Scaffold(
       backgroundColor: Bc.bg,
-      body: SafeArea(
+      body: GridBackground(
+        child: SafeArea(
         bottom: false,
         child: Column(
             children: <Widget>[
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
                 child: Row(
                   children: <Widget>[
-                    if (!widget.embedded)
-                      Semantics(
-                        button: true,
-                        label: 'Retour',
-                        child: Tooltip(
-                          message: 'Retour',
-                          child: InkResponse(
-                            onTap: () => Navigator.of(context).pop(),
-                            radius: 24,
-                            child: Container(
-                              width: 48,
-                              height: 48,
-                              decoration: BoxDecoration(
-                                color: Bc.surface,
-                                shape: BoxShape.circle,
-                                border: Border.all(color: Bc.line),
-                                boxShadow: const <BoxShadow>[
-                                  BoxShadow(
-                                    color: Color(0x14000000),
-                                    blurRadius: 6,
-                                    offset: Offset(0, 2),
-                                  ),
-                                ],
-                              ),
-                              child: Center(
-                                child: BcIcon(
-                                  name: BcIconName.back,
-                                  size: 18,
-                                  color: Bc.blue,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
+                    if (!widget.embedded) ...<Widget>[
+                      BcIconButton(
+                        icon: BcIconName.chevronLeft,
+                        semanticLabel: 'Retour',
+                        tooltip: 'Retour',
+                        onTap: () => Navigator.of(context).pop(),
                       ),
-                    if (!widget.embedded) const SizedBox(width: 12),
+                      const SizedBox(width: 8),
+                    ],
                     Expanded(
                       child: Text(
                         'Réglages',
                         style: Bc.base.copyWith(
-                          fontSize: 28,
-                          fontWeight: FontWeight.w800,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
                           color: Bc.white,
                         ),
                       ),
@@ -471,59 +445,130 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               Expanded(
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(14, 8, 14, 30),
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 30),
                   children: <Widget>[
+                    const SizedBox(height: 4),
                     const BcSectionTitle('Profil'),
                     const SizedBox(height: 8),
                     if (profile != null)
                       InkWell(
                         onTap: _editProfile,
-                        borderRadius: BorderRadius.circular(16),
-                        child: BcCard(
-                          child: Row(
-                            children: <Widget>[
-                              BcAvatar(
+                        borderRadius: BorderRadius.circular(Bc.radiusCard),
+                        child: BcListBlock(
+                          children: <Widget>[
+                            BcListRow(
+                              height: 68,
+                              leading: BcAvatar(
                                 pseudo: profile.pseudo.isEmpty
                                     ? '?'
-                                    : profile.pseudo.substring(0, 1),
+                                    : profile.pseudo,
                                 photoPath: profile.photoPath,
-                                size: 54,
+                                size: 40,
                               ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: <Widget>[
-                                    Text(
-                                      profile.pseudo,
-                                      style: const TextStyle(
-                                        fontSize: 15.5,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 3),
-                                    Text(
-                                      'Code du téléphone affiché',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: Bc.muted,
-                                        height: 1.4,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              BcIcon(
+                              title: profile.pseudo,
+                              subtitle: 'Code du téléphone affiché',
+                              trailing: BcIcon(
                                 name: BcIconName.chevronRight,
                                 size: 18,
-                                color: Bc.muted,
+                                color: Bc.faint,
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       ),
+                    const SizedBox(height: 18),
+                    const BcSectionTitle('Discussions'),
+                    const SizedBox(height: 8),
+                    BcListBlock(
+                      children: <Widget>[
+                        for (final (String label, String help, BcIconName icon,
+                            bool value, Future<void> Function(bool) onSet)
+                            item in <(
+                          String,
+                          String,
+                          BcIconName,
+                          bool,
+                          Future<void> Function(bool)
+                        )>[
+                          (
+                            'Notifications',
+                            'Coupe les notifications de messages sans couper la veille.',
+                            BcIconName.bell,
+                            _state.notifications,
+                            _state.setNotifications,
+                          ),
+                          (
+                            'Vibrer',
+                            'Vibration courte à l\'envoi.',
+                            BcIconName.mic,
+                            _state.haptics,
+                            _state.setHaptics,
+                          ),
+                          (
+                            'Aperçu des messages',
+                            'Montrer le texte dans la notification',
+                            BcIconName.eye,
+                            _state.notifyPreview,
+                            _state.setNotifyPreview,
+                          ),
+                        ])
+                          _SwitchRow(
+                            icon: item.$3,
+                            title: item.$1,
+                            subtitle: item.$2,
+                            value: item.$4,
+                            onChanged: (bool v) async {
+                              await item.$5(v);
+                              if (mounted) setState(() {});
+                            },
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 18),
+                    const BcSectionTitle('Confidentialité'),
+                    const SizedBox(height: 8),
+                    BcListBlock(
+                      children: <Widget>[
+                        BcInfoRow(
+                          icon: BcIconName.shield,
+                          title: 'Sécurité',
+                          chevron: true,
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (BuildContext context) =>
+                                  SecuritySettingsScreen(state: _state),
+                            ),
+                          ),
+                        ),
+                        BcInfoRow(
+                          icon: BcIconName.userX,
+                          title: 'Contacts bloqués',
+                          value: '${_state.blockedContacts.length}',
+                          chevron: true,
+                          onTap: () async {
+                            await Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (BuildContext context) =>
+                                    BlockedContactsScreen(state: _state),
+                              ),
+                            );
+                            if (mounted) setState(() {});
+                          },
+                        ),
+                        BcInfoRow(
+                          icon: BcIconName.info,
+                          title: 'Diagnostic',
+                          subtitle: 'Rapport pour un problème',
+                          chevron: true,
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (BuildContext context) =>
+                                  DiagnosticsScreen(state: _state),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                     const SizedBox(height: 20),
                     const BcSectionTitle('Apparence'),
                     const SizedBox(height: 10),
@@ -576,79 +621,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           Text(
                             'Aperçu : un message écrit avec cette taille.',
                             style: TextStyle(fontSize: 13.5, color: Bc.muted),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    const BcSectionTitle('Notifications'),
-                    const SizedBox(height: 10),
-                    BcCard(
-                      child: Column(
-                        children: <Widget>[
-                          SwitchListTile(
-                            contentPadding: EdgeInsets.zero,
-                            value: _state.haptics,
-                            onChanged: (bool value) async {
-                              await _state.setHaptics(value);
-                              if (mounted) setState(() {});
-                            },
-                            title: const Text(
-                              'Vibrer',
-                              style: TextStyle(fontSize: 13.5),
-                            ),
-                            subtitle: Text(
-                              'Vibration courte à l\'envoi, plus marquée au glisser pour répondre.',
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                color: Bc.muted,
-                                height: 1.4,
-                              ),
-                            ),
-                          ),
-                          Divider(height: 1, color: Bc.line),
-                          SwitchListTile(
-                            contentPadding: EdgeInsets.zero,
-                            value: _state.notifications,
-                            onChanged: (bool value) async {
-                              await _state.setNotifications(value);
-                              if (mounted) setState(() {});
-                            },
-                            title: const Text(
-                              'Notifications Bluechat',
-                              style: TextStyle(fontSize: 13.5),
-                            ),
-                            subtitle: Text(
-                              'Coupe les notifications de messages sans couper la veille.',
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                color: Bc.muted,
-                                height: 1.4,
-                              ),
-                            ),
-                          ),
-                          Divider(height: 1, color: Bc.line),
-                          SwitchListTile(
-                            contentPadding: EdgeInsets.zero,
-                            value: _state.notifyPreview,
-                            onChanged: (bool value) async {
-                              await _state.setNotifyPreview(value);
-                              if (mounted) setState(() {});
-                            },
-                            title: const Text(
-                              'Aperçu du texte',
-                              style: TextStyle(fontSize: 13.5),
-                            ),
-                            subtitle: Text(
-                              _state.notifyPreview
-                                  ? 'Le texte du message s\'affiche dans la notification.'
-                                  : 'La notification dit seulement « Nouveau message ».',
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                color: Bc.muted,
-                                height: 1.4,
-                              ),
-                            ),
                           ),
                         ],
                       ),
@@ -888,51 +860,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           },
                         ),
                       ),
-                    const SizedBox(height: 20),
-                    const BcSectionTitle('Confidentialité'),
-                    const SizedBox(height: 10),
-                    BcCard(
-                      child: InkWell(
-                        onTap: () async {
-                          await Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (BuildContext context) =>
-                                  BlockedContactsScreen(state: _state),
-                            ),
-                          );
-                          if (mounted) setState(() {});
-                        },
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(minHeight: 56),
-                          child: Row(
-                            children: <Widget>[
-                              BcIcon(
-                                name: BcIconName.userX,
-                                size: 20,
-                                color: Bc.muted,
-                              ),
-                              const SizedBox(width: 12),
-                              const Expanded(
-                                child: Text(
-                                  'Contacts bloqués',
-                                  style: TextStyle(fontSize: 14),
-                                ),
-                              ),
-                              Text(
-                                '${_state.blockedContacts.length}',
-                                style: TextStyle(fontSize: 13, color: Bc.muted),
-                              ),
-                              const SizedBox(width: 6),
-                              BcIcon(
-                                name: BcIconName.back,
-                                size: 16,
-                                color: Bc.muted,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
                     const SizedBox(height: 20),
                     const BcSectionTitle('Bluetooth'),
                     const SizedBox(height: 10),
@@ -1380,6 +1307,75 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Ligne de réglage avec un interrupteur, façon maquette.
+class _SwitchRow extends StatelessWidget {
+  const _SwitchRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final BcIconName icon;
+  final String title;
+  final String subtitle;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: () => onChanged(!value),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        child: Row(
+          children: <Widget>[
+            Container(
+              width: 30,
+              height: 30,
+              decoration: BoxDecoration(
+                color: Bc.blueWash,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              alignment: Alignment.center,
+              child: BcIcon(name: icon, size: 17, color: Bc.blue),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: Bc.white,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: Bc.muted,
+                      height: 1.35,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Switch(value: value, onChanged: onChanged),
+          ],
+        ),
+      ),
     );
   }
 }

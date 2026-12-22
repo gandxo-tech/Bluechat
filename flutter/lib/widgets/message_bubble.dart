@@ -393,13 +393,19 @@ class MessageBubble extends StatelessWidget {
         child: GestureDetector(
           onLongPress: onLongPress ?? () => _menu(context),
           onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: 8, left: 4, right: 4),
+          child: Container(
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              color: Bc.surface,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: Bc.line),
+            ),
             child: exists
                 ? Image.file(
                     File(message.filePath!),
-                    width: 168,
-                    height: 168,
+                    width: 96,
+                    height: 96,
                     fit: BoxFit.contain,
                     cacheWidth: 512,
                     errorBuilder:
@@ -428,18 +434,12 @@ class MessageBubble extends StatelessWidget {
             right: out ? 4 : 0,
             left: out ? 0 : 4,
           ),
-          padding: const EdgeInsets.fromLTRB(10, 7, 10, 6),
+          padding: const EdgeInsets.fromLTRB(13, 10, 13, 8),
           constraints: BoxConstraints(
-            maxWidth: MediaQuery.of(context).size.width * 0.78,
+            maxWidth: MediaQuery.of(context).size.width * 0.76,
           ),
           decoration: BoxDecoration(
-            gradient: out
-                ? LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: <Color>[Bc.blue, Bc.blueSoft],
-                  )
-                : null,
+            gradient: out ? Bc.accentGradient : null,
             color: out ? null : bubble,
             borderRadius: BorderRadius.only(
               topLeft: const Radius.circular(Bc.radiusBubble),
@@ -535,9 +535,9 @@ class MessageBubble extends StatelessWidget {
                   Text(
                     BcFormat.time(message.at),
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: 10,
                       color: out
-                          ? Bc.outgoingText.withValues(alpha: 0.78)
+                          ? Bc.outgoingText.withValues(alpha: 0.72)
                           : quiet,
                     ),
                   ),

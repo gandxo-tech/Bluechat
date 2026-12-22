@@ -119,29 +119,58 @@ class _ContactsScreenState extends State<ContactsScreen> {
 
     return Scaffold(
       backgroundColor: Bc.bg,
-      body: SafeArea(
+      body: GridBackground(
+        child: SafeArea(
         bottom: false,
         child: Column(
           children: <Widget>[
-            BcHeader(
-              title: 'À portée',
-              subtitle: _mesh.status.label,
-              onBack: widget.embedded
-                  ? null
-                  : () => Navigator.of(context).pop(),
-              actions: <BcHeaderAction>[
-                BcHeaderAction(
-                  'Diagnostic',
-                  icon: BcIconName.gear,
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (BuildContext context) =>
-                          DiagnosticsScreen(state: _state),
+            if (widget.embedded)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 18, 16, 8),
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Text(
+                        'Contacts',
+                        style: Bc.base.copyWith(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                          color: Bc.white,
+                        ),
+                      ),
+                    ),
+                    BcIconButton(
+                      icon: BcIconName.gear,
+                      tooltip: 'Diagnostic',
+                      semanticLabel: 'Diagnostic',
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (BuildContext context) =>
+                              DiagnosticsScreen(state: _state),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else
+              BcHeader(
+                title: 'À portée',
+                subtitle: _mesh.status.label,
+                onBack: () => Navigator.of(context).pop(),
+                actions: <BcHeaderAction>[
+                  BcHeaderAction(
+                    'Diagnostic',
+                    icon: BcIconName.gear,
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (BuildContext context) =>
+                            DiagnosticsScreen(state: _state),
+                      ),
                     ),
                   ),
-                ),
-              ],
-            ),
+                ],
+              ),
             BcProgressLine(active: _mesh.status == MeshStatus.looking),
             BcMeshBanner(mesh: _mesh),
             Expanded(
@@ -501,6 +530,7 @@ class _ContactsScreenState extends State<ContactsScreen> {
             ),
           ],
         ),
+      ),
       ),
     );
   }

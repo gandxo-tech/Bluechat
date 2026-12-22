@@ -309,44 +309,60 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
         .fold<int>(0, (int sum, ConversationSummary item) => sum + item.unread);
     final bool searching = _searching || _search.text.isNotEmpty;
 
-    return ColoredBox(
-      color: Bc.bg,
+    return GridBackground(
       child: Column(
         children: <Widget>[
           // En-tête : menu, titre centré, crayon.
-          Container(
-            color: Bc.bg,
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-            child: Row(
-              children: <Widget>[
-                _SquareButton(
-                  icon: BcIconName.menu,
-                  onTap: _openSettings,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    'Bluechat',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                      color: Bc.blue,
-                      letterSpacing: -0.3,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 6, 12, 4),
+            child: SizedBox(
+              height: 48,
+              child: Stack(
+                alignment: Alignment.center,
+                children: <Widget>[
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: BcIconButton(
+                      icon: BcIconName.menu,
+                      tooltip: 'Réglages',
+                      semanticLabel: 'Réglages',
+                      onTap: _openSettings,
                     ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                _SquareButton(
-                  icon: BcIconName.edit,
-                  onTap: _openRooms,
-                ),
-              ],
+                  Text.rich(
+                    TextSpan(
+                      children: <InlineSpan>[
+                        TextSpan(
+                          text: 'Blue',
+                          style: TextStyle(color: Bc.blue),
+                        ),
+                        TextSpan(
+                          text: 'chat',
+                          style: TextStyle(color: Bc.white),
+                        ),
+                      ],
+                    ),
+                    style: Bc.base.copyWith(
+                      fontSize: 19,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: BcIconButton(
+                      icon: BcIconName.edit,
+                      tooltip: 'Salons',
+                      semanticLabel: 'Salons',
+                      onTap: _openRooms,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           // Carte Bluetooth.
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: Material(
               color: Bc.surface,
               borderRadius: BorderRadius.circular(Bc.radiusCard),
@@ -354,7 +370,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                 borderRadius: BorderRadius.circular(Bc.radiusCard),
                 onTap: _openContacts,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(Bc.radiusCard),
                     border: Border.all(color: Bc.line),
@@ -362,17 +378,17 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                   child: Row(
                     children: <Widget>[
                       Container(
-                        width: 40,
-                        height: 40,
+                        width: 38,
+                        height: 38,
                         decoration: BoxDecoration(
-                          color: Bc.blueWash,
                           borderRadius: BorderRadius.circular(12),
+                          gradient: Bc.accentGradient,
                         ),
                         alignment: Alignment.center,
                         child: BcIcon(
                           name: BcIconName.bluetooth,
                           size: 20,
-                          color: Bc.blue,
+                          color: Colors.white,
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -381,18 +397,18 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
                             Text(
-                              'À portée · chiffré',
+                              'Bluetooth activé',
                               style: TextStyle(
                                 fontSize: 14,
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w600,
                                 color: Bc.white,
                               ),
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              'Trouve un téléphone à portée ou ouvre tes salons',
+                              'Visible par les appareils à portée',
                               style: TextStyle(
-                                fontSize: 12,
+                                fontSize: 11.5,
                                 color: Bc.muted,
                               ),
                             ),
@@ -402,7 +418,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                       BcIcon(
                         name: BcIconName.chevronRight,
                         size: 18,
-                        color: Bc.muted,
+                        color: Bc.faint,
                       ),
                     ],
                   ),
@@ -412,23 +428,27 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
           ),
           // Recherche.
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
             child: TextField(
               controller: _search,
               onTap: () => setState(() => _searching = true),
               onChanged: (_) => setState(() {}),
-              style: const TextStyle(fontSize: 14),
+              style: const TextStyle(fontSize: 13.5),
               decoration: InputDecoration(
                 isDense: true,
                 filled: true,
-                fillColor: Bc.page,
+                fillColor: Bc.surface,
                 hintText: 'Rechercher',
-                hintStyle: TextStyle(fontSize: 14, color: Bc.muted),
+                hintStyle: TextStyle(fontSize: 13.5, color: Bc.muted),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
                 prefixIcon: Padding(
                   padding: const EdgeInsets.only(left: 12, right: 8),
                   child: BcIcon(
                     name: BcIconName.search,
-                    size: 16,
+                    size: 17,
                     color: Bc.muted,
                   ),
                 ),
@@ -444,37 +464,37 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                         ),
                       ),
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(999),
-                  borderSide: BorderSide.none,
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide(color: Bc.line),
                 ),
                 enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(999),
-                  borderSide: BorderSide.none,
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide(color: Bc.line),
                 ),
                 focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(999),
-                  borderSide: BorderSide.none,
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide(color: Bc.blue, width: 1.4),
                 ),
               ),
             ),
           ),
           // Onglets pilule.
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
             child: Row(
               children: <Widget>[
                 _PillTab(
                   label: 'Tous',
-                  active: _tab == 0,
-                  onTap: () => setState(() => _tab = 0),
+                  active: true,
+                  onTap: () {},
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 8),
                 _PillTab(
                   label: 'Récents',
                   active: false,
                   onTap: () {},
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 8),
                 _PillTab(
                   label: 'Salons',
                   active: false,
@@ -515,7 +535,17 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                             color: Bc.surface,
                             borderRadius: BorderRadius.circular(Bc.radiusCard),
                             border: Border.all(color: Bc.line),
+                            boxShadow: Bc.isDark
+                                ? null
+                                : const <BoxShadow>[
+                                    BoxShadow(
+                                      color: Color(0x0A0F1B33),
+                                      blurRadius: 2,
+                                      offset: Offset(0, 1),
+                                    ),
+                                  ],
                           ),
+                          clipBehavior: Clip.antiAlias,
                           child: Column(
                             children: <Widget>[
                               for (int i = 0; i < items.length; i++) ...<Widget>[
@@ -528,10 +558,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                                   onLongPress: () => _actions(items[i]),
                                 ),
                                 if (i < items.length - 1)
-                                  Padding(
-                                    padding: const EdgeInsets.only(left: 74),
-                                    child: Container(height: 1, color: Bc.line),
-                                  ),
+                                  Container(height: 1, color: Bc.line),
                               ],
                             ],
                           ),
@@ -548,35 +575,6 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
 
 
 
-class _SquareButton extends StatelessWidget {
-  const _SquareButton({required this.icon, required this.onTap});
-
-  final BcIconName icon;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Bc.surface,
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: onTap,
-        child: Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Bc.line),
-          ),
-          alignment: Alignment.center,
-          child: BcIcon(name: icon, size: 20, color: Bc.blue),
-        ),
-      ),
-    );
-  }
-}
-
 class _PillTab extends StatelessWidget {
   const _PillTab({
     required this.label,
@@ -591,21 +589,21 @@ class _PillTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: active ? Bc.blue : Bc.surface,
+      color: Colors.transparent,
       borderRadius: BorderRadius.circular(999),
       child: InkWell(
         borderRadius: BorderRadius.circular(999),
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: active ? Bc.blue : Bc.line),
+            gradient: active ? Bc.accentGradient : null,
           ),
           child: Text(
             label,
             style: TextStyle(
-              fontSize: 13,
+              fontSize: 12.5,
               fontWeight: FontWeight.w600,
               color: active ? Colors.white : Bc.muted,
             ),
@@ -639,17 +637,17 @@ class _Row extends StatelessWidget {
       onTap: onTap,
       onLongPress: onLongPress,
       child: SizedBox(
-        height: 72,
+        height: 68,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
           child: Row(
             children: <Widget>[
               Stack(
                 children: <Widget>[
                   item.isRoom && (photoPath == null || (photoPath?.isEmpty ?? true))
                       ? Container(
-                          width: 54,
-                          height: 54,
+                          width: 46,
+                          height: 46,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: Bc.avatarBg,
@@ -657,26 +655,26 @@ class _Row extends StatelessWidget {
                           alignment: Alignment.center,
                           child: BcIcon(
                             name: BcIconName.room,
-                            size: 22,
+                            size: 20,
                             color: Bc.avatarInk,
                           ),
                         )
                       : BcAvatar(
                           pseudo: item.title,
                           photoPath: photoPath,
-                          size: 54,
+                          size: 46,
                         ),
-                  if (item.online)
+                  if (item.online && !item.isRoom)
                     Positioned(
                       right: 0,
-                      bottom: 0,
+                      bottom: 1,
                       child: Container(
-                        width: 10,
-                        height: 10,
+                        width: 12,
+                        height: 12,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: Bc.blue,
-                          border: Border.all(color: Bc.surface, width: 2),
+                          color: Bc.green,
+                          border: Border.all(color: Bc.surface, width: 2.5),
                         ),
                       ),
                     ),
@@ -704,7 +702,7 @@ class _Row extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 16,
+                              fontSize: 15,
                               fontWeight: FontWeight.w600,
                               color: Bc.white,
                             ),
@@ -726,7 +724,7 @@ class _Row extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 14,
+                        fontSize: 13,
                         color: item.draft.isNotEmpty && item.unread == 0
                             ? Bc.blueSoft
                             : Bc.muted,
@@ -751,7 +749,7 @@ class _Row extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: 11,
                         fontWeight: item.unread > 0
                             ? FontWeight.w600
                             : FontWeight.w400,
@@ -759,21 +757,22 @@ class _Row extends StatelessWidget {
                       ),
                     ),
                   if (item.unread > 0) ...<Widget>[
-                    const SizedBox(height: 5),
+                    const SizedBox(height: 6),
                     Container(
-                      constraints: const BoxConstraints(minWidth: 18),
-                      height: 18,
-                      padding: const EdgeInsets.symmetric(horizontal: 5),
+                      constraints: const BoxConstraints(minWidth: 21),
+                      height: 21,
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
                       decoration: BoxDecoration(
                         color: item.muted ? Bc.muted : Bc.blue,
+                        gradient: item.muted ? null : Bc.accentGradient,
                         borderRadius: BorderRadius.circular(999),
                       ),
                       alignment: Alignment.center,
                       child: Text(
                         item.unread > 99 ? '99+' : '${item.unread}',
                         style: const TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w600,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
                           color: Colors.white,
                         ),
                       ),

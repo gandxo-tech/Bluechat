@@ -52,236 +52,205 @@ class _BlockedContactsScreenState extends State<BlockedContactsScreen> {
         .toList();
 
     return Scaffold(
-      backgroundColor: Bc.bg,
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-              child: Row(
-                children: <Widget>[
-                  Semantics(
-                    button: true,
-                    label: 'Retour',
-                    child: Tooltip(
-                      message: 'Retour',
-                      child: InkResponse(
+      body: GridBackground(
+        child: SafeArea(
+          bottom: false,
+          child: Column(
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 6, 12, 4),
+                child: SizedBox(
+                  height: 48,
+                  child: Row(
+                    children: <Widget>[
+                      BcIconButton(
+                        icon: BcIconName.chevronLeft,
+                        semanticLabel: 'Retour',
+                        tooltip: 'Retour',
                         onTap: () => Navigator.of(context).pop(),
-                        radius: 24,
-                        child: Container(
-                          width: 48,
-                          height: 48,
-                          decoration: BoxDecoration(
-                            color: Bc.surface,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: Bc.line),
-                            boxShadow: const <BoxShadow>[
-                              BoxShadow(
-                                color: Color(0x14000000),
-                                blurRadius: 6,
-                                offset: Offset(0, 2),
-                              ),
-                            ],
-                          ),
-                          child: Center(
-                            child: BcIcon(
-                              name: BcIconName.back,
-                              size: 18,
-                              color: Bc.blue,
-                            ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Contacts bloqués',
+                          style: Bc.base.copyWith(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                            color: Bc.white,
                           ),
                         ),
                       ),
-                    ),
+                    ],
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      'Contacts bloqués',
-                      style: Bc.base.copyWith(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
-                        color: Bc.white,
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
-            ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
-                children: <Widget>[
-                  // Champ de recherche en haut
-                  TextField(
-                    controller: _search,
-                    onChanged: (_) => setState(() {}),
-                    style: const TextStyle(fontSize: 14),
-                    decoration: InputDecoration(
-                      hintText: 'Chercher un contact à bloquer',
-                      prefixIcon: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: BcIcon(
-                          name: BcIconName.search,
-                          size: 18,
-                          color: Bc.muted,
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                  children: <Widget>[
+                    TextField(
+                      controller: _search,
+                      onChanged: (_) => setState(() {}),
+                      style: const TextStyle(fontSize: 13.5),
+                      decoration: InputDecoration(
+                        isDense: true,
+                        filled: true,
+                        fillColor: Bc.surface,
+                        hintText: 'Chercher un contact à bloquer',
+                        hintStyle: TextStyle(fontSize: 13.5, color: Bc.muted),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
+                        prefixIcon: Padding(
+                          padding: const EdgeInsets.only(left: 12, right: 8),
+                          child: BcIcon(
+                            name: BcIconName.search,
+                            size: 17,
+                            color: Bc.muted,
+                          ),
+                        ),
+                        suffixIcon: _search.text.isEmpty
+                            ? null
+                            : IconButton(
+                                onPressed: () => setState(_search.clear),
+                                tooltip: 'Effacer la recherche',
+                                icon: BcIcon(
+                                  name: BcIconName.close,
+                                  size: 17,
+                                  color: Bc.muted,
+                                ),
+                              ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: BorderSide(color: Bc.line),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: BorderSide(color: Bc.line),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: BorderSide(color: Bc.blue, width: 1.4),
                         ),
                       ),
-                      suffixIcon: _search.text.isEmpty
-                          ? null
-                          : IconButton(
-                              onPressed: () => setState(_search.clear),
-                              tooltip: 'Effacer la recherche',
-                              icon: BcIcon(
-                                name: BcIconName.close,
-                                size: 17,
-                                color: Bc.muted,
-                              ),
-                            ),
                     ),
-                  ),
-                  const SizedBox(height: 10),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Text(
-                      'Un contact bloqué ne peut plus t\'envoyer de messages, de fichiers ni d\'autocollants. Tu peux le débloquer à tout moment.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 13, color: Bc.muted, height: 1.4),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  if (blocked.isEmpty)
-                    SizedBox(
-                      height: 260,
-                      child: BcEmptyState(
-                        icon: BcIconName.userX,
-                        title: 'Aucun contact bloqué',
-                        message:
-                            'Un contact bloqué ne peut plus t\'écrire. Cherche un contact ci-dessus pour le bloquer.',
-                        actionLabel: 'Voir les discussions',
-                        actionIcon: BcIconName.send,
-                        onAction: () => Navigator.of(
-                          context,
-                        ).popUntil((Route<dynamic> route) => route.isFirst),
-                      ),
-                    )
-                  else if (blocked.isNotEmpty) ...<Widget>[
-                    const BcSectionTitle('Bloqués'),
-                    const SizedBox(height: 8),
-                    BcListBlock(
-                      children: <Widget>[
-                        for (final NearbyContact contact in blocked)
-                          SizedBox(
-                            height: 72,
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                              ),
-                              child: Row(
-                                children: <Widget>[
-                                  BcAvatar(
-                                    pseudo:
-                                        state.contactName(contact.id) ??
-                                        contact.name,
-                                    photoPath: contact.photoPath,
-                                    size: 48,
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Text(
-                                      state.contactName(contact.id) ??
-                                          contact.name,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w600,
-                                        color: Bc.white,
-                                      ),
-                                    ),
-                                  ),
-                                  TextButton(
-                                    onPressed: () => _unblock(contact.id),
-                                    style: TextButton.styleFrom(
-                                      minimumSize: const Size(48, 48),
-                                    ),
-                                    child: Text(
-                                      'Débloquer',
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600,
-                                        color: Bc.blueSoft,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
-                  ],
-                  if (needle.isNotEmpty && candidates.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      child: Text(
-                        'Aucun résultat pour « ${_search.text.trim()} ».',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 13, color: Bc.muted),
-                      ),
-                    ),
-                  if (candidates.isNotEmpty)
-                    BcCard(
-                      child: Column(
+                    const SizedBox(height: 12),
+                    if (blocked.isEmpty)
+                      SizedBox(
+                        height: 260,
+                        child: BcEmptyState(
+                          icon: BcIconName.userX,
+                          title: 'Aucun contact bloqué',
+                          message:
+                              'Un contact bloqué ne peut plus t\'écrire. Cherche un contact ci-dessus pour le bloquer.',
+                          actionLabel: 'Voir les discussions',
+                          actionIcon: BcIconName.send,
+                          onAction: () => Navigator.of(
+                            context,
+                          ).popUntil((Route<dynamic> route) => route.isFirst),
+                        ),
+                      )
+                    else
+                      BcListBlock(
                         children: <Widget>[
-                          for (final NearbyContact contact in candidates)
-                            SizedBox(
-                              height: 64,
-                              child: Row(
-                                children: <Widget>[
-                                  BcAvatar(
-                                    pseudo:
-                                        state.contactName(contact.id) ??
-                                        contact.name,
-                                    photoPath: contact.photoPath,
-                                    size: 40,
+                          for (final NearbyContact contact in blocked)
+                            BcListRow(
+                              height: 68,
+                              leading: BcAvatar(
+                                pseudo:
+                                    state.contactName(contact.id) ??
+                                    contact.name,
+                                photoPath: contact.photoPath,
+                                size: 38,
+                              ),
+                              title:
+                                  state.contactName(contact.id) ?? contact.name,
+                              subtitle: 'Tu ne reçois plus ses messages',
+                              trailing: TextButton(
+                                onPressed: () => _unblock(contact.id),
+                                style: TextButton.styleFrom(
+                                  minimumSize: const Size(48, 40),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
                                   ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Text(
-                                      state.contactName(contact.id) ??
-                                          contact.name,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(fontSize: 14),
-                                    ),
+                                ),
+                                child: Text(
+                                  'Débloquer',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: Bc.blue,
                                   ),
-                                  TextButton(
-                                    onPressed: () => _block(contact.id),
-                                    style: TextButton.styleFrom(
-                                      minimumSize: const Size(48, 48),
-                                    ),
-                                    child: Text(
-                                      'Bloquer',
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600,
-                                        color: Bc.blueSoft,
-                                      ),
-                                    ),
-                                  ),
-                                ],
+                                ),
                               ),
                             ),
                         ],
                       ),
+                    if (needle.isNotEmpty && candidates.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        child: Text(
+                          'Aucun résultat pour « ${_search.text.trim()} ».',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 13, color: Bc.muted),
+                        ),
+                      ),
+                    if (candidates.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: 12),
+                      BcListBlock(
+                        children: <Widget>[
+                          for (final NearbyContact contact in candidates)
+                            BcListRow(
+                              height: 64,
+                              leading: BcAvatar(
+                                pseudo:
+                                    state.contactName(contact.id) ??
+                                    contact.name,
+                                photoPath: contact.photoPath,
+                                size: 38,
+                              ),
+                              title:
+                                  state.contactName(contact.id) ?? contact.name,
+                              trailing: TextButton(
+                                onPressed: () => _block(contact.id),
+                                style: TextButton.styleFrom(
+                                  minimumSize: const Size(48, 40),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                  ),
+                                ),
+                                child: Text(
+                                  'Bloquer',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: Bc.blue,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Text(
+                        'Un contact bloqué ne peut plus t\'envoyer de messages, de fichiers ni d\'autocollants. Tu peux le débloquer à tout moment.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Bc.muted,
+                          height: 1.55,
+                        ),
+                      ),
                     ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

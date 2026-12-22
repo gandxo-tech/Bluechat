@@ -6,7 +6,7 @@ import '../data/stickers.dart';
 import '../theme/bc_theme.dart';
 import '../theme/bc_widgets.dart';
 
-/// Clavier d'autocollants : paquets, récents, recherche en français.
+/// Clavier d'autocollants : paquet Renard Gandxo en premier, grille 3 colonnes.
 ///
 /// Tout est local : images livrées avec l'app ou fichiers du téléphone.
 class StickerKeyboard extends StatefulWidget {
@@ -28,8 +28,7 @@ class StickerKeyboard extends StatefulWidget {
 }
 
 class _StickerKeyboardState extends State<StickerKeyboard> {
-  final TextEditingController _search = TextEditingController();
-  String _packId = 'recents';
+  String? _packId;
   int _selectedIndex = -1;
 
   @override
@@ -42,7 +41,6 @@ class _StickerKeyboardState extends State<StickerKeyboard> {
   @override
   void dispose() {
     widget.store.removeListener(_refresh);
-    _search.dispose();
     super.dispose();
   }
 
@@ -50,190 +48,197 @@ class _StickerKeyboardState extends State<StickerKeyboard> {
     if (mounted) setState(() {});
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final bool searching = _search.text.trim().isNotEmpty;
-    final List<StickerItem> items = searching
-        ? widget.store.search(_search.text)
-        : _packId == 'recents'
-        ? widget.store.recentItems
-        : widget.store.packById(_packId)?.items ?? <StickerItem>[];
-    final String packName = _packId == 'recents'
-        ? 'Récents'
-        : (widget.store.packById(_packId)?.name ?? 'Paquet');
-    final int packCount = _packId == 'recents'
-        ? widget.store.recentItems.length
-        : (widget.store.packById(_packId)?.items.length ?? 0);
+  String get _effectivePack {
+    if (_packId != null) return _packId!;
+    final List<StickerPack> packs = widget.store.orderedPacks;
+    if (packs.isEmpty) return 'recents';
+    return packs.first.id;
+  }
 
-    return Container(
-      height: 320,
-      decoration: BoxDecoration(
-        color: Bc.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-        border: Border(top: BorderSide(color: Bc.line)),
+  Future<void> _choosePack() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
-      child: SafeArea(
-        top: false,
+      builder: (BuildContext sheet) => SafeArea(
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            // Poignée
-            Center(
-              child: Container(
-                margin: const EdgeInsets.only(top: 8, bottom: 4),
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Bc.line,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
+            const SizedBox(height: 8),
+            BcInfoRow(
+              icon: BcIconName.clock,
+              title: 'Récents',
+              value: '${widget.store.recentItems.length}',
+              onTap: () {
+                Navigator.of(sheet).pop();
+                setState(() {
+                  _packId = 'recents';
+                  _selectedIndex = -1;
+                });
+              },
             ),
-            // En-tête du paquet
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-              child: Row(
-                children: <Widget>[
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(
-                          packName,
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            color: Bc.white,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '$packCount autocollants',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Bc.muted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Transform.rotate(
-                    angle: 1.5708,
-                    child: BcIcon(
-                      name: BcIconName.chevronRight,
-                      size: 18,
-                      color: Bc.muted,
-                    ),
-                  ),
-                ],
+            for (final StickerPack pack in widget.store.orderedPacks)
+              BcInfoRow(
+                icon: BcIconName.mix,
+                title: pack.name,
+                value: '${pack.items.length}',
+                onTap: () {
+                  Navigator.of(sheet).pop();
+                  setState(() {
+                    _packId = pack.id;
+                    _selectedIndex = -1;
+                  });
+                },
               ),
-            ),
-            // Onglets des paquets (pour changer de paquet)
-            if (!searching)
-              SizedBox(
-                height: 30,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  children: <Widget>[
-                    _tab('recents', 'Récents'),
-                    for (final StickerPack pack in widget.store.orderedPacks)
-                      _tab(pack.id, pack.name),
-                  ],
-                ),
+            if (widget.onCreatePack != null)
+              BcInfoRow(
+                icon: BcIconName.plus,
+                title: 'Créer un paquet',
+                onTap: () {
+                  Navigator.of(sheet).pop();
+                  widget.onCreatePack!();
+                },
               ),
-            const SizedBox(height: 6),
-            Expanded(
-              child: items.isEmpty
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(20),
-                        child: Text(
-                          searching
-                              ? 'Aucun autocollant pour cette recherche.'
-                              : 'Aucun autocollant ici. Crée un paquet avec tes photos.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 12, color: Bc.muted),
-                        ),
-                      ),
-                    )
-                  : GridView.builder(
-                      padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-                      gridDelegate:
-                          const SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 3,
-                            mainAxisSpacing: 8,
-                            crossAxisSpacing: 8,
-                            childAspectRatio: 1,
-                          ),
-                      itemCount: items.length,
-                      itemBuilder: (BuildContext context, int index) {
-                        final StickerItem item = items[index];
-                        final bool selected = _selectedIndex == index;
-                        return InkWell(
-                          onTap: () {
-                            setState(() => _selectedIndex = index);
-                            widget.onPick(item);
-                          },
-                          borderRadius: BorderRadius.circular(12),
-                          child: Tooltip(
-                            message: item.label,
-                            child: Container(
-                              padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(
-                                color: selected
-                                    ? Bc.blueWash
-                                    : const Color(0xFFF1F4FA),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                  color: selected ? Bc.blue : Bc.line,
-                                  width: selected ? 1.5 : 1,
-                                ),
-                              ),
-                              child: item.asset
-                                  ? Image.asset(
-                                      item.path,
-                                      fit: BoxFit.contain,
-                                    )
-                                  : Image.file(
-                                      File(item.path),
-                                      fit: BoxFit.contain,
-                                    ),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-            ),
+            const SizedBox(height: 8),
           ],
         ),
       ),
     );
   }
-  Widget _tab(String id, String label) {
-    final bool selected = _packId == id;
-    return Padding(
-      padding: const EdgeInsets.only(right: 6),
-      child: InkWell(
-        onTap: () => setState(() {
-          _packId = id;
-          _selectedIndex = -1;
-        }),
-        borderRadius: BorderRadius.circular(999),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-          decoration: BoxDecoration(
-            color: selected ? Bc.blueWash : Colors.transparent,
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: selected ? Bc.blue : Bc.line),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: selected ? Bc.blue : Bc.muted,
+
+  @override
+  Widget build(BuildContext context) {
+    final String packId = _effectivePack;
+    final List<StickerItem> items = packId == 'recents'
+        ? widget.store.recentItems
+        : widget.store.packById(packId)?.items ?? <StickerItem>[];
+    final String packName = packId == 'recents'
+        ? 'Récents'
+        : (widget.store.packById(packId)?.name ?? 'Paquet');
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Bc.surface,
+        border: Border(top: BorderSide(color: Bc.line)),
+      ),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 2),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            // En-tête du paquet : nom, nombre, chevron pour changer.
+            InkWell(
+              onTap: _choosePack,
+              borderRadius: BorderRadius.circular(10),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
+                child: Row(
+                  children: <Widget>[
+                    Text(
+                      packName,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: Bc.isDark ? Bc.white : const Color(0xFF475569),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '${items.length} autocollants',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                          color: Bc.section,
+                        ),
+                      ),
+                    ),
+                    Transform.rotate(
+                      angle: 1.5708,
+                      child: BcIcon(
+                        name: BcIconName.chevronRight,
+                        size: 16,
+                        color: Bc.faint,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
-          ),
+            if (items.isEmpty)
+              SizedBox(
+                height: 120,
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Text(
+                      'Aucun autocollant ici. Crée un paquet avec tes photos.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 12, color: Bc.muted),
+                    ),
+                  ),
+                ),
+              )
+            else
+              SizedBox(
+                height: 84 * ((items.length / 3).ceil().clamp(1, 2)) + 8,
+                child: GridView.builder(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  gridDelegate:
+                      const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 3,
+                        mainAxisSpacing: 8,
+                        crossAxisSpacing: 8,
+                        mainAxisExtent: 84,
+                      ),
+                  itemCount: items.length,
+                  itemBuilder: (BuildContext context, int index) {
+                    final StickerItem item = items[index];
+                    final bool selected = _selectedIndex == index;
+                    return InkWell(
+                      onTap: () {
+                        setState(() => _selectedIndex = index);
+                        widget.onPick(item);
+                      },
+                      borderRadius: BorderRadius.circular(14),
+                      child: Tooltip(
+                        message: item.label,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: selected
+                                ? Bc.blueWash
+                                : (Bc.isDark
+                                      ? Bc.field
+                                      : const Color(0xFFF5F8FF)),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: selected ? Bc.blue : Bc.line,
+                              width: selected ? 1.5 : 1,
+                            ),
+                          ),
+                          alignment: Alignment.center,
+                          child: item.asset
+                              ? Image.asset(
+                                  item.path,
+                                  width: 72,
+                                  height: 72,
+                                  fit: BoxFit.contain,
+                                )
+                              : Image.file(
+                                  File(item.path),
+                                  width: 72,
+                                  height: 72,
+                                  fit: BoxFit.contain,
+                                ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+          ],
         ),
       ),
     );
